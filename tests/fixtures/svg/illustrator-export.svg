@@ -1,0 +1,16 @@
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226.77 170.08">
+  <defs>
+    <style>
+      .cls-1 { fill: #1d1d1b; }
+      .cls-2 { fill: none; stroke: #e63329; stroke-miterlimit: 10; stroke-width: 3px; }
+      .cls-3 { fill: #2a6fdb; }
+    </style>
+  </defs>
+  <g id="badge" data-name="badge">
+    <circle class="cls-2" cx="113.39" cy="85.04" r="70"/>
+    <circle class="cls-2" cx="113.39" cy="85.04" r="60"/>
+    <path class="cls-1" d="M70,115V55H85l28,38,28-38h15v60H141V78l-28,37L85,78v37Z"/>
+    <rect class="cls-3" x="63" y="124" width="100" height="8" rx="4"/>
+    <polygon class="cls-3" points="113.39 22 118 33 130 33 120.5 40 124 52 113.39 45 102.8 52 106.3 40 96.8 33 108.8 33"/>
+  </g>
+</svg>

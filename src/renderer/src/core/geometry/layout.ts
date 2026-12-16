@@ -1,0 +1,252 @@
+/**
+ * Turns the user's inputs into a concrete job: the artwork rectangle to design
+ * at, the warp map, the diameter to type into the laser software, the tilt and
+ * the output size.
+ *
+ * LayoutInput is plain data so it can be sent to a worker and rebuilt there.
+ */
+
+import { type FocusInfo, bestTilt, focusInfo } from './machine'
+import { createLevelMap } from './mappings/levelArc'
+import { createStickerMap, stickerFits } from './mappings/sticker'
+import { type Bounds, type MapContext, type MappingKind, type WarpMap, mapBounds } from './mappings/types'
+import { createAngularMap, createConformalMap } from './mappings/wrap'
+import {
+  type ProfileModel,
+  type ProfilePoint,
+  buildProfile,
+  diameterAt,
+  diameterRange,
+  integrateInvDiameter
+} from './profile'
+
+export type Variant = 'logo' | 'wrap' | 'continuous'
+
+export interface MachineInput {
+  /**
+   * Which diameter the rotary works from:
+   *  centre  diameter at the middle of the graphic
+   *  large   largest diameter of the tumbler
+   *  small   smallest diameter of the tumbler
+   *  at      diameter at dRefAt mm from the rim (roller drive wheels)
+   *  custom  dRefCustom
+   */
+  dRefMode: 'centre' | 'large' | 'small' | 'at' | 'custom'
+  dRefCustom: number
+  dRefAt: number
+  tiltMode: 'auto' | 'none' | 'custom'
+  tiltCustomDeg: number
+}
+
+export interface LayoutInput {
+  profilePoints: ProfilePoint[]
+  variant: Variant
+  logo: {
+    width: number
+    height: number
+    /** surface distance from the rim to the top edge of the logo */
+    top: number
+    mapping: 'level' | 'sticker'
+  }
+  wrap: {
+    /** surface distance from the rim to the top of the band */
+    top: number
+    /** surface distance from the base to the bottom of the band */
+    bottom: number
+    /** 0 fits the artwork width to the smallest diameter in the band, 1 to the largest */
+    fit: number
+  }
+  continuous: {
+    top: number
+    bottom: number
+    mapping: 'conformal' | 'angular'
+    /** where the pattern is true size: 0 at the smallest diameter in the band, 1 at the largest */
+    trueAt: number
+    /** mm added to one full turn, to close a seam that under- or overshoots */
+    seamAdjust: number
+  }
+  machine: MachineInput
+}
+
+export interface Layout {
+  profile: ProfileModel
+  variant: Variant
+  mapping: MappingKind
+  map: WarpMap
+  /** artwork rectangle to design at */
+  designW: number
+  designH: number
+  /** band on the tumbler, surface distance from the rim */
+  sTop: number
+  sBottom: number
+  dTop: number
+  dBottom: number
+  /** diameter the rotary works from (typed into the software in chuck mode) */
+  dRef: number
+  /** tilt in radians */
+  tilt: number
+  focus: FocusInfo
+  /** output size, after seam clipping */
+  bounds: Bounds
+  /** for wraps: the seam and band limits in output space that the artwork is cut to */
+  clip: { uMin: number; uMax: number; vMin: number; vMax: number } | null
+  /** output width of the artwork's top and bottom edges */
+  frameTopWidth: number
+  frameBottomWidth: number
+  /** how much larger or smaller the artwork appears on the tumbler than drawn */
+  sizeMin: number
+  sizeMax: number
+  /** sticker mapping was asked for but the logo crosses a section, so level is used */
+  stickerFallback: boolean
+  warnings: string[]
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v))
+}
+
+export function computeLayout(input: LayoutInput): Layout {
+  const profile = buildProfile(input.profilePoints)
+  const warnings: string[] = []
+  const L = profile.length
+
+  // 1. Band on the tumbler.
+  let sTop: number
+  let sBottom: number
+  if (input.variant === 'logo') {
+    if (!(input.logo.width > 0) || !(input.logo.height > 0)) {
+      throw new Error('The logo width and height must be greater than zero.')
+    }
+    sTop = input.logo.top
+    sBottom = sTop + input.logo.height
+    if (sTop < -1e-6 || sBottom > L + 1e-6) {
+      warnings.push('The logo extends past the end of the tumbler.')
+    }
+  } else {
+    const margins = input.variant === 'wrap' ? input.wrap : input.continuous
+    sTop = clamp(margins.top, 0, L)
+    sBottom = clamp(L - margins.bottom, 0, L)
+    if (!(sBottom - sTop > 1e-6)) {
+      throw new Error('The margins leave no room for the wrap.')
+    }
+  }
+
+  const sMid = (sTop + sBottom) / 2
+  const range = diameterRange(profile, clamp(sTop, 0, L), clamp(sBottom, 0, L))
+
+  // 2. Reference diameter.
+  const m = input.machine
+  let dRef: number
+  switch (m.dRefMode) {
+    case 'large':
+      dRef = profile.dMax
+      break
+    case 'small':
+      dRef = profile.dMin
+      break
+    case 'at':
+      dRef = diameterAt(profile, clamp(m.dRefAt, 0, L))
+      break
+    case 'custom':
+      dRef = m.dRefCustom
+      break
+    default:
+      dRef = diameterAt(profile, clamp(sMid, 0, L))
+  }
+  if (!(dRef > 0)) throw new Error('The reference diameter must be greater than zero.')
+
+  // 3. Tilt.
+  const bandA = clamp(sTop, 0, L - 1e-6)
+  const bandB = clamp(sBottom, bandA + 1e-6, L)
+  let tilt: number
+  if (m.tiltMode === 'none') tilt = 0
+  else if (m.tiltMode === 'custom') tilt = (m.tiltCustomDeg * Math.PI) / 180
+  else tilt = bestTilt(profile, bandA, bandB)
+
+  // 4. Mapping.
+  const ctx: MapContext = { profile, dRef, tilt, sTop }
+  let map: WarpMap
+  let clip: Layout['clip'] = null
+  let stickerFallback = false
+  let sizeMin = 1
+  let sizeMax = 1
+
+  if (input.variant === 'logo') {
+    const { width, height } = input.logo
+    if (input.logo.mapping === 'sticker') {
+      if (stickerFits(profile, sTop, width, height)) {
+        map = createStickerMap(ctx, width, height)
+      } else {
+        stickerFallback = true
+        warnings.push('Sticker placement needs the logo to sit on one section of the tumbler. Level placement is used instead.')
+        map = createLevelMap(ctx, width, height)
+      }
+    } else {
+      map = createLevelMap(ctx, width, height)
+    }
+  } else if (input.variant === 'wrap') {
+    const dFit = range.min + clamp(input.wrap.fit, 0, 1) * (range.max - range.min)
+    map = createLevelMap(ctx, Math.PI * dFit, sBottom - sTop)
+  } else {
+    const dTrue = range.min + clamp(input.continuous.trueAt, 0, 1) * (range.max - range.min)
+    const opts = { width: Math.PI * dTrue, sBottom, seamAdjust: input.continuous.seamAdjust }
+    map = input.continuous.mapping === 'angular' ? createAngularMap(ctx, opts) : createConformalMap(ctx, opts)
+    sizeMin = range.min / dTrue
+    sizeMax = range.max / dTrue
+  }
+
+  // 5. Output size. Wraps are cut to one turn and to the band.
+  const bounds = mapBounds(map)
+  const bottomBand = map.bandOf(map.height - 1e-9)
+  let turn = Math.PI * dRef
+  if (input.variant !== 'logo') {
+    if (input.variant === 'continuous') turn += input.continuous.seamAdjust
+    if (!(turn > 0)) throw new Error('The seam adjustment is larger than one full turn.')
+    clip = { uMin: -turn / 2, uMax: turn / 2, vMin: 0, vMax: map.eval(map.width / 2, map.height, bottomBand).v }
+    bounds.uMin = Math.max(bounds.uMin, clip.uMin)
+    bounds.uMax = Math.min(bounds.uMax, clip.uMax)
+  }
+  const topL = map.eval(0, 0)
+  const topR = map.eval(map.width, 0)
+  const botL = map.eval(0, map.height, bottomBand)
+  const botR = map.eval(map.width, map.height, bottomBand)
+
+  const focus = focusInfo(profile, bandA, bandB, tilt)
+  if (profile.sections.length > 1 && focus.deviation > 0.5) {
+    warnings.push(
+      `The surface height varies by ±${focus.deviation.toFixed(1)} mm over the graphic, so part of it will be out of focus.`
+    )
+  }
+  if (Math.max(turn, Math.PI * dRef) + 1e-6 < bounds.uMax - bounds.uMin) {
+    warnings.push('The output is wider than one full turn of the tumbler.')
+  }
+
+  return {
+    profile,
+    variant: input.variant,
+    mapping: map.kind,
+    map,
+    designW: map.width,
+    designH: map.height,
+    sTop,
+    sBottom,
+    dTop: diameterAt(profile, clamp(sTop, 0, L)),
+    dBottom: diameterAt(profile, clamp(sBottom, 0, L)),
+    dRef,
+    tilt,
+    focus,
+    bounds,
+    clip,
+    frameTopWidth: Math.hypot(topR.u - topL.u, topR.v - topL.v),
+    frameBottomWidth: Math.hypot(botR.u - botL.u, botR.v - botL.v),
+    sizeMin,
+    sizeMax,
+    stickerFallback,
+    warnings
+  }
+}
+
+/** Height the artwork needs for a conformal wrap of the given width over a band. */
+export function conformalHeight(profile: ProfileModel, sTop: number, sBottom: number, width: number): number {
+  return (width / Math.PI) * integrateInvDiameter(profile, sTop, sBottom)
+}

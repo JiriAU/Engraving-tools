@@ -1,0 +1,177 @@
+import { type PointerEvent, type ReactNode, type WheelEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { warpSubpath } from '../../../core/bezier/warpFit'
+import { mapSubpath } from '../../../core/bezier/cubic'
+import { toPathData } from '../../../core/svg/pathData'
+import { serializeGroupContent } from '../../../core/svg/serialize'
+import { rectPath } from '../../../core/svg/shapes'
+import { IDENTITY, type Matrix, applyMatrix, translate } from '../../../core/svg/transform'
+import { usePipeline } from '../pipeline'
+import { useSettings } from '../store'
+import { useUnits } from '../units'
+
+interface View {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const PAPER = '#f2f3f5'
+
+/**
+ * Flat view: the artwork as designed on the left, the laser output on the
+ * right, both at the same scale. Wheel zooms, drag pans, double-click resets.
+ */
+export function Preview2D(): ReactNode {
+  const { layout, placed, warped, rasterBusy } = usePipeline()
+  const showFrame = useSettings((s) => s.view.showFrame)
+  const u = useUnits()
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drag = useRef<{ px: number; py: number; view: View } | null>(null)
+
+  const scene = useMemo(() => {
+    if (!layout) return null
+    const W = layout.designW
+    const H = layout.designH
+    const b = layout.bounds
+    const outW = b.uMax - b.uMin
+    const outH = b.vMax - b.vMin
+    const gap = Math.max(W, outW) * 0.14
+    const toRight: Matrix = translate(W + gap - b.uMin, -b.vMin)
+    const totalW = W + gap + outW
+    const totalH = Math.max(H, outH)
+    const label = totalW / 52
+    const pad = totalW * 0.04
+    const fit: View = { x: -pad, y: -pad - label * 1.8, w: totalW + 2 * pad, h: totalH + 2 * pad + label * 3.6 }
+    // outline of the artwork rectangle after warping
+    const outline = warpSubpath(layout.map, rectPath(0, 0, W, H)[0])
+    const outlineD = toPathData([mapSubpath(outline, (p) => applyMatrix(toRight, p))], 3)
+    const seam = layout.clip
+      ? {
+          x: layout.clip.uMin + toRight[4],
+          y: layout.clip.vMin + toRight[5],
+          w: layout.clip.uMax - layout.clip.uMin,
+          h: layout.clip.vMax - layout.clip.vMin
+        }
+      : null
+    return { W, H, outW, outH, gap, toRight, fit, label, outlineD, seam, rightX: W + gap }
+  }, [layout])
+
+  const [view, setView] = useState<View | null>(null)
+  const fitKey = scene ? `${scene.fit.x.toFixed(2)}|${scene.fit.y.toFixed(2)}|${scene.fit.w.toFixed(2)}|${scene.fit.h.toFixed(2)}` : ''
+  useEffect(() => {
+    setView(null)
+  }, [fitKey])
+
+  const current = view ?? scene?.fit ?? { x: 0, y: 0, w: 100, h: 100 }
+  // hairlines are drawn a little over one screen pixel wide so they stay visible at any zoom
+  const minStroke = current.w / 600
+
+  const designMarkup = useMemo(
+    () => (placed ? serializeGroupContent(placed, IDENTITY, { minStroke, decimals: 3 }) : ''),
+    [placed, minStroke]
+  )
+  const outputMarkup = useMemo(
+    () => (warped && scene ? serializeGroupContent(warped, scene.toRight, { minStroke, decimals: 3 }) : ''),
+    [warped, scene, minStroke]
+  )
+
+  if (!layout || !scene) {
+    return <div className="flex h-full items-center justify-center text-muted">Enter the tumbler dimensions to see a preview.</div>
+  }
+
+  /** Mouse position in drawing millimetres. */
+  const toDrawing = (clientX: number, clientY: number): { x: number; y: number; scale: number } => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect || rect.width === 0) return { x: 0, y: 0, scale: 1 }
+    // the viewBox is fitted with "meet", so one scale applies to both axes
+    const scale = Math.max(current.w / rect.width, current.h / rect.height)
+    const offX = (rect.width * scale - current.w) / 2
+    const offY = (rect.height * scale - current.h) / 2
+    return {
+      x: current.x - offX + (clientX - rect.left) * scale,
+      y: current.y - offY + (clientY - rect.top) * scale,
+      scale
+    }
+  }
+
+  const onWheel = (e: WheelEvent): void => {
+    const p = toDrawing(e.clientX, e.clientY)
+    const factor = Math.exp(e.deltaY * 0.0015)
+    const w = Math.min(scene.fit.w * 4, Math.max(scene.fit.w / 60, current.w * factor))
+    const k = w / current.w
+    setView({ x: p.x - (p.x - current.x) * k, y: p.y - (p.y - current.y) * k, w, h: current.h * k })
+  }
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>): void => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { px: e.clientX, py: e.clientY, view: current }
+  }
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>): void => {
+    const d = drag.current
+    if (!d) return
+    const scale = toDrawing(e.clientX, e.clientY).scale
+    setView({ ...d.view, x: d.view.x - (e.clientX - d.px) * scale, y: d.view.y - (e.clientY - d.py) * scale })
+  }
+  const onPointerUp = (): void => {
+    drag.current = null
+  }
+
+  const { W, H, label } = scene
+  const guide = { stroke: '#ff8a3d', strokeWidth: minStroke * 1.4, fill: 'none' }
+  const dash = `${minStroke * 6} ${minStroke * 5}`
+  const dec = u.unit === 'in' ? 3 : 1
+
+  return (
+    <div className="relative h-full w-full">
+      <svg
+        ref={svgRef}
+        role="img"
+        aria-label="Artwork as designed and the distorted laser output"
+        className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        viewBox={`${current.x} ${current.y} ${current.w} ${current.h}`}
+        onWheel={onWheel}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={() => setView(null)}
+      >
+        {/* left: artwork as designed */}
+        <text x={0} y={-label * 0.7} fontSize={label} fill="#98a1ac">
+          Artwork · {u.num(W, dec)} × {u.fmt(H, dec)}
+        </text>
+        <rect x={0} y={0} width={W} height={H} fill={PAPER} />
+        <g dangerouslySetInnerHTML={{ __html: designMarkup }} />
+        <rect x={0} y={0} width={W} height={H} {...guide} strokeDasharray={dash} />
+        <line x1={W / 2} y1={0} x2={W / 2} y2={H} {...guide} strokeDasharray={dash} opacity={0.6} />
+
+        {/* right: laser output */}
+        <text x={scene.rightX} y={-label * 0.7} fontSize={label} fill="#98a1ac">
+          Laser output · {u.num(scene.outW, dec)} × {u.fmt(scene.outH, dec)}
+        </text>
+        {scene.seam ? (
+          <rect x={scene.seam.x} y={scene.seam.y} width={scene.seam.w} height={scene.seam.h} fill={PAPER} />
+        ) : (
+          <path d={scene.outlineD} fill={PAPER} />
+        )}
+        <g dangerouslySetInnerHTML={{ __html: outputMarkup }} />
+        {showFrame && <path d={scene.outlineD} {...guide} strokeDasharray={dash} />}
+        {scene.seam && (
+          <rect x={scene.seam.x} y={scene.seam.y} width={scene.seam.w} height={scene.seam.h} {...guide} opacity={0.8} />
+        )}
+
+        {/* rim / base markers */}
+        <text x={scene.rightX + scene.outW + label * 0.5} y={label} fontSize={label * 0.8} fill="#6b7480">
+          rim
+        </text>
+        <text x={scene.rightX + scene.outW + label * 0.5} y={scene.outH} fontSize={label * 0.8} fill="#6b7480">
+          base
+        </text>
+      </svg>
+      <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">
+        Scroll to zoom · drag to move · double-click to fit{rasterBusy ? ' · warping image…' : ''}
+      </div>
+    </div>
+  )
+}
