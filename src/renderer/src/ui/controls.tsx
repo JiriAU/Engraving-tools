@@ -325,6 +325,17 @@ export function TextInput(props: {
   )
 }
 
+/** A headline result: the number a step exists to produce. */
+export function Stat(props: { label: string; value: ReactNode; sub?: ReactNode }): ReactNode {
+  return (
+    <div className="rounded-md border border-line bg-raised px-3 py-2">
+      <div className="text-[11px] tracking-wide text-muted uppercase">{props.label}</div>
+      <div className="tabular text-[17px] leading-tight font-semibold text-text">{props.value}</div>
+      {props.sub && <div className="tabular mt-0.5 text-[12px] leading-snug text-faint">{props.sub}</div>}
+    </div>
+  )
+}
+
 /** One line of a results list. */
 export function Readout(props: { label: string; value: ReactNode; strong?: boolean; title?: string }): ReactNode {
   return (

@@ -23,7 +23,7 @@ const PAPER = '#f2f3f5'
  * right, both at the same scale. Wheel zooms, drag pans, double-click resets.
  */
 export function Preview2D(): ReactNode {
-  const { layout, placed, warped, rasterBusy } = usePipeline()
+  const { layout, placed, warped, rasterBusy, error } = usePipeline()
   const showFrame = useSettings((s) => s.view.showFrame)
   const u = useUnits()
   const svgRef = useRef<SVGSVGElement>(null)
@@ -42,7 +42,8 @@ export function Preview2D(): ReactNode {
     const totalH = Math.max(H, outH)
     const label = totalW / 52
     const pad = totalW * 0.04
-    const fit: View = { x: -pad, y: -pad - label * 1.8, w: totalW + 2 * pad, h: totalH + 2 * pad + label * 3.6 }
+    // the extra width on the right is for the rim and base labels
+    const fit: View = { x: -pad, y: -pad - label * 1.8, w: totalW + 2 * pad + label * 2, h: totalH + 2 * pad + label * 3.6 }
     // outline of the artwork rectangle after warping
     const outline = warpSubpath(layout.map, rectPath(0, 0, W, H)[0])
     const outlineD = toPathData([mapSubpath(outline, (p) => applyMatrix(toRight, p))], 3)
@@ -77,7 +78,11 @@ export function Preview2D(): ReactNode {
   )
 
   if (!layout || !scene) {
-    return <div className="flex h-full items-center justify-center text-muted">Enter the tumbler dimensions to see a preview.</div>
+    return (
+      <div className="flex h-full items-center justify-center px-8 text-center text-muted">
+        {error ?? 'Enter the tumbler dimensions to see a preview.'}
+      </div>
+    )
   }
 
   /** Mouse position in drawing millimetres. */

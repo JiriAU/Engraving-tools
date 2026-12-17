@@ -1,15 +1,105 @@
-import type { ReactNode } from 'react'
-import { Segmented, Toggle } from '../../ui/controls'
-import { ArtworkPanel } from './panels/ArtworkPanel'
-import { DesignPanel } from './panels/DesignPanel'
-import { ExportPanel } from './panels/ExportPanel'
-import { MachinePanel } from './panels/MachinePanel'
-import { ResultsPanel } from './panels/ResultsPanel'
-import { TumblerPanel } from './panels/TumblerPanel'
+import { type ReactNode, useEffect } from 'react'
+import { orient } from '../../core/svg/serialize'
+import { Note, Segmented, Toggle } from '../../ui/controls'
+import { Stepper, type StepperStep } from '../../ui/Stepper'
 import { PipelineProvider, usePipeline } from './pipeline'
 import { Preview2D } from './preview/Preview2D'
 import { Preview3D } from './preview/Preview3D'
+import { ArtworkStep } from './steps/ArtworkStep'
+import { DesignStep } from './steps/DesignStep'
+import { ExportStep } from './steps/ExportStep'
+import { RotaryStep } from './steps/RotaryStep'
+import { TemplateStep } from './steps/TemplateStep'
+import { TumblerStep } from './steps/TumblerStep'
 import { useSettings } from './store'
+import { degrees, useUnits } from './units'
+import { STEPS, type StepId, stepNumber, useWizard } from './wizard'
+
+const CONTENT: Record<StepId, () => ReactNode> = {
+  tumbler: TumblerStep,
+  design: DesignStep,
+  template: TemplateStep,
+  artwork: ArtworkStep,
+  rotary: RotaryStep,
+  export: ExportStep
+}
+
+const VARIANT_NAME = { logo: 'Logo', wrap: 'Simple wrap', continuous: 'Continuous wrap' }
+
+/** One line per step saying what was chosen there, shown while the step is closed. */
+function useSummaries(): Record<StepId, string | undefined> {
+  const s = useSettings()
+  const u = useUnits()
+  const { layout, artwork } = usePipeline()
+  if (!layout) {
+    return { tumbler: undefined, design: undefined, template: undefined, artwork: artwork?.name, rotary: undefined, export: undefined }
+  }
+  const d = u.unit === 'in' ? 2 : 0
+  const size = `${u.num(layout.designW, u.unit === 'in' ? 3 : 1)} × ${u.fmt(layout.designH, u.unit === 'in' ? 3 : 1)}`
+  const p = layout.profile
+  const o = orient(layout.bounds, s.output.rim, s.output.mirror)
+  return {
+    tumbler:
+      p.sections.length === 1
+        ? `⌀ ${u.num(p.sections[0].d0, d)} to ${u.fmt(p.sections[0].d1, d)}, ${u.fmt(p.height, d)} tall`
+        : `${p.sections.length} sections, ⌀ ${u.num(p.dMin, d)} to ${u.fmt(p.dMax, d)}, ${u.fmt(p.height, d)} tall`,
+    design:
+      s.variant === 'logo' ? `Logo ${size}, ${u.fmt(s.logo.top, d)} below the rim` : `${VARIANT_NAME[s.variant]}, artwork ${size}`,
+    template: `Blank ${size} file for ${s.output.designDpi === 72 ? 'Illustrator' : 'Inkscape'}`,
+    artwork: artwork ? artwork.name : 'No artwork yet: the test grid is used',
+    rotary: `${s.rotary === 'chuck' ? 'Chuck' : 'Roller'}, ⌀ ${u.fmt(layout.dRef, u.unit === 'in' ? 3 : 2)}, tilt ${degrees(Math.abs(layout.tilt), 1)}`,
+    export: `Laser file ${u.num(o.width, u.unit === 'in' ? 3 : 1)} × ${u.fmt(o.height, u.unit === 'in' ? 3 : 1)}`
+  }
+}
+
+function Guide(): ReactNode {
+  const { step, reached, goTo } = useWizard()
+  const patchView = useSettings((s) => s.patchView)
+  const { error, errorStep } = usePipeline()
+  const summaries = useSummaries()
+
+  // Each step opens the preview that shows its choices best; the toggle above the preview still works.
+  useEffect(() => {
+    const tab = STEPS[step].view
+    if (tab) patchView({ tab })
+  }, [step, patchView])
+
+  const steps: StepperStep[] = STEPS.map((info) => {
+    const Content = CONTENT[info.id]
+    const elsewhere = error && errorStep && errorStep !== info.id
+    return {
+      id: info.id,
+      title: info.title,
+      hint: info.hint,
+      summary: errorStep === info.id ? 'Needs fixing' : summaries[info.id],
+      problem: errorStep === info.id,
+      content: (
+        <>
+          {elsewhere && (
+            <Note tone="bad">
+              Step {stepNumber(errorStep)} needs fixing first: {error}
+            </Note>
+          )}
+          <Content />
+        </>
+      )
+    }
+  })
+
+  return (
+    <aside className="flex min-h-0 flex-col border-r border-line bg-panel">
+      <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+        <h1 className="m-0 text-[13px] font-semibold">Tapered tumbler</h1>
+        <span className="tabular text-[12px] text-faint">
+          Step {step + 1} of {STEPS.length}
+        </span>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <Stepper steps={steps} current={step} reached={reached} onSelect={goTo} />
+      </div>
+    </aside>
+  )
+}
 
 function PreviewArea(): ReactNode {
   const view = useSettings((s) => s.view)
@@ -75,18 +165,9 @@ function PreviewArea(): ReactNode {
 export function TaperedTumblerTool(): ReactNode {
   return (
     <PipelineProvider>
-      <div className="grid h-full min-h-0 grid-cols-[336px_minmax(0,1fr)_324px]">
-        <aside className="min-h-0 overflow-y-auto border-r border-line bg-panel">
-          <TumblerPanel />
-          <DesignPanel />
-          <MachinePanel />
-        </aside>
+      <div className="grid h-full min-h-0 grid-cols-[400px_minmax(0,1fr)]">
+        <Guide />
         <PreviewArea />
-        <aside className="min-h-0 overflow-y-auto border-l border-line bg-panel">
-          <ArtworkPanel />
-          <ResultsPanel />
-          <ExportPanel />
-        </aside>
       </div>
     </PipelineProvider>
   )

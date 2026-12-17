@@ -1,10 +1,11 @@
 import { Link2, Link2Off } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Field, Note, NumberInput, Section, Segmented, Slider } from '../../../ui/controls'
+import { Field, Note, NumberInput, Readout, Segmented, Slider, Stat } from '../../../ui/controls'
 import { artworkAspect, useArtwork } from '../artwork'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { LayoutWarnings } from './shared'
 
 const VARIANT_HELP: Record<string, string> = {
   logo: 'One logo or a few separate graphics. Each keeps its true shape.',
@@ -12,10 +13,10 @@ const VARIANT_HELP: Record<string, string> = {
   continuous: 'A pattern that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.'
 }
 
-export function DesignPanel(): ReactNode {
+export function DesignStep(): ReactNode {
   const s = useSettings()
   const u = useUnits()
-  const { layout } = usePipeline()
+  const { layout, error, errorStep } = usePipeline()
   const artwork = useArtwork((a) => a.artwork)
   const aspect = artworkAspect(artwork, s.artworkBox)
   const locked = s.logo.lockAspect && aspect !== null
@@ -28,9 +29,10 @@ export function DesignPanel(): ReactNode {
   }
 
   const num = { factor: u.factor, unit: u.unit, decimals: u.decimals, step: u.step }
+  const d = u.unit === 'in' ? 3 : 1
 
   return (
-    <Section title="Design">
+    <>
       <Segmented
         full
         ariaLabel="Design type"
@@ -170,11 +172,33 @@ export function DesignPanel(): ReactNode {
         </>
       )}
 
-      {layout?.warnings.map((w) => (
-        <Note key={w} tone="warn">
-          {w}
-        </Note>
-      ))}
-    </Section>
+      {error && errorStep === 'design' && <Note tone="bad">{error}</Note>}
+      <LayoutWarnings />
+
+      {layout && (
+        <>
+          <Stat
+            label={s.variant === 'logo' ? 'Artwork size' : 'Design your artwork at'}
+            value={`${u.num(layout.designW, d)} × ${u.fmt(layout.designH, d)}`}
+            sub={
+              s.variant === 'logo'
+                ? 'Width × height on the tumbler. Artwork of any size is scaled to fit.'
+                : 'Width × height of the flat artwork. The next step saves a blank file at this size.'
+            }
+          />
+          <div className="flex flex-col gap-1">
+            <Readout label="Diameter at top edge" value={u.fmt(layout.dTop, d)} />
+            <Readout label="Diameter at bottom edge" value={u.fmt(layout.dBottom, d)} />
+            {s.variant === 'wrap' && (
+              <Readout
+                label="Cut off or left open at seam"
+                value={u.fmt(Math.PI * Math.abs(layout.dTop - layout.dBottom), d)}
+                title="Difference between the circumference at the top and bottom of the band."
+              />
+            )}
+          </div>
+        </>
+      )}
+    </>
   )
 }

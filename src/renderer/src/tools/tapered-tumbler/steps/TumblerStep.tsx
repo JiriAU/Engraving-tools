@@ -1,10 +1,11 @@
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { Button, Field, Note, NumberInput, Readout, Section, Segmented, Select, TextInput } from '../../../ui/controls'
+import { Button, Field, Note, NumberInput, Readout, Segmented, Select, TextInput } from '../../../ui/controls'
 import { usePipeline } from '../pipeline'
 import { usePresets } from '../presets'
 import { useSettings } from '../store'
 import { degrees, useUnits } from '../units'
+import { Lead } from './shared'
 
 function Presets(): ReactNode {
   const { presets, load, save, remove } = usePresets()
@@ -83,10 +84,10 @@ function Presets(): ReactNode {
   )
 }
 
-export function TumblerPanel(): ReactNode {
+export function TumblerStep(): ReactNode {
   const s = useSettings()
   const u = useUnits()
-  const { layout, error } = usePipeline()
+  const { layout, error, errorStep } = usePipeline()
   const p = s.profile
   const circ = s.measure === 'circumference'
   const dFactor = u.factor * (circ ? Math.PI : 1)
@@ -97,7 +98,11 @@ export function TumblerPanel(): ReactNode {
   }
 
   return (
-    <Section title="Tumbler">
+    <>
+      <Lead>
+        Enter the shape of the tumbler. Measure across with calipers, or switch to circumference and use a tape. Pick a
+        saved tumbler to fill everything in.
+      </Lead>
       <Presets />
 
       <Segmented
@@ -191,7 +196,7 @@ export function TumblerPanel(): ReactNode {
         </>
       )}
 
-      {error && <Note tone="bad">{error}</Note>}
+      {error && errorStep === 'tumbler' && <Note tone="bad">{error}</Note>}
 
       {layout && (
         <div className="mt-1 flex flex-col gap-1 border-t border-line pt-2.5">
@@ -205,6 +210,6 @@ export function TumblerPanel(): ReactNode {
           ))}
         </div>
       )}
-    </Section>
+    </>
   )
 }

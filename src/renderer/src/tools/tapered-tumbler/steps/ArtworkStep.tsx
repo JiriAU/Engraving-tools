@@ -1,10 +1,12 @@
 import { FileUp, X } from 'lucide-react'
 import { type DragEvent, type ReactNode, useState } from 'react'
 import { platform } from '../../../platform'
-import { Button, Field, Note, Section, Segmented } from '../../../ui/controls'
+import { Button, Field, Note, Segmented } from '../../../ui/controls'
 import { useArtwork } from '../artwork'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
+import { useUnits } from '../units'
+import { Lead } from './shared'
 
 const FILTERS = [
   { name: 'Artwork', extensions: ['svg', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] },
@@ -12,11 +14,13 @@ const FILTERS = [
   { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }
 ]
 
-export function ArtworkPanel(): ReactNode {
+export function ArtworkStep(): ReactNode {
   const s = useSettings()
   const { artwork, error, busy, load, clear } = useArtwork()
-  const { diagnostics, segments, rasterBusy } = usePipeline()
+  const { layout, diagnostics, segments, rasterBusy } = usePipeline()
+  const u = useUnits()
   const [over, setOver] = useState(false)
+  const d = u.unit === 'in' ? 3 : 1
 
   const open = async (): Promise<void> => {
     const file = await platform.openFile({ title: 'Open artwork', filters: FILTERS })
@@ -31,7 +35,12 @@ export function ArtworkPanel(): ReactNode {
   }
 
   return (
-    <Section title="Artwork">
+    <>
+      <Lead>
+        Open the finished drawing.
+        {layout && ` It is fitted to the artwork size, ${u.num(layout.designW, d)} × ${u.fmt(layout.designH, d)}.`} Text
+        must be converted to outlines first.
+      </Lead>
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -131,6 +140,6 @@ export function ArtworkPanel(): ReactNode {
           />
         </Field>
       )}
-    </Section>
+    </>
   )
 }

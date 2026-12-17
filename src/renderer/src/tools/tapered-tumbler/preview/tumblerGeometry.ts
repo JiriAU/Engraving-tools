@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Layout } from '../../../core/geometry/layout'
 import { travelAt, travelInSection } from '../../../core/geometry/machine'
-import { diameterInSection, zInSection } from '../../../core/geometry/profile'
+import { type ProfileModel, diameterInSection, zInSection } from '../../../core/geometry/profile'
 import { serializeGroupContent } from '../../../core/svg/serialize'
 import { type Matrix, translate } from '../../../core/svg/transform'
 import type { FlatGroup } from '../../../core/svg/types'
@@ -83,6 +83,120 @@ export function buildTumblerGeometry(layout: Layout): THREE.BufferGeometry {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
   geometry.computeBoundingSphere()
+  return geometry
+}
+
+/** Wall thickness of the tumbler as drawn, in millimetres. */
+const WALL = 3
+/** Rings along each part of the body, enough for the shading to fall off smoothly. */
+const BODY_ALONG = 12
+
+interface Ring {
+  r: number
+  y: number
+  /** surface normal in the (radius, height) plane */
+  nr: number
+  ny: number
+  /** brightness: the inside gets darker with depth so it reads as hollow */
+  shade: number
+}
+
+/**
+ * Everything that is not the engraved outside: the rounded lip, the inside
+ * wall and floor, and the underside. With the outer surface this closes the
+ * tumbler into a solid with a wall of a few millimetres.
+ *
+ * The rings run floor, inside wall, lip and then (after the outer surface)
+ * underside, which keeps every face turned the same way as the outside.
+ */
+export function buildTumblerBodyGeometry(profile: ProfileModel): THREE.BufferGeometry {
+  const wall = Math.min(WALL, profile.dMin * 0.12)
+  const yTop = profile.height / 2
+  // axial distance from the rim to the inside floor
+  const floorZ = profile.height - Math.min(2 * wall, profile.height * 0.2)
+  const inside = (z: number): number => 1 - 0.58 * Math.pow(Math.min(1, z / floorZ), 0.8)
+  const strips: Ring[][] = []
+
+  // Inside wall, from the floor up to the rim, one strip per section.
+  const walls: Ring[][] = []
+  for (const sec of profile.sections) {
+    if (sec.z0 >= floorZ) break
+    const sLow = sec.s0 + (Math.min(sec.z1, floorZ) - sec.z0) / sec.cosBeta
+    const rings: Ring[] = []
+    for (let i = 0; i <= BODY_ALONG; i++) {
+      const s = sLow + ((sec.s0 - sLow) * i) / BODY_ALONG
+      const z = zInSection(sec, s)
+      rings.push({
+        r: diameterInSection(sec, s) / 2 - wall,
+        y: yTop - z,
+        nr: -Math.cos(sec.beta),
+        ny: Math.sin(sec.beta),
+        shade: inside(z)
+      })
+    }
+    walls.unshift(rings)
+  }
+
+  // Inside floor, from the centre out to the wall.
+  const floorR = walls[0][0].r
+  const floorShade = inside(floorZ)
+  strips.push([
+    { r: 0, y: yTop - floorZ, nr: 0, ny: 1, shade: floorShade * 0.3 },
+    { r: floorR, y: yTop - floorZ, nr: 0, ny: 1, shade: floorShade * 0.4 }
+  ])
+  strips.push(...walls)
+
+  // Lip: half a circle from the inside edge over the top to the outside edge.
+  const rimR = profile.sections[0].d0 / 2
+  const half = wall / 2
+  const lip: Ring[] = []
+  for (let i = 0; i <= BODY_ALONG; i++) {
+    const a = Math.PI * (1 - i / BODY_ALONG)
+    lip.push({ r: rimR - half + half * Math.cos(a), y: yTop + half * Math.sin(a), nr: Math.cos(a), ny: Math.sin(a), shade: 1 })
+  }
+  strips.push(lip)
+
+  // Underside, from the edge in to the centre.
+  const last = profile.sections[profile.sections.length - 1]
+  strips.push([
+    { r: last.d1 / 2, y: yTop - profile.height, nr: 0, ny: -1, shade: 0.8 },
+    { r: 0, y: yTop - profile.height, nr: 0, ny: -1, shade: 0.8 }
+  ])
+
+  const positions: number[] = []
+  const normals: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  const row = AROUND + 1
+  let base = 0
+  for (const rings of strips) {
+    for (const ring of rings) {
+      for (let j = 0; j <= AROUND; j++) {
+        const phi = -Math.PI + (2 * Math.PI * j) / AROUND
+        const sin = Math.sin(phi)
+        const cos = Math.cos(phi)
+        positions.push(ring.r * sin, ring.y, ring.r * cos)
+        normals.push(ring.nr * sin, ring.ny, ring.nr * cos)
+        colors.push(ring.shade, ring.shade, ring.shade)
+      }
+    }
+    for (let i = 0; i < rings.length - 1; i++) {
+      for (let j = 0; j < AROUND; j++) {
+        const a = base + i * row + j
+        const b = a + row
+        const c = a + 1
+        const d = b + 1
+        indices.push(a, b, c, b, d, c)
+      }
+    }
+    base += rings.length * row
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
   return geometry
 }
 

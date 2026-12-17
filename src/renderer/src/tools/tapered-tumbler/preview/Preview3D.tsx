@@ -7,7 +7,7 @@ import type { Matrix } from '../../../core/svg/transform'
 import type { FlatGroup } from '../../../core/svg/types'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
-import { buildTextureSvg, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
+import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
 
 /** Colour of the engraved areas: bare steel showing through the coating. */
 const ENGRAVED = '#dfe3e8'
@@ -18,9 +18,10 @@ interface Stage {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   controls: OrbitControls
+  /** the coated outside, which carries the engraving */
   outer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-  inner: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-  cap: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  /** bare steel: lip, inside and underside */
+  body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
   render(): void
 }
 
@@ -45,7 +46,7 @@ export function Preview3D(): ReactNode {
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const framedRadius = useRef(0)
-  const { layout, placed, warped } = usePipeline()
+  const { layout, placed, warped, error } = usePipeline()
   const corrected = useSettings((s) => s.view.corrected)
   const bodyColor = useSettings((s) => s.view.bodyColor)
 
@@ -60,7 +61,8 @@ export function Preview3D(): ReactNode {
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(32, 1, 1, 5000)
-    camera.position.set(0, 60, 520)
+    // from a little above, so the opening and the wall of the tumbler show
+    camera.position.set(0, 165, 500)
 
     // The lights ride on the camera, so the side facing the viewer is always lit.
     scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4048, 1.3))
@@ -77,17 +79,11 @@ export function Preview3D(): ReactNode {
       new THREE.BufferGeometry(),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.15 })
     )
-    const inner = new THREE.Mesh(
+    const body = new THREE.Mesh(
       new THREE.BufferGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0x8d949c, roughness: 0.4, metalness: 0.6, side: THREE.BackSide })
+      new THREE.MeshStandardMaterial({ color: 0xc3c8cf, roughness: 0.38, metalness: 0.5, vertexColors: true })
     )
-    inner.scale.set(0.965, 1, 0.965)
-    const cap = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 64),
-      new THREE.MeshStandardMaterial({ color: 0x8d949c, roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide })
-    )
-    cap.rotation.x = Math.PI / 2
-    scene.add(outer, inner, cap)
+    scene.add(outer, body)
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
@@ -120,7 +116,7 @@ export function Preview3D(): ReactNode {
     observer.observe(host)
     resize()
 
-    stageRef.current = { renderer, scene, camera, controls, outer, inner, cap, render }
+    stageRef.current = { renderer, scene, camera, controls, outer, body, render }
 
     return () => {
       observer.disconnect()
@@ -128,9 +124,8 @@ export function Preview3D(): ReactNode {
       outer.geometry.dispose()
       outer.material.map?.dispose()
       outer.material.dispose()
-      inner.material.dispose()
-      cap.geometry.dispose()
-      cap.material.dispose()
+      body.geometry.dispose()
+      body.material.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       stageRef.current = null
@@ -144,11 +139,8 @@ export function Preview3D(): ReactNode {
     const geometry = buildTumblerGeometry(layout)
     stage.outer.geometry.dispose()
     stage.outer.geometry = geometry
-    stage.inner.geometry = geometry
-    const profile = layout.profile
-    const baseR = profile.points[profile.points.length - 1].d / 2
-    stage.cap.scale.set(baseR, baseR, 1)
-    stage.cap.position.y = -profile.height / 2 + 0.5
+    stage.body.geometry.dispose()
+    stage.body.geometry = buildTumblerBodyGeometry(layout.profile)
     // Bring the whole tumbler into view when its size changes, but leave the user's zoom alone otherwise.
     const radius = geometry.boundingSphere?.radius ?? 150
     if (Math.abs(radius - framedRadius.current) > radius * 0.02) {
@@ -211,8 +203,8 @@ export function Preview3D(): ReactNode {
     >
       <div ref={hostRef} className="h-full w-full" role="img" aria-label="3D preview of the engraved tumbler" />
       {!layout && (
-        <div className="absolute inset-0 flex items-center justify-center text-muted">
-          Enter the tumbler dimensions to see a preview.
+        <div className="absolute inset-0 flex items-center justify-center bg-bg px-8 text-center text-muted">
+          {error ?? 'Enter the tumbler dimensions to see a preview.'}
         </div>
       )}
       <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">

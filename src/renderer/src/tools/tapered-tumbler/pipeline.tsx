@@ -6,6 +6,7 @@
 
 import { type ReactNode, createContext, useContext, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { type Layout, type LayoutInput, computeLayout } from '../../core/geometry/layout'
+import { buildProfile } from '../../core/geometry/profile'
 import { collectImages, placeDocument, replaceImages, warpGroup } from '../../core/svg/document'
 import { orient } from '../../core/svg/serialize'
 import { testPattern } from '../../core/svg/template'
@@ -22,6 +23,8 @@ export interface Pipeline {
   layout: Layout | null
   /** why there is no layout */
   error: string | null
+  /** which step the error has to be fixed in */
+  errorStep: 'tumbler' | 'design' | null
   artwork: LoadedArtwork | null
   /** true when no artwork is loaded and the built-in test grid is shown */
   usingTestPattern: boolean
@@ -40,6 +43,7 @@ const EMPTY: Pipeline = {
   input: null,
   layout: null,
   error: null,
+  errorStep: null,
   artwork: null,
   usingTestPattern: true,
   placed: null,
@@ -69,11 +73,15 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
   const box = settings.artworkBox
 
   const base = useMemo(() => {
+    // The shape is checked on its own first, so a mistake is reported in the step it was made in.
+    let errorStep: Pipeline['errorStep'] = 'tumbler'
     try {
       const input = toLayoutInput(useSettings.getState())
-      return { input, layout: computeLayout(input), error: null as string | null }
+      buildProfile(input.profilePoints)
+      errorStep = 'design'
+      return { input, layout: computeLayout(input), error: null as string | null, errorStep: null }
     } catch (e) {
-      return { input: null, layout: null, error: e instanceof Error ? e.message : String(e) }
+      return { input: null, layout: null, error: e instanceof Error ? e.message : String(e), errorStep }
     }
     // key stands for every setting read above
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,7 +143,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
 
   const value = useMemo<Pipeline>(() => {
     if (!base.layout || !vector) {
-      return { ...EMPTY, error: base.error, artwork, usingTestPattern: !artwork }
+      return { ...EMPTY, error: base.error, errorStep: base.errorStep, artwork, usingTestPattern: !artwork }
     }
     const nodes = collectImages(vector.warped)
     const ready = new Map<FlatImage, FlatImage | null>()
@@ -145,6 +153,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       input: base.input,
       layout: base.layout,
       error: null,
+      errorStep: null,
       artwork,
       usingTestPattern: !artwork,
       placed: vector.placed,

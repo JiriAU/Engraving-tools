@@ -1,6 +1,7 @@
 // Starts the built app, drives it through its debugging port and reports what it finds.
 // It checks the things unit tests cannot: that the window loads from disk, that the desktop
-// bridge works, and that an image is warped by the background worker.
+// bridge works, that the guide can be walked through, and that an image is warped by the
+// background worker.
 //
 // Run with: npm run smoke            (builds first, then checks the app in out/)
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
@@ -84,7 +85,14 @@ try {
 
   const url = await evaluate('location.href')
   check('loads from disk', url.startsWith('file:'), url)
-  check('interface rendered', await evaluate('!!document.querySelector(\'svg[role="img"]\')'))
+  const stepCount = await evaluate('document.querySelectorAll("button[data-step]").length')
+  check('guide rendered', stepCount === 6, `${stepCount} steps`)
+  const firstView = await evaluate(`(() => {
+    const c = document.querySelector('canvas')
+    const open = document.querySelector('button[data-step][aria-current="step"]')?.dataset.step
+    return open + ':' + (c ? c.width * c.height > 0 : false)
+  })()`)
+  check('opens at the tumbler step with the 3D preview', firstView === 'tumbler:true', firstView)
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
   check('desktop bridge present', bridge === 'loadPresets,openFile,saveFile,savePresets', bridge)
@@ -104,6 +112,20 @@ try {
   })()`)
   check('presets file reads and writes', presets !== 'mismatch', presets)
   await shot('1-start')
+
+  // Walk the guide with its Next buttons as far as the artwork step.
+  const walked = await evaluate(`(async () => {
+    const seen = []
+    for (let i = 0; i < 3; i++) {
+      const next = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Next:'))
+      if (!next || next.disabled) break
+      next.click()
+      await new Promise((r) => setTimeout(r, 400))
+      seen.push(document.querySelector('button[data-step][aria-current="step"]')?.dataset.step)
+    }
+    return seen.join(',')
+  })()`)
+  check('Next walks through the steps', walked === 'design,template,artwork', walked)
 
   const images = await evaluate(`(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600
@@ -134,9 +156,19 @@ try {
   check('3D preview draws', canvas > 0)
   await shot('3-tumbler')
 
-  // leave the app as it was found: back to the flat view, artwork removed
-  await evaluate(`(() => {
-    [...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'Flat')?.click()
+  const lastStep = await evaluate(`(async () => {
+    document.querySelector('button[data-step="export"]').click()
+    await new Promise((r) => setTimeout(r, 600))
+    const save = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save distorted SVG')
+    return !!save && !save.disabled
+  })()`)
+  check('export step is ready to save', lastStep)
+  await shot('4-export')
+
+  // leave the app as it was found: artwork removed
+  await evaluate(`(async () => {
+    document.querySelector('button[data-step="artwork"]').click()
+    await new Promise((r) => setTimeout(r, 300))
     document.querySelector('button[title="Remove artwork"]')?.click()
   })()`)
 

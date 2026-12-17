@@ -1,11 +1,12 @@
 import { type ReactNode, useState } from 'react'
 import { dRefFromClosure } from '../../../core/geometry/machine'
 import { diameterAt } from '../../../core/geometry/profile'
-import { Button, Field, Note, NumberInput, Readout, Section, Segmented, Select } from '../../../ui/controls'
+import { Button, Field, Note, NumberInput, Readout, Segmented, Select, Stat } from '../../../ui/controls'
 import { exportCalibrationLine } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { degrees, useUnits } from '../units'
+import { LayoutWarnings, Lead } from './shared'
 
 function Calibration(): ReactNode {
   const s = useSettings()
@@ -72,7 +73,7 @@ function Calibration(): ReactNode {
   )
 }
 
-export function MachinePanel(): ReactNode {
+export function RotaryStep(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const { layout } = usePipeline()
@@ -81,7 +82,8 @@ export function MachinePanel(): ReactNode {
   const lift = layout ? s.shimSpan * Math.sin(layout.tilt) : 0
 
   return (
-    <Section title="Rotary">
+    <>
+      <Lead>Tell the app how the tumbler sits in the machine. These settings change the file, so set them before saving it.</Lead>
       <Segmented
         full
         ariaLabel="Rotary type"
@@ -190,6 +192,15 @@ export function MachinePanel(): ReactNode {
           {layout.focus.deviation >= 0.05 && <Readout label="Focus at, from rim" value={u.fmt(layout.focus.focusS)} />}
         </div>
       )}
-    </Section>
+      <LayoutWarnings />
+
+      {layout && (
+        <Stat
+          label={s.rotary === 'chuck' ? 'Type into xTool Studio' : 'Effective rotary diameter'}
+          value={`⌀ ${u.fmt(layout.dRef, u.unit === 'in' ? 3 : 2)}`}
+          sub={`Perimeter ${u.fmt(Math.PI * layout.dRef, u.unit === 'in' ? 3 : 2)}`}
+        />
+      )}
+    </>
   )
 }
