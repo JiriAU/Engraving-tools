@@ -132,7 +132,13 @@ export function ExportStep(): ReactNode {
                 return `${u.num(o.width, d)} × ${u.fmt(o.height, d)}`
               })()}
               strong
-              title={isPattern ? 'The whole file: one turn of the tumbler by the height of the band.' : undefined}
+              title={
+                !isPattern
+                  ? undefined
+                  : s.pattern.arc >= 360
+                    ? 'The whole file: one turn of the tumbler by the height of the band.'
+                    : 'The whole file: the part of the tumbler the pattern covers by the height of the band.'
+              }
             />
           </div>
           <p className="m-0 text-[12px] leading-snug text-faint">

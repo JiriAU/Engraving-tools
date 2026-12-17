@@ -37,19 +37,21 @@ The tool is a guide: the steps are listed on the left and the preview fills the 
 
 The pattern is set up in the Design step and its shapes are opened in the Artwork step.
 
-- **Layouts**: Grid, Brick (every other row moved sideways), Half-drop (every other column moved down), Scatter (random but evenly spread, with a minimum gap) and Spiral.
+- **Wrap**: how far around the tumbler the pattern goes, centred on the front. 360° is a full wrap; 180° covers the front half, spaced like the front of a full wrap with twice the shapes.
+- **Layouts**: Grid, Brick (every other row moved sideways), Half-drop (every other column moved down), Scatter (random but evenly spread) and Spiral.
 - **Narrower rows** (Grid, Brick): keep the same number of shapes in every row, or keep the spacing and use fewer shapes where the tumbler is narrower.
-- **Randomness**: position, rotation, size and a share of shapes left out. The seed fixes the result: the same seed always gives the same pattern, and Reshuffle picks another.
+- **Spacing**: with "Keep shapes apart" on, no two shapes come closer than the minimum gap. A layout then holds no more shapes than fit with that gap, and a shape gets less of its random changes where they would bring it too close to a neighbour. The room is counted by each shape's bounding box, so for shapes meant to interlock, switch it off. Scatter always keeps the gap.
+- **Randomness**: sliders for position, rotation, size and a share of shapes left out; type a number for an exact value. The seed fixes the result: the same seed always gives the same pattern, and Reshuffle picks another.
 - **Several shapes**: each file has its own size next to the others, and the shapes take turns in order, by row or at random.
 - **The back seam**: a shape that crosses it is cut in two, and the halves meet once the tumbler has turned. "Leave a gap" drops those shapes, which is safer on a roller rotary. Grid and Brick put the seam in a gap whenever the shapes are narrow enough.
 
-The file for the laser is always one turn of the tumbler wide and one band tall. The step warns when shapes overlap, since those areas would be engraved twice.
+The file for the laser is always as wide as the part of the tumbler the pattern covers (one turn for a full wrap) and one band tall. With "Keep shapes apart" off, the step warns when shapes overlap, since those areas would be engraved twice.
 
 Without artwork the app shows a test grid, or for a pattern a test shape. Engrave that first: it settles the rim direction and mirror setting for your machine, and its squares and circles show whether the correction is right.
 
 The envelope frame, under "Distort it in Illustrator instead" in the last step, is the distorted outline for Illustrator's Object > Envelope Distort > Make with Top Object, for when you would rather distort there.
 
-The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface.
+The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. Images keep their own colours.
 
 ## Code layout
 

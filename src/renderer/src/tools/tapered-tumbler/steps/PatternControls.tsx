@@ -1,7 +1,7 @@
 import { Shuffle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { PatternLayoutKind } from '../../../core/geometry/pattern'
-import { Button, Field, NumberInput, Readout, Segmented, Select, Stat, Toggle } from '../../../ui/controls'
+import { Button, Field, NumberInput, Readout, Segmented, Select, SliderNumber, Stat, Toggle } from '../../../ui/controls'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
@@ -25,10 +25,18 @@ export function PatternControls(): ReactNode {
 
   const num = { factor: u.factor, unit: u.unit, decimals: u.decimals, step: u.step }
   const whole = { decimals: 0, step: 1, width: 76 }
+  /** a length on a slider: half a millimetre, or a fiftieth of an inch, at a time */
+  const slide = { ...num, sliderStep: u.unit === 'in' ? 0.02 : 0.5 }
   const d = u.unit === 'in' ? 3 : 1
   const rows = p.layout === 'grid' || p.layout === 'brick' || p.layout === 'halfDrop'
   const shifted = p.layout === 'brick' || p.layout === 'halfDrop'
+  const allRound = p.arc >= 360
+  const apart = p.layout === 'scatter' || p.keepApart
   const gap = (mm: number): string => (mm < 0 ? `overlap ${u.fmt(-mm, d)}` : u.fmt(mm, d))
+  /** Said under a count that was too high for the shapes to keep their distance. */
+  const fits = (n: number | undefined, where: string): string | undefined =>
+    n === undefined ? undefined : `Only ${n} ${n === 1 ? 'fits' : 'fit'} ${where} ${p.minGap > 0 ? 'with this gap' : 'without overlapping'}.`
+  const limited = (apart && pattern?.limited) || null
 
   return (
     <>
@@ -37,6 +45,26 @@ export function PatternControls(): ReactNode {
       </Field>
       <Field label="Margin above base">
         <NumberInput value={p.bottom} onChange={(bottom) => s.patchPattern({ bottom })} min={0} {...num} />
+      </Field>
+      <Field
+        label="Wrap"
+        hint={
+          allRound
+            ? 'The pattern goes all the way round. Less than 360° covers only that much of the tumbler, centred on the front.'
+            : 'The pattern covers this much of the tumbler, centred on the front. The file is as wide as that part.'
+        }
+      >
+        <SliderNumber
+          ariaLabel="Wrap"
+          value={p.arc}
+          onChange={(arc) => s.patchPattern({ arc: Math.round(arc) })}
+          min={10}
+          max={360}
+          sliderMin={30}
+          unit="°"
+          decimals={0}
+          step={5}
+        />
       </Field>
       <Field label="Shape size" hint="The longest side of each shape on the tumbler. Every copy keeps this size, wherever it sits.">
         <NumberInput value={p.size} onChange={(size) => s.patchPattern({ size })} min={1} {...num} />
@@ -81,11 +109,16 @@ export function PatternControls(): ReactNode {
           <>
             <Field
               label="Shapes around"
-              hint={p.layout === 'halfDrop' && p.columns % 2 === 1 && p.columns > 1 ? 'An even number is used, so the pattern also alternates across the seam.' : undefined}
+              hint={
+                fits(limited?.columns, p.rowFill === 'spacing' && p.layout !== 'halfDrop' ? 'in the widest row' : 'around') ??
+                (p.layout === 'halfDrop' && allRound && p.columns % 2 === 1 && p.columns > 1
+                  ? 'An even number is used, so the pattern also alternates across the seam.'
+                  : undefined)
+              }
             >
               <NumberInput value={p.columns} onChange={(columns) => s.patchPattern({ columns: Math.round(columns) })} min={1} max={400} {...whole} />
             </Field>
-            <Field label="Rows">
+            <Field label="Rows" hint={fits(limited?.rows, 'one above the other')}>
               <NumberInput value={p.rows} onChange={(rows) => s.patchPattern({ rows: Math.round(rows) })} min={1} max={200} {...whole} />
             </Field>
           </>
@@ -117,18 +150,16 @@ export function PatternControls(): ReactNode {
         )}
 
         {!rows && (
-          <Field label="Number of shapes">
+          <Field label="Number of shapes" hint={fits(limited?.count, 'along the line')}>
             <NumberInput value={p.count} onChange={(count) => s.patchPattern({ count: Math.round(count) })} min={1} max={2000} {...whole} />
-          </Field>
-        )}
-        {p.layout === 'scatter' && (
-          <Field label="Minimum gap" hint="The smallest distance between two shapes.">
-            <NumberInput value={p.minGap} onChange={(minGap) => s.patchPattern({ minGap })} min={0} {...num} />
           </Field>
         )}
         {p.layout === 'spiral' && (
           <>
-            <Field label="Turns" hint="How many times the line goes around the tumbler.">
+            <Field
+              label="Turns"
+              hint={allRound ? 'How many times the line goes around the tumbler.' : 'How many times the line crosses the covered part.'}
+            >
               <NumberInput value={p.turns} onChange={(turns) => s.patchPattern({ turns })} min={0} max={50} decimals={2} step={0.25} width={76} />
             </Field>
             <Field label="Runs down to the">
@@ -149,40 +180,69 @@ export function PatternControls(): ReactNode {
           <NumberInput value={p.rotation} onChange={(rotation) => s.patchPattern({ rotation })} unit="°" min={-360} max={360} decimals={0} step={5} width={76} />
         </Field>
         <Toggle checked={p.shrink} onChange={(shrink) => s.patchPattern({ shrink })} label="Shrink shapes where the tumbler is narrower" />
-        <Field
-          label="At the back seam"
-          hint={
-            p.seam === 'split'
-              ? 'A shape that crosses the seam is cut in two; the halves meet when the tumbler has turned once.'
-              : 'A shape that would cross the seam is left out. Safer on a roller, where one turn is less exact.'
-          }
-        >
-          <Segmented
-            ariaLabel="At the back seam"
-            value={p.seam}
-            onChange={(seam) => s.patchPattern({ seam })}
-            options={[
-              { value: 'split', label: 'Split shapes' },
-              { value: 'skip', label: 'Leave a gap' }
-            ]}
-          />
-        </Field>
+        {allRound && (
+          <Field
+            label="At the back seam"
+            hint={
+              p.seam === 'split'
+                ? 'A shape that crosses the seam is cut in two; the halves meet when the tumbler has turned once.'
+                : 'A shape that would cross the seam is left out. Safer on a roller, where one turn is less exact.'
+            }
+          >
+            <Segmented
+              ariaLabel="At the back seam"
+              value={p.seam}
+              onChange={(seam) => s.patchPattern({ seam })}
+              options={[
+                { value: 'split', label: 'Split shapes' },
+                { value: 'skip', label: 'Leave a gap' }
+              ]}
+            />
+          </Field>
+        )}
+      </Group>
+
+      <Group title="Spacing">
+        {p.layout !== 'scatter' && (
+          <Toggle checked={p.keepApart} onChange={(keepApart) => s.patchPattern({ keepApart })} label="Keep shapes apart" />
+        )}
+        {apart ? (
+          <Field
+            label="Minimum gap"
+            hint={
+              p.layout === 'scatter'
+                ? 'The smallest distance between two shapes.'
+                : 'The smallest distance between two shapes. No more shapes are placed than fit with it, and a shape gets less of its random changes where they would bring it closer to another.'
+            }
+          >
+            <SliderNumber ariaLabel="Minimum gap" value={p.minGap} onChange={(minGap) => s.patchPattern({ minGap })} min={0} sliderMax={20} {...slide} />
+          </Field>
+        ) : (
+          <p className="m-0 text-[12px] leading-snug text-faint">Shapes may overlap. Where they do, the laser engraves twice.</p>
+        )}
       </Group>
 
       <Group title="Randomness">
         {p.layout !== 'scatter' && (
           <Field label="Position, up to" hint="Each shape is moved by up to this much, in any direction.">
-            <NumberInput value={p.random.position} onChange={(position) => s.patchRandom({ position })} min={0} {...num} />
+            <SliderNumber
+              ariaLabel="Random position"
+              value={p.random.position}
+              onChange={(position) => s.patchRandom({ position })}
+              min={0}
+              sliderMax={Math.max(p.size, 1)}
+              {...slide}
+            />
           </Field>
         )}
         <Field label="Rotation, up to" hint="Each shape is turned by up to this much, either way.">
-          <NumberInput value={p.random.rotation} onChange={(rotation) => s.patchRandom({ rotation })} unit="°" min={0} max={180} decimals={0} step={5} width={76} />
+          <SliderNumber ariaLabel="Random rotation" value={p.random.rotation} onChange={(rotation) => s.patchRandom({ rotation })} min={0} max={180} unit="°" decimals={0} step={5} />
         </Field>
         <Field label="Size, up to" hint="Each shape is made larger or smaller by up to this much.">
-          <NumberInput value={p.random.size} onChange={(size) => s.patchRandom({ size })} unit="%" min={0} max={90} decimals={0} step={5} width={76} />
+          <SliderNumber ariaLabel="Random size" value={p.random.size} onChange={(size) => s.patchRandom({ size })} min={0} max={90} unit="%" decimals={0} step={5} sliderStep={1} />
         </Field>
         <Field label="Leave out" hint="This share of the shapes is left out, at random.">
-          <NumberInput value={p.random.skip} onChange={(skip) => s.patchRandom({ skip })} unit="%" min={0} max={95} decimals={0} step={5} width={76} />
+          <SliderNumber ariaLabel="Leave out" value={p.random.skip} onChange={(skip) => s.patchRandom({ skip })} min={0} max={95} unit="%" decimals={0} step={5} sliderStep={1} />
         </Field>
         <Field label="Seed" hint="The same seed always gives the same pattern. Reshuffle picks another one.">
           <div className="flex items-center gap-1.5">
@@ -211,6 +271,14 @@ export function PatternControls(): ReactNode {
             )}
             {pattern.split > 0 && <Readout label="Cut in two at the seam" value={String(pattern.split)} />}
             {pattern.leftAtSeam > 0 && <Readout label="Left out at the seam" value={String(pattern.leftAtSeam)} />}
+            {pattern.heldBack > 0 && (
+              <Readout
+                label="Held back to keep the gap"
+                value={String(pattern.heldBack)}
+                title="These shapes move, turn or grow less than the random settings ask for, because a neighbour is in the way."
+              />
+            )}
+            {pattern.unplaced > 0 && <Readout label="Left out, no room" value={String(pattern.unplaced)} />}
           </div>
         </>
       )}

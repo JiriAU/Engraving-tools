@@ -11,8 +11,6 @@ import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
 
-/** Colour of the engraved areas: bare steel showing through the coating. */
-const ENGRAVED = '#dfe3e8'
 const TEXTURE_WIDTH = 4096
 
 interface Stage {
@@ -52,6 +50,8 @@ export function Preview3D(): ReactNode {
   const corrected = useSettings((s) => s.view.corrected)
   const box = useSettings((s) => s.artworkBox)
   const bodyColor = useSettings((s) => s.view.bodyColor)
+  /** the engraved areas; drawn shapes take this colour, images keep their own */
+  const graphicColor = useSettings((s) => s.view.graphicColor)
 
   // Set up the scene once.
   useEffect(() => {
@@ -171,8 +171,8 @@ export function Preview3D(): ReactNode {
     const frame = textureFrame(layout)
     // corrected output that was cut at the seam has nothing beyond one turn to repeat
     const repeat = !(corrected && layout.clip)
-    return { svg: buildTextureSvg(group, frame, ENGRAVED, repeat), aspect: (frame.vMax - frame.vMin) / frame.turn }
-  }, [layout, placed, warped, corrected, shapeDocs, box])
+    return { svg: buildTextureSvg(group, frame, graphicColor, repeat), aspect: (frame.vMax - frame.vMin) / frame.turn }
+  }, [layout, placed, warped, corrected, shapeDocs, box, graphicColor])
 
   useEffect(() => {
     const stage = stageRef.current

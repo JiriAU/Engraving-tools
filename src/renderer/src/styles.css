@@ -81,8 +81,14 @@ input[type='number']::-webkit-outer-spin-button {
   background: transparent;
 }
 
+/* a thin track in a taller box, so the slider is easy to catch */
 input[type='range'] {
   appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: var(--color-line-strong);
@@ -91,6 +97,8 @@ input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
   height: 14px;
+  /* centred on the track */
+  margin-top: -5px;
   border-radius: 50%;
   background: var(--color-accent);
   border: 2px solid var(--color-bg);

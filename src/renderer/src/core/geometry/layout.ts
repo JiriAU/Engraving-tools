@@ -12,7 +12,14 @@ import { type MapSpec, buildMapOn } from './mappings/offset'
 import { createStickerMap, stickerFits } from './mappings/sticker'
 import { type Bounds, type MapContext, type MappingKind, type WarpMap, mapBounds } from './mappings/types'
 import { createAngularMap, createConformalMap } from './mappings/wrap'
-import { type PatternCopy, type PatternInput, type PatternResult, countOverlaps, generatePattern } from './pattern'
+import {
+  type PatternCopy,
+  type PatternInput,
+  type PatternResult,
+  countOverlaps,
+  generatePattern,
+  patternArc
+} from './pattern'
 import {
   type ProfileModel,
   type ProfilePoint,
@@ -84,8 +91,12 @@ export interface PatternLayout {
   count: number
   /** places in the layout, before any were left out */
   requested: number
-  /** scatter: shapes that found no room */
+  /** shapes that found no room */
   unplaced: number
+  /** the counts used where fewer fit with the gap than were asked for */
+  limited: PatternResult['limited']
+  /** shapes that got less of their random changes, to keep the gap */
+  heldBack: number
   /** shapes that overlap another one */
   overlaps: number
   /** shapes cut in two at the seam */
@@ -212,6 +223,8 @@ function placeCopies(
       count: kept.length,
       requested: made.requested,
       unplaced: made.unplaced,
+      limited: made.limited,
+      heldBack: made.heldBack,
       overlaps: countOverlaps(kept),
       split,
       leftAtSeam,
@@ -321,8 +334,15 @@ export function computeLayout(input: LayoutInput): Layout {
       dPhi: 0
     })
     if (made.tooTall) warnings.push('The shapes are taller than the band. Make them smaller or reduce the margins.')
+    if (made.tooWide) {
+      warnings.push('The shapes are wider than the part of the tumbler the pattern covers. Make them smaller or wrap further around.')
+    }
     if (made.unplaced > 0) {
-      warnings.push(`Only ${made.requested - made.unplaced} of ${made.requested} shapes fit with this gap.`)
+      warnings.push(
+        input.pattern.layout === 'scatter'
+          ? `Only ${made.requested - made.unplaced} of ${made.requested} shapes fit with this gap.`
+          : `${plural(made.unplaced, 'shape', 'shapes')} had no room and ${made.unplaced === 1 ? 'was' : 'were'} left out.`
+      )
     }
     if (pattern.overlaps > 0) {
       warnings.push(
@@ -354,8 +374,11 @@ export function computeLayout(input: LayoutInput): Layout {
     bounds.uMin = Math.max(bounds.uMin, clip.uMin)
     bounds.uMax = Math.min(bounds.uMax, clip.uMax)
   } else if (input.variant === 'pattern') {
-    // The file is always one turn by the band, so its size does not move with the random settings.
-    clip = { uMin: -turn / 2, uMax: turn / 2, vMin: 0, vMax: travelAt(profile, sBottom, tilt) - travelAt(profile, sTop, tilt) }
+    // The file is always the covered part of the turn by the band, so its size does not move
+    // with the random settings.
+    const covered = patternArc(input.pattern)
+    const half = covered.full ? turn / 2 : (turn * covered.angle) / (4 * Math.PI)
+    clip = { uMin: -half, uMax: half, vMin: 0, vMax: travelAt(profile, sBottom, tilt) - travelAt(profile, sTop, tilt) }
     bounds = { ...clip }
   }
   const topL = map.eval(0, 0)

@@ -19,7 +19,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const port = 9333
 const packaged = process.argv[2]
 const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dist/electron.exe')
-const args = [...(packaged ? [] : ['.']), `--remote-debugging-port=${port}`]
+// A window that is covered or minimised has its timers slowed to one a second, which makes the
+// waits below take many times longer; the three switches keep it running at full speed.
+const args = [
+  ...(packaged ? [] : ['.']),
+  `--remote-debugging-port=${port}`,
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows'
+]
 const shots = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 
 const app = spawn(exe, args, { cwd: root, stdio: 'ignore' })
@@ -201,19 +209,30 @@ try {
   check('export step is ready to save', lastStep)
   await shot('4-export')
 
-  // Pattern wrap: the image loaded above becomes the shape that is repeated.
+  // Pattern wrap: the image loaded above becomes the shape that is repeated. How many copies
+  // there are depends on the saved pattern settings, so the count the app states is the reference.
+  // A copy cut at the seam is drawn as two groups, the second with "-b" after its name.
   await evaluate(chooseDesign('Pattern wrap'))
   const copies = await evaluate(`(async () => {
     ;[...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'Flat').click()
+    const drawn = () => new Set(
+      [...document.querySelectorAll('svg[role="img"] g[id^="copy-"]')].filter((g) => g.querySelector('image')).map((g) => g.id.replace(/-b$/, ''))
+    ).size
+    const stated = () => Number(
+      [...document.querySelectorAll('div')].find((e) => e.children.length === 0 && e.textContent === 'Shapes on the tumbler')?.nextElementSibling?.textContent
+    )
     let n = 0
+    let want = NaN
     for (let i = 0; i < 80; i++) {
       await new Promise((r) => setTimeout(r, 250))
-      n = document.querySelectorAll('svg[role="img"] g[id^="copy-"] image').length
-      if (n >= 8 && !document.body.textContent.includes('warping image')) break
+      n = drawn()
+      want = stated()
+      if (want >= 1 && n === want && !document.body.textContent.includes('warping image')) break
     }
-    return n
+    return n + ' of ' + want
   })()`)
-  check('pattern repeats an image shape', copies >= 8, `${copies} copies drawn`)
+  const [drawn, stated] = copies.split(' of ').map(Number)
+  check('pattern repeats an image shape', stated >= 1 && drawn === stated, `${copies} copies drawn`)
   await shot('5-pattern-image')
 
   const motif = await evaluate(`(async () => {
@@ -224,7 +243,7 @@ try {
     await new Promise((r) => setTimeout(r, 800))
     const groups = document.querySelectorAll('svg[role="img"] g[id^="copy-"]').length
     const paths = document.querySelectorAll('svg[role="img"] g[id^="copy-"] path').length
-    return listed + ':' + (groups >= 8) + ':' + (paths >= 3 * groups)
+    return listed + ':' + (groups >= 1) + ':' + (paths >= 3 * groups)
   })()`)
   check('pattern repeats the test shape when nothing is loaded', motif === '1:true:true', motif)
   await shot('6-pattern-flat')

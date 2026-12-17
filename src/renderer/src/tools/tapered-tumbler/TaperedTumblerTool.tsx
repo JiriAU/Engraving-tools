@@ -49,7 +49,9 @@ function useSummaries(): Record<StepId, string | undefined> {
         ? `⌀ ${u.num(p.sections[0].d0, d)} to ${u.fmt(p.sections[0].d1, d)}, ${u.fmt(p.height, d)} tall`
         : `${p.sections.length} sections, ⌀ ${u.num(p.dMin, d)} to ${u.fmt(p.dMax, d)}, ${u.fmt(p.height, d)} tall`,
     design: layout.pattern
-      ? `Pattern wrap, ${plural(layout.pattern.count, 'shape', 'shapes')} of ${u.fmt(s.pattern.size, u.unit === 'in' ? 3 : 1)}`
+      ? `Pattern wrap, ${plural(layout.pattern.count, 'shape', 'shapes')} of ${u.fmt(s.pattern.size, u.unit === 'in' ? 3 : 1)}${
+          s.pattern.arc < 360 ? `, over ${Math.round(s.pattern.arc)}°` : ''
+        }`
       : s.variant === 'logo'
         ? `Logo ${size}, ${u.fmt(s.logo.top, d)} below the rim`
         : `${VARIANT_NAME[s.variant]}, artwork ${size}`,
@@ -154,6 +156,16 @@ function PreviewArea(): ReactNode {
                 aria-label="Tumbler colour"
                 value={view.bodyColor}
                 onChange={(e) => patchView({ bodyColor: e.target.value })}
+                className="h-6 w-8 cursor-pointer rounded border border-line bg-transparent p-0"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-muted" title="Colour of the engraving in this preview. Images keep their own colours.">
+              Graphics colour
+              <input
+                type="color"
+                aria-label="Graphics colour"
+                value={view.graphicColor}
+                onChange={(e) => patchView({ graphicColor: e.target.value })}
                 className="h-6 w-8 cursor-pointer rounded border border-line bg-transparent p-0"
               />
             </label>

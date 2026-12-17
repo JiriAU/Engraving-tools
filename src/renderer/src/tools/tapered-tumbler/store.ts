@@ -51,7 +51,10 @@ export interface Settings {
     tab: '2d' | '3d'
     corrected: boolean
     showFrame: boolean
+    /** 3D preview: colour of the tumbler's coating */
     bodyColor: string
+    /** 3D preview: colour of the engraved graphics */
+    graphicColor: string
   }
 }
 
@@ -85,6 +88,8 @@ export const DEFAULTS: Settings = {
     shift: 0.5,
     count: 20,
     minGap: 3,
+    keepApart: true,
+    arc: 360,
     turns: 3,
     spiralDir: 'right',
     rotation: 0,
@@ -100,7 +105,8 @@ export const DEFAULTS: Settings = {
   output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72 },
   artworkFit: 'contain',
   artworkBox: 'artboard',
-  view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f' }
+  // the graphics start as bare steel showing through the coating
+  view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
 }
 
 interface Actions {

@@ -34,7 +34,11 @@ function mm(v: number): string {
 
 function describe(layout: Layout, o: Orientation): string {
   const tilt = ((layout.tilt * 180) / Math.PI).toFixed(2)
-  const what = layout.pattern ? `pattern of ${layout.pattern.count} shapes` : layout.variant
+  // a pattern's file is as wide as the part of the turn it covers
+  const covered = Math.round(((layout.bounds.uMax - layout.bounds.uMin) / (Math.PI * layout.dRef)) * 360)
+  const what = layout.pattern
+    ? `pattern of ${layout.pattern.count} shapes${covered < 360 ? ` over ${covered} deg of the tumbler` : ''}`
+    : layout.variant
   return (
     `Engraving Tools - tapered tumbler, ${what}, ${layout.mapping} mapping. ` +
     `Size ${mm(o.width)} x ${mm(o.height)} mm. ` +

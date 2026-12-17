@@ -256,6 +256,104 @@ export function Slider(props: {
   )
 }
 
+/** How often a slider that is being dragged passes its value on, in milliseconds. */
+const SLIDER_PACE = 50
+
+/**
+ * A slider with a number field beside it: drag to try values out, type to set
+ * one exactly. Both show the same value, stored in base units like
+ * NumberInput's. The slider covers the usual range; the field may go beyond
+ * it, and the thumb then rests at the end.
+ *
+ * While the slider is dragged, the value is passed on at most every 50 ms and
+ * once more at the end. The thumb follows the pointer meanwhile, however long
+ * the work behind each change takes.
+ */
+export function SliderNumber(props: {
+  value: number
+  onChange: (value: number) => void
+  /** limits of the number field, in base units */
+  min: number
+  max?: number
+  /** ends of the slider in base units, where they differ from the field's limits */
+  sliderMin?: number
+  sliderMax?: number
+  factor?: number
+  unit?: string
+  decimals?: number
+  /** step of the field's arrow keys, in shown units */
+  step?: number
+  /** step of the slider, in shown units */
+  sliderStep?: number
+  ariaLabel: string
+  width?: number
+}): ReactNode {
+  const factor = props.factor ?? 1
+  const low = props.sliderMin ?? props.min
+  const high = props.sliderMax ?? props.max ?? low + 1
+  /** the slider's own value while it is being dragged, in base units */
+  const [dragged, setDragged] = useState<number | null>(null)
+  const onChange = useRef(props.onChange)
+  const waiting = useRef<number | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    onChange.current = props.onChange
+  })
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current)
+      if (waiting.current !== null) onChange.current(waiting.current)
+    },
+    []
+  )
+
+  const pass = (value: number): void => {
+    if (timer.current !== null) {
+      waiting.current = value
+      return
+    }
+    onChange.current(value)
+    timer.current = setTimeout(() => {
+      timer.current = null
+      const next = waiting.current
+      waiting.current = null
+      if (next !== null) pass(next)
+      else setDragged(null)
+    }, SLIDER_PACE)
+  }
+
+  return (
+    <div className="flex items-center gap-2" style={{ width: props.width ?? 200 }}>
+      <input
+        type="range"
+        aria-label={props.ariaLabel}
+        min={low * factor}
+        max={high * factor}
+        step={props.sliderStep ?? props.step ?? 1}
+        value={(dragged ?? props.value) * factor}
+        onChange={(e) => {
+          const value = Number(e.target.value) / factor
+          setDragged(value)
+          pass(value)
+        }}
+        className="min-w-0 flex-1"
+      />
+      <NumberInput
+        ariaLabel={`${props.ariaLabel}, exact value`}
+        value={props.value}
+        onChange={props.onChange}
+        factor={factor}
+        unit={props.unit}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        decimals={props.decimals}
+        width={76}
+      />
+    </div>
+  )
+}
+
 export function Toggle(props: { checked: boolean; onChange: (v: boolean) => void; label: string }): ReactNode {
   const id = useId()
   return (

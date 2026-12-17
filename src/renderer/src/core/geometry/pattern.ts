@@ -10,6 +10,14 @@
  * Everything random comes from hash01(seed, slot, channel). A slot is a place
  * in the layout (row and column, or the n-th shape), so a copy keeps its
  * random values when other settings change.
+ *
+ * The pattern may cover only part of the turn, centred on the front. No copy
+ * then reaches past the ends of that part.
+ *
+ * When the shapes are to be kept apart, a layout holds no more places than
+ * fit with the gap, and a copy whose random changes would bring it too close
+ * to a neighbour gets less of them, down to none: at its own place, at the
+ * common rotation and no larger than drawn, it always fits.
  */
 
 import { hash01 } from '../random'
@@ -42,8 +50,12 @@ export interface PatternInput {
   shift: number
   /** scatter and spiral: number of shapes */
   count: number
-  /** scatter: smallest distance between two shapes, mm */
+  /** smallest distance between two shapes, mm */
   minGap: number
+  /** the shapes are kept at least minGap apart; scatter always does this */
+  keepApart: boolean
+  /** how far around the tumbler the pattern goes, in degrees, centred on the front; 360 is a full wrap */
+  arc: number
   /** spiral: turns around the tumbler between the top and the bottom of the band */
   turns: number
   /** spiral: which way the line runs going down the tumbler, seen from the front */
@@ -93,17 +105,33 @@ export interface PatternResult {
   copies: PatternCopy[]
   /** places in the layout, before any were left out */
   requested: number
-  /** scatter: shapes that found no room */
+  /** shapes that found no room */
   unplaced: number
   /** grid layouts: free space between neighbours in mm, negative when they overlap */
   gaps: { aroundWide: number; aroundNarrow: number; rows: number | null } | null
   /** the shapes are taller than the band */
   tooTall: boolean
+  /** the shapes are wider than the covered part of the turn */
+  tooWide: boolean
+  /** the counts used where fewer fit with the gap than were asked for; null when all fit */
+  limited: { columns?: number; rows?: number; count?: number } | null
+  /** shapes that got less of their random changes, to keep the gap */
+  heldBack: number
 }
 
 export const MAX_COPIES = 2000
 
 const CH = { skip: 1, rotation: 2, size: 3, shape: 4, moveAngle: 5, moveLength: 6, candidate: 16 }
+/**
+ * How much of its random changes a copy keeps, tried in this order until it is clear of its
+ * neighbours. Each step is about three quarters of the one before, so a copy ends up with at
+ * least that much of what there is room for.
+ */
+const SHARES = [1, 0.75, 0.56, 0.42, 0.32, 0.24, 0.18, 0.13, 0.1, 0]
+/** two shapes this much closer than the gap still count as apart, mm */
+const TOLERANCE = 1e-6
+/** kept free at each end of a partly covered turn, so that no curve is cut by the edge of the file, mm */
+const INSET = 0.02
 /** random places tried per scattered shape, in rounds; the first round with a free place ends the search */
 const ROUND = 16
 const ROUNDS = 4
@@ -126,6 +154,13 @@ function whole(v: number, lo: number, hi: number): number {
 export function wrapAngle(a: number): number {
   const t = (a + Math.PI) % (2 * Math.PI)
   return (t < 0 ? t + 2 * Math.PI : t) - Math.PI
+}
+
+/** How much of the turn a pattern covers: the angle in radians, and whether that is all of it. */
+export function patternArc(input: { arc?: number }): { angle: number; full: boolean } {
+  const degrees = typeof input.arc === 'number' && Number.isFinite(input.arc) ? clamp(input.arc, 1, 360) : 360
+  const full = degrees >= 360 - 1e-9
+  return { angle: full ? 2 * Math.PI : (degrees * Math.PI) / 180, full }
 }
 
 /** Width and height of a shape whose longest side is `size` times the shape's own multiplier. */
@@ -155,8 +190,18 @@ interface Scene {
   shapes: PatternShape[]
   sTop: number
   sBottom: number
-  /** diameter at which shrinking shapes have their full size */
+  /** diameter at which shrinking shapes have their full size: the largest in the band */
   dFull: number
+  /** smallest diameter in the band */
+  dMin: number
+  /** the covered part of the turn in radians, centred on the front */
+  arc: number
+  /** the whole turn is covered */
+  full: boolean
+  /** distance the shapes keep from each other, mm */
+  gap: number
+  /** set when a shape turns out wider than the covered part */
+  tooWide: boolean
 }
 
 function isSkipped(scene: Scene, slot: number): boolean {
@@ -164,8 +209,27 @@ function isSkipped(scene: Scene, slot: number): boolean {
   return skip > 0 && hash01(scene.input.random.seed, slot, CH.skip) * 100 < skip
 }
 
-/** Shape, size and rotation of the copy in a slot, and its final place. */
-function dress(scene: Scene, slot: Slot, move: boolean): PatternCopy {
+/**
+ * How far from the front the centre of a shape may be for all of it to lie in
+ * the covered part. The shape is widest, as an angle, where the tumbler is
+ * narrowest under it; that holds for both placements. Negative when the shape
+ * is wider than the covered part. No limit on a full wrap.
+ */
+function arcLimit(scene: Scene, s: number, cellW: number, cellH: number): number {
+  if (scene.full) return Infinity
+  const L = scene.profile.length
+  const narrowest = diameterRange(scene.profile, clamp(s - cellH / 2, 0, L), clamp(s + cellH / 2, 0, L)).min
+  return scene.arc / 2 - (cellW + 2 * INSET) / narrowest
+}
+
+/**
+ * Shape, size and rotation of the copy in a slot, and its final place.
+ *
+ * `share` is how much of the random changes the copy gets: the move, the turn
+ * and any growth (a copy made smaller stays smaller). At 0 the copy is at its
+ * own place, at the common rotation and no larger than drawn.
+ */
+function dress(scene: Scene, slot: Slot, move: boolean, share = 1): PatternCopy {
   const { input, profile, shapes, sTop, sBottom } = scene
   const seed = input.random.seed
   const L = profile.length
@@ -177,20 +241,22 @@ function dress(scene: Scene, slot: Slot, move: boolean): PatternCopy {
     else shape = (slot.row + slot.col) % n
   }
 
-  let factor = 1 + ((2 * hash01(seed, slot.slot, CH.size) - 1) * clamp(input.random.size, 0, 95)) / 100
+  let change = ((2 * hash01(seed, slot.slot, CH.size) - 1) * clamp(input.random.size, 0, 95)) / 100
+  if (change > 0) change *= share
+  let factor = 1 + change
   if (input.shrink) factor *= diameterAt(profile, clamp(slot.s, 0, L)) / scene.dFull
   const base = shapeSize(shapes[shape], input.size)
   const width = base.w * factor
   const height = base.h * factor
   const rotation =
-    ((input.rotation + (2 * hash01(seed, slot.slot, CH.rotation) - 1) * input.random.rotation) * Math.PI) / 180
+    ((input.rotation + (2 * hash01(seed, slot.slot, CH.rotation) - 1) * input.random.rotation * share) * Math.PI) / 180
   const { cellW, cellH } = cellOf(width, height, rotation)
 
   let s = slot.s
   let phi = slot.phi
-  if (move && input.random.position > 0) {
+  if (move && input.random.position > 0 && share > 0) {
     const angle = 2 * Math.PI * hash01(seed, slot.slot, CH.moveAngle)
-    const length = input.random.position * Math.sqrt(hash01(seed, slot.slot, CH.moveLength))
+    const length = input.random.position * share * Math.sqrt(hash01(seed, slot.slot, CH.moveLength))
     s += length * Math.sin(angle)
     phi += (2 * length * Math.cos(angle)) / diameterAt(profile, clamp(s, 0, L))
   }
@@ -198,10 +264,18 @@ function dress(scene: Scene, slot: Slot, move: boolean): PatternCopy {
   const lo = sTop + cellH / 2
   const hi = sBottom - cellH / 2
   s = lo <= hi ? clamp(s, lo, hi) : (sTop + sBottom) / 2
+  // and inside the covered part of the turn
+  if (scene.full) {
+    phi = wrapAngle(phi)
+  } else {
+    const limit = arcLimit(scene, s, cellW, cellH)
+    if (limit < 0) scene.tooWide = true
+    phi = limit < 0 ? 0 : clamp(phi, -limit, limit)
+  }
   return {
     slot: slot.slot,
     shape,
-    phi: wrapAngle(phi),
+    phi,
     s,
     d: diameterAt(profile, clamp(s, 0, L)),
     width,
@@ -327,21 +401,36 @@ function largestCell(scene: Scene): { w: number; h: number } {
   return { w, h }
 }
 
-function gridSlots(scene: Scene): { slots: Slot[]; gaps: PatternResult['gaps']; tooTall: boolean } {
-  const { input, profile, sTop, sBottom } = scene
+interface Places {
+  slots: Slot[]
+  gaps: PatternResult['gaps']
+  tooTall: boolean
+  limited: PatternResult['limited']
+}
+
+function gridSlots(scene: Scene): Places {
+  const { input, profile, sTop, sBottom, full } = scene
   const L = profile.length
   const brick = input.layout === 'brick'
   const halfDrop = input.layout === 'halfDrop'
-  const rows = whole(input.rows, 1, 400)
+  const keep = input.keepApart
+  let rows = whole(input.rows, 1, 400)
   let columns = whole(input.columns, 1, COLS - 2)
   // an odd count would put two columns of the same kind side by side at the seam
-  if (halfDrop && columns > 1 && columns % 2 === 1) columns += 1
+  const even = halfDrop && full
+  if (even && columns > 1 && columns % 2 === 1) columns += 1
+  const asked = { columns, rows }
   const shift = brick || halfDrop ? clamp(input.shift, 0, 1) : 0
   const drop = halfDrop ? shift : 0
 
   const cell = largestCell(scene)
   const height = sBottom - sTop
   const tooTall = height < cell.h - 1e-9
+  if (keep) {
+    // no more rows than leave the gap between them
+    const fit = tooTall ? 1 : Math.floor((height - cell.h) / (cell.h + scene.gap) - drop + 1e-9) + 1
+    rows = Math.min(rows, Math.max(1, fit))
+  }
   const steps = rows - 1 + drop
   const spread = !tooTall && steps > 1e-9
   // the first and the last row touch the edges of the band
@@ -354,49 +443,85 @@ function gridSlots(scene: Scene): { slots: Slot[]; gaps: PatternResult['gaps']; 
     rowS.push(first + r * pitchS)
     rowD.push(diameterAt(profile, clamp(rowS[r], 0, L)))
   }
-  const dWide = Math.max(...rowD)
-  const dNarrow = Math.min(...rowD)
-  const perRow = (d: number): number =>
-    input.rowFill === 'spacing' && !halfDrop ? Math.max(1, Math.round((columns * d) / dWide)) : columns
+  const wide = rowD.indexOf(Math.max(...rowD))
+  const narrow = rowD.indexOf(Math.min(...rowD))
+  const dWide = rowD[wide]
 
-  const total = rowD.reduce((sum, d) => sum + perRow(d), 0)
+  /** The most shapes that keep the gap in a row, and lie inside a partly covered turn. */
+  const room = (r: number): number => {
+    const lower = halfDrop ? rowS[r] + drop * pitchS : rowS[r]
+    const d = Math.min(rowD[r], diameterAt(profile, clamp(lower, 0, L)))
+    let n = Math.floor((scene.arc * d) / 2 / (cell.w + scene.gap) + 1e-9)
+    if (!full) {
+      // half the spacing must take half of the first and of the last shape
+      const limit = Math.min(arcLimit(scene, rowS[r], cell.w, cell.h), arcLimit(scene, lower, cell.w, cell.h))
+      n = Math.min(n, limit > 0 ? Math.floor(scene.arc / (scene.arc - 2 * limit) + 1e-9) : 1)
+    }
+    return Math.max(1, n)
+  }
+  if (keep && (input.rowFill !== 'spacing' || halfDrop)) {
+    // the columns line up, so the tightest row decides for all of them
+    for (let r = 0; r < rows; r++) columns = Math.min(columns, room(r))
+    if (even && columns > 1 && columns % 2 === 1) columns -= 1
+  }
+  const perRow = (r: number): number => {
+    const n = input.rowFill === 'spacing' && !halfDrop ? Math.max(1, Math.round((columns * rowD[r]) / dWide)) : columns
+    return keep ? Math.min(n, room(r)) : n
+  }
+
+  const counts = rowD.map((_, r) => perRow(r))
+  const total = counts.reduce((sum, n) => sum + n, 0)
   if (total > MAX_COPIES) {
     throw new Error(`That is ${total} shapes. The most a pattern can have is ${MAX_COPIES}.`)
   }
 
   const slots: Slot[] = []
   for (let r = 0; r < rows; r++) {
-    const n = perRow(rowD[r])
-    // moving every row back by half the shift keeps the seam in a gap in both kinds of row
-    const offset = 0.5 + (brick ? (r % 2 === 1 ? shift : 0) - shift / 2 : 0)
+    const n = counts[r]
+    const moved = brick && r % 2 === 1
+    // On a full wrap, moving every row back by half the shift keeps the seam in a gap in both
+    // kinds of row. A partly covered turn has no seam, and its rows start half a space in.
+    const offset = 0.5 + (full ? (brick ? (moved ? shift : 0) - shift / 2 : 0) : moved ? shift : 0)
     for (let j = 0; j < n; j++) {
-      slots.push({
-        slot: r * COLS + j,
-        phi: wrapAngle(-Math.PI + ((j + offset) * 2 * Math.PI) / n),
-        s: rowS[r] + (j % 2 === 1 ? drop * pitchS : 0),
-        row: r,
-        col: j
-      })
+      const s = rowS[r] + (j % 2 === 1 ? drop * pitchS : 0)
+      const phi = full
+        ? wrapAngle(-Math.PI + ((j + offset) * 2 * Math.PI) / n)
+        : -scene.arc / 2 + ((j + offset) * scene.arc) / n
+      // the last place of a moved row may lie past the end of the covered part
+      if (!full && moved && Math.abs(phi) > arcLimit(scene, s, cell.w, cell.h) + 1e-9) continue
+      slots.push({ slot: r * COLS + j, phi, s, row: r, col: j })
     }
   }
   const gaps = {
-    aroundWide: (Math.PI * dWide) / perRow(dWide) - cell.w,
-    aroundNarrow: (Math.PI * dNarrow) / perRow(dNarrow) - cell.w,
+    aroundWide: (scene.arc * dWide) / 2 / counts[wide] - cell.w,
+    aroundNarrow: (scene.arc * rowD[narrow]) / 2 / counts[narrow] - cell.w,
     rows: spread ? pitchS - cell.h : null
   }
-  return { slots, gaps, tooTall }
+  const limited: NonNullable<PatternResult['limited']> = {}
+  if (counts[wide] < asked.columns) limited.columns = counts[wide]
+  if (rows < asked.rows) limited.rows = rows
+  return { slots, gaps, tooTall, limited: Object.keys(limited).length > 0 ? limited : null }
 }
 
-function spiralSlots(scene: Scene): { slots: Slot[]; tooTall: boolean } {
-  const { input, profile, sTop, sBottom } = scene
+/** An angle brought into [-half, half). */
+function within(a: number, half: number): number {
+  if (!(half > 0)) return 0
+  const t = (a + half) % (2 * half)
+  return (t < 0 ? t + 2 * half : t) - half
+}
+
+function spiralSlots(scene: Scene, count: number): { slots: Slot[]; tooTall: boolean } {
+  const { input, profile, sTop, sBottom, full } = scene
   const L = profile.length
-  const count = whole(input.count, 1, MAX_COPIES)
   const cell = largestCell(scene)
   const tooTall = sBottom - sTop < cell.h - 1e-9
   const mid = (sTop + sBottom) / 2
   const sA = tooTall ? mid : sTop + cell.h / 2
   const sB = tooTall ? mid : sBottom - cell.h / 2
-  const total = 2 * Math.PI * (Number.isFinite(input.turns) ? input.turns : 0) * (input.spiralDir === 'left' ? -1 : 1)
+  // On a partly covered turn the line stays far enough from both ends for the shapes to lie
+  // inside, and one turn is one pass across.
+  const reach = full ? Math.PI : Math.max(0, scene.arc / 2 - (cell.w + 2 * INSET) / scene.dMin)
+  const total = 2 * reach * (Number.isFinite(input.turns) ? input.turns : 0) * (input.spiralDir === 'left' ? -1 : 1)
 
   // length of the line up to each sample, so the shapes can be spaced evenly along it
   const N = 512
@@ -419,9 +544,153 @@ function spiralSlots(scene: Scene): { slots: Slot[]; tooTall: boolean } {
       const span = length[k] - length[k - 1]
       t = (k - 1 + (span > 1e-12 ? (target - length[k - 1]) / span : 0)) / N
     }
-    slots.push({ slot: i, phi: wrapAngle(total * t), s: sA + t * (sB - sA), row: i, col: 0 })
+    slots.push({ slot: i, phi: full ? wrapAngle(total * t) : within(total * t, reach), s: sA + t * (sB - sA), row: i, col: 0 })
   }
   return { slots, tooTall }
+}
+
+/** The spiral, with no more shapes than keep the gap from their neighbours along the line. */
+function spiralPlaces(scene: Scene): Places {
+  const { input, profile } = scene
+  const asked = whole(input.count, 1, MAX_COPIES)
+  let count = asked
+  if (input.keepApart && asked > 1) {
+    const cell = largestCell(scene)
+    const L = profile.length
+    const fits = (n: number): boolean => {
+      let before: PatternCopy | null = null
+      for (const slot of spiralSlots(scene, n).slots) {
+        // the largest shape, upright, stands for whatever ends up in the place
+        const box: PatternCopy = {
+          slot: slot.slot,
+          shape: 0,
+          phi: slot.phi,
+          s: slot.s,
+          d: diameterAt(profile, clamp(slot.s, 0, L)),
+          width: cell.w,
+          height: cell.h,
+          rotation: 0,
+          cellW: cell.w,
+          cellH: cell.h
+        }
+        if (before && separation(before, box, scene.gap) < scene.gap - TOLERANCE) return false
+        before = box
+      }
+      return true
+    }
+    if (!fits(count)) {
+      // fewer shapes are further apart, so the largest count that fits is found by halving
+      let yes = 1
+      let no = count
+      while (no - yes > 1) {
+        const mid = (yes + no) >> 1
+        if (fits(mid)) yes = mid
+        else no = mid
+      }
+      count = yes
+    }
+  }
+  return { ...spiralSlots(scene, count), gaps: null, limited: count < asked ? { count } : null }
+}
+
+/**
+ * Calls `visit` once for every two copies whose centres may be within `reach`
+ * of each other. The band is divided into boxes at least that large, joined up
+ * around the tumbler, so each copy is only compared with those in the boxes
+ * around its own.
+ */
+function eachNearPair(scene: Scene, copies: PatternCopy[], reach: number, visit: (i: number, j: number) => void): void {
+  const height = Math.max(scene.sBottom - scene.sTop, 1e-9)
+  const nS = Math.max(1, Math.floor(height / reach))
+  const nPhi = Math.max(1, Math.floor((Math.PI * scene.dMin) / reach))
+  const place = (c: PatternCopy): [number, number] => [
+    clamp(Math.floor(((c.s - scene.sTop) / height) * nS), 0, nS - 1),
+    clamp(Math.floor(((c.phi + Math.PI) / (2 * Math.PI)) * nPhi), 0, nPhi - 1)
+  ]
+  const boxes = new Map<number, number[]>()
+  copies.forEach((c, i) => {
+    const [bs, bp] = place(c)
+    const list = boxes.get(bs * nPhi + bp)
+    if (list) list.push(i)
+    else boxes.set(bs * nPhi + bp, [i])
+  })
+  copies.forEach((c, i) => {
+    const [bs, bp] = place(c)
+    for (let a = Math.max(0, bs - 1); a <= Math.min(nS - 1, bs + 1); a++) {
+      // with fewer than three boxes around, each is visited once
+      for (let k = nPhi < 3 ? 0 : -1; k <= (nPhi < 3 ? nPhi - 1 : 1); k++) {
+        const list = boxes.get(a * nPhi + (nPhi < 3 ? k : (bp + k + nPhi) % nPhi))
+        if (list) for (const j of list) if (j > i) visit(i, j)
+      }
+    }
+  })
+}
+
+/**
+ * The copies in their places. When the shapes are kept apart, two copies that
+ * come closer than the gap both get less of their random changes, a step at a
+ * time, until they are clear of each other. Copies still too close with no
+ * random changes left are in each other's way at their own places, as the
+ * turns of a spiral can be: going through the places in order, a copy too
+ * close to one already kept is left out.
+ */
+function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced: number; heldBack: number } {
+  const slots = places.filter((slot) => !isSkipped(scene, slot.slot))
+  const asked = slots.map((slot) => dress(scene, slot, true))
+  if (!scene.input.keepApart || asked.length < 2) return { copies: asked, unplaced: 0, heldBack: 0 }
+
+  const copies = asked.slice()
+  const n = copies.length
+  const gap = scene.gap
+  const reach = 2 * copies.reduce((m, c) => Math.max(m, radius(c)), 0) + gap + TOLERANCE
+  const tooClose = (i: number, j: number): boolean => separation(copies[i], copies[j], gap) < gap - TOLERANCE
+
+  const last = SHARES.length - 1
+  const level = new Uint8Array(n)
+  let changed = new Uint8Array(n).fill(1)
+  for (;;) {
+    const step = new Uint8Array(n)
+    let any = false
+    eachNearPair(scene, copies, reach, (i, j) => {
+      // only a copy that has changed can have come too close to another
+      if (!changed[i] && !changed[j]) return
+      if ((level[i] === last && level[j] === last) || !tooClose(i, j)) return
+      if (level[i] < last) step[i] = 1
+      if (level[j] < last) step[j] = 1
+      any = true
+    })
+    if (!any) break
+    for (let i = 0; i < n; i++) {
+      if (!step[i]) continue
+      level[i]++
+      copies[i] = dress(scene, slots[i], true, SHARES[level[i]])
+    }
+    changed = step
+  }
+
+  const against: number[][] = copies.map(() => [])
+  eachNearPair(scene, copies, reach, (i, j) => {
+    if (!tooClose(i, j)) return
+    against[i].push(j)
+    against[j].push(i)
+  })
+  const gone = new Uint8Array(n)
+  let unplaced = 0
+  let heldBack = 0
+  const kept: PatternCopy[] = []
+  for (let i = 0; i < n; i++) {
+    if (against[i].some((j) => j < i && !gone[j])) {
+      gone[i] = 1
+      unplaced++
+      continue
+    }
+    const c = copies[i]
+    const a = asked[i]
+    kept.push(c)
+    // a copy with nothing random to give up was not held back
+    if (c.phi !== a.phi || c.s !== a.s || c.rotation !== a.rotation || c.width !== a.width) heldBack++
+  }
+  return { copies: kept, unplaced, heldBack }
 }
 
 /** A prime that does not divide n, for visiting n places in a scrambled order. */
@@ -492,10 +761,18 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
     let found = false
     const candidate: PatternCopy = { ...probe }
 
-    /** Keep the place if it is free and further from its neighbours than the best so far. */
-    const consider = (phi: number, s: number): void => {
+    /**
+     * Keep the place if it is free and further from its neighbours than the best so far.
+     * `across` runs from 0 to 1 over the part of the turn the shape may be in at that height.
+     */
+    const consider = (across: number, s: number): void => {
       const d = diameterAt(profile, clamp(s, 0, L))
       const scale = input.shrink ? (d / scene.dFull) * grow : 1
+      let phi = -Math.PI + 2 * Math.PI * across
+      if (!scene.full) {
+        const limit = arcLimit(scene, s, probe.cellW * scale, probe.cellH * scale)
+        phi = limit > 0 ? (2 * across - 1) * limit : 0
+      }
       candidate.phi = phi
       candidate.s = s
       candidate.d = d
@@ -543,7 +820,7 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
           if (hash01(seed, id, CH.candidate + 2 * attempt + 1) * dMax <= diameterAt(profile, clamp(s, 0, L))) break
         }
       }
-      consider(-Math.PI + 2 * Math.PI * hash01(seed, id, CH.candidate + 9), s)
+      consider(hash01(seed, id, CH.candidate + 9), s)
       if (placed.length === 0) break
       if (c % ROUND === ROUND - 1 && found) break
     }
@@ -551,7 +828,7 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
     if (!found && lo <= hi) {
       // Search the band on a grid, across about as finely as along, in a scrambled order:
       // the first free place found is then as good as any other.
-      const along = Math.max(2, Math.round(Math.sqrt((SEARCH * (hi - lo)) / (Math.PI * dMax))))
+      const along = Math.max(2, Math.round(Math.sqrt((SEARCH * (hi - lo)) / ((scene.arc * dMax) / 2))))
       const around = Math.max(4, Math.round(SEARCH / along))
       const places = along * around
       const step = stride(places)
@@ -559,7 +836,7 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
       const turnBy = hash01(seed, i, CH.candidate + 11)
       for (let k = 0; k < places && !found; k++) {
         const at = (start + k * step) % places
-        consider(-Math.PI + (((at % around) + turnBy) / around) * 2 * Math.PI, lo + ((Math.floor(at / around) + 0.5) / along) * (hi - lo))
+        consider(((at % around) + turnBy) / around, lo + ((Math.floor(at / around) + 0.5) / along) * (hi - lo))
       }
     }
 
@@ -584,24 +861,46 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
 export function generatePattern(profile: ProfileModel, sTop: number, sBottom: number, input: PatternInput): PatternResult {
   if (!(input.size > 0)) throw new Error('The shape size must be greater than zero.')
   const L = profile.length
+  const range = diameterRange(profile, clamp(sTop, 0, L), clamp(sBottom, 0, L))
+  const covered = patternArc(input)
   const scene: Scene = {
     profile,
     input,
     shapes: input.shapes.length > 0 ? input.shapes : [{ aspect: 1, scale: 1 }],
     sTop,
     sBottom,
-    dFull: diameterRange(profile, clamp(sTop, 0, L), clamp(sBottom, 0, L)).max
+    dFull: range.max,
+    dMin: range.min,
+    arc: covered.angle,
+    full: covered.full,
+    gap: Math.max(0, Number.isFinite(input.minGap) ? input.minGap : 0),
+    tooWide: false
   }
 
   if (input.layout === 'scatter') {
     const r = scatter(scene)
-    return { copies: r.copies, requested: r.requested, unplaced: r.unplaced, gaps: null, tooTall: r.tooTall }
+    return {
+      copies: r.copies,
+      requested: r.requested,
+      unplaced: r.unplaced,
+      gaps: null,
+      tooTall: r.tooTall,
+      tooWide: scene.tooWide,
+      limited: null,
+      heldBack: 0
+    }
   }
 
-  const made = input.layout === 'spiral' ? { ...spiralSlots(scene), gaps: null } : gridSlots(scene)
-  const copies: PatternCopy[] = []
-  for (const slot of made.slots) {
-    if (!isSkipped(scene, slot.slot)) copies.push(dress(scene, slot, true))
+  const made = input.layout === 'spiral' ? spiralPlaces(scene) : gridSlots(scene)
+  const settled = settle(scene, made.slots)
+  return {
+    copies: settled.copies,
+    requested: made.slots.length,
+    unplaced: settled.unplaced,
+    gaps: made.gaps,
+    tooTall: made.tooTall,
+    tooWide: scene.tooWide,
+    limited: made.limited,
+    heldBack: settled.heldBack
   }
-  return { copies, requested: made.slots.length, unplaced: 0, gaps: made.gaps, tooTall: made.tooTall }
 }
