@@ -2,12 +2,12 @@ import { type ReactNode, useState } from 'react'
 import { Note } from '../../../ui/controls'
 import { usePipeline } from '../pipeline'
 
-/** The sentence at the top of a step that says what to do there. */
+/** The sentence at the top of a section that says what it is for. */
 export function Lead(props: { children: ReactNode }): ReactNode {
   return <p className="m-0 text-[12.5px] leading-snug text-muted">{props.children}</p>
 }
 
-/** A thin rule with a heading, for a second group of controls inside a step. */
+/** A thin rule with a heading, for a second group of controls inside a section. */
 export function Group(props: { title: string; children: ReactNode }): ReactNode {
   return (
     <div className="mt-1.5 flex flex-col gap-2.5 border-t border-line pt-3">

@@ -7,7 +7,20 @@ const api: DesktopApi = {
   openFiles: (options) => ipcRenderer.invoke('file:openMany', options),
   saveFile: (options) => ipcRenderer.invoke('file:save', options),
   loadPresets: () => ipcRenderer.invoke('presets:load'),
-  savePresets: (json) => ipcRenderer.invoke('presets:save', json)
+  savePresets: (json) => ipcRenderer.invoke('presets:save', json),
+  openProject: () => ipcRenderer.invoke('project:open'),
+  openRecentProject: (path) => ipcRenderer.invoke('project:openRecent', path),
+  saveProject: (options) => ipcRenderer.invoke('project:save', options),
+  recentProjects: () => ipcRenderer.invoke('project:recent'),
+  clearRecentProjects: () => ipcRenderer.invoke('project:clearRecent'),
+  setUnsaved: (unsaved) => ipcRenderer.invoke('window:setUnsaved', unsaved),
+  onCloseRequest: (handler) => {
+    const listener = (): void => handler()
+    ipcRenderer.on('window:closeRequest', listener)
+    return () => {
+      ipcRenderer.removeListener('window:closeRequest', listener)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

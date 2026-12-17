@@ -5,7 +5,7 @@ import { usePipeline } from '../pipeline'
 import { usePresets } from '../presets'
 import { useSettings } from '../store'
 import { degrees, useUnits } from '../units'
-import { Lead } from './shared'
+import { MeasureField } from './fields'
 
 function Presets(): ReactNode {
   const { presets, load, save, remove } = usePresets()
@@ -84,7 +84,7 @@ function Presets(): ReactNode {
   )
 }
 
-export function TumblerStep(): ReactNode {
+export function TumblerPanel(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const { layout, error, errorStep } = usePipeline()
@@ -99,10 +99,6 @@ export function TumblerStep(): ReactNode {
 
   return (
     <>
-      <Lead>
-        Enter the shape of the tumbler. Measure across with calipers, or switch to circumference and use a tape. Pick a
-        saved tumbler to fill everything in.
-      </Lead>
       <Presets />
 
       <Segmented
@@ -115,17 +111,7 @@ export function TumblerStep(): ReactNode {
           { value: 'sections', label: 'Sections', title: 'For example a straight body with a tapered base' }
         ]}
       />
-      <Field label="Sizes given as">
-        <Segmented
-          ariaLabel="Sizes given as"
-          value={s.measure}
-          onChange={(measure) => s.patch({ measure })}
-          options={[
-            { value: 'diameter', label: 'Diameter', title: 'Measured across, with calipers' },
-            { value: 'circumference', label: 'Circumference', title: 'Measured around the tumbler, with a tape' }
-          ]}
-        />
-      </Field>
+      <MeasureField />
 
       {p.mode === 'cone' ? (
         <>

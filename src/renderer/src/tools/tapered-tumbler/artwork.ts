@@ -12,6 +12,8 @@ export interface LoadedArtwork {
   id: string
   name: string
   kind: 'svg' | 'image'
+  /** the file as it was opened, so that a project can carry it */
+  bytes: Uint8Array
   doc: FlatDoc
   stats: { paths: number; images: number; segments: number }
   /** pattern: size of this shape relative to the others */
@@ -37,6 +39,13 @@ interface ArtworkStore {
   remove(id: string): void
   setScale(id: string, scale: number): void
   clear(): void
+  /**
+   * Put the files of a saved project in place of everything loaded, each at its saved size.
+   * `whenRead` runs once the files are read, just before they are shown: the place to set the
+   * settings that go with them, so that the two change together.
+   * Resolves to what could not be read, as sentences for the user.
+   */
+  restore(files: (ArtworkFile & { scale: number })[], whenRead?: () => void): Promise<string[]>
 }
 
 let nextId = 1
@@ -61,7 +70,7 @@ async function read(name: string, bytes: Uint8Array): Promise<LoadedArtwork> {
       },
       diagnostics: []
     }
-    return { id, name, kind: 'image', doc, stats: { paths: 0, images: 1, segments: 0 }, scale: 1 }
+    return { id, name, kind: 'image', bytes, doc, stats: { paths: 0, images: 1, segments: 0 }, scale: 1 }
   }
   if (!looksLikeSvg(bytes)) {
     throw new Error('This file type is not supported. Use SVG, PNG or JPG.')
@@ -73,7 +82,7 @@ async function read(name: string, bytes: Uint8Array): Promise<LoadedArtwork> {
   if (stats.paths === 0 && stats.images === 0) {
     throw new Error('Nothing in this SVG can be engraved. If it only contains text, convert the text to outlines first.')
   }
-  return { id, name, kind: 'svg', doc, stats, scale: 1 }
+  return { id, name, kind: 'svg', bytes, doc, stats, scale: 1 }
 }
 
 /** Keep the pixels of the images still in use, here and in the image worker. */
@@ -146,6 +155,22 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
     clear() {
       setItems([])
       set({ error: null })
+    },
+    async restore(files, whenRead) {
+      set({ busy: true, error: null })
+      const loaded: LoadedArtwork[] = []
+      const failed: string[] = []
+      for (const file of files) {
+        try {
+          loaded.push({ ...(await read(file.name, file.bytes)), scale: file.scale })
+        } catch (e) {
+          failed.push(`${file.name} could not be opened: ${message(e)}`)
+        }
+      }
+      whenRead?.()
+      setItems(loaded)
+      set({ busy: false })
+      return failed
     }
   }
 })

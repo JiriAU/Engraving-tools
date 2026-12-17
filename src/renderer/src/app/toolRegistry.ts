@@ -1,20 +1,14 @@
-import { CupSoda, type LucideIcon } from 'lucide-react'
-import type { ComponentType } from 'react'
+import { CupSoda } from 'lucide-react'
+import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
+import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { TaperedTumblerTool } from '../tools/tapered-tumbler/TaperedTumblerTool'
+import type { ToolDefinition } from './tool'
 
-export interface ToolDefinition {
-  id: string
-  name: string
-  /** short label for the sidebar */
-  short: string
-  description: string
-  icon: LucideIcon
-  component: ComponentType
-}
+export type { ToolDefinition } from './tool'
 
 /**
  * Every tool in the app. To add one, create a folder under tools/ and add an
- * entry here; the sidebar and routing pick it up.
+ * entry here; the sidebar, the File menu and the Settings window pick it up.
  */
 export const TOOLS: ToolDefinition[] = [
   {
@@ -23,6 +17,8 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Tumbler',
     description: 'Correct artwork for engraving on tapered tumblers with a rotary.',
     icon: CupSoda,
-    component: TaperedTumblerTool
+    component: TaperedTumblerTool,
+    project: tumblerProject,
+    settings: TumblerAppSettings
   }
 ]

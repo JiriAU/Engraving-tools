@@ -15,7 +15,7 @@ const VARIANT_HELP: Record<Variant, string> = {
   continuous: 'One drawing all the way round that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.'
 }
 
-export function DesignStep(): ReactNode {
+export function DesignPanel(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const { layout, error, errorStep } = usePipeline()
@@ -166,7 +166,7 @@ export function DesignStep(): ReactNode {
               sub={
                 s.variant === 'logo'
                   ? 'Width × height on the tumbler. Artwork of any size is scaled to fit.'
-                  : 'Width × height of the flat artwork. The next step saves a blank file at this size.'
+                  : 'Width × height of the flat artwork. Template saves a blank file at this size.'
               }
             />
           )}

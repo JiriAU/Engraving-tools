@@ -25,7 +25,7 @@ export interface Pipeline {
   layout: Layout | null
   /** why there is no layout */
   error: string | null
-  /** which step the error has to be fixed in */
+  /** where the error has to be fixed: the tumbler's shape or the design */
   errorStep: 'tumbler' | 'design' | null
   /** the first loaded file: the artwork of a logo or a continuous wrap */
   artwork: LoadedArtwork | null
@@ -109,7 +109,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
   const key = useDeferredValue(geometryKey(settings) + shapesKey)
 
   const base = useMemo(() => {
-    // The shape is checked on its own first, so a mistake is reported in the step it was made in.
+    // The shape is checked on its own first, so a mistake is reported where it was made.
     let errorStep: Pipeline['errorStep'] = 'tumbler'
     try {
       const s = useSettings.getState()

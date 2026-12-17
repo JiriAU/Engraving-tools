@@ -6,7 +6,7 @@ import { exportCalibrationLine } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { degrees, useUnits } from '../units'
-import { LayoutWarnings, Lead } from './shared'
+import { LayoutWarnings } from './shared'
 
 function Calibration(): ReactNode {
   const s = useSettings()
@@ -73,7 +73,7 @@ function Calibration(): ReactNode {
   )
 }
 
-export function RotaryStep(): ReactNode {
+export function RotaryPanel(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const { layout } = usePipeline()
@@ -83,7 +83,6 @@ export function RotaryStep(): ReactNode {
 
   return (
     <>
-      <Lead>Tell the app how the tumbler sits in the machine. These settings change the file, so set them before saving it.</Lead>
       <Segmented
         full
         ariaLabel="Rotary type"

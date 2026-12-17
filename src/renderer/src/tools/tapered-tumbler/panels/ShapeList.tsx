@@ -15,7 +15,7 @@ function describe(item: LoadedArtwork): string {
   return `${paths} path${paths === 1 ? '' : 's'}` + (images > 0 ? `, ${images} image${images === 1 ? '' : 's'}` : '')
 }
 
-/** The Artwork step of a pattern wrap: the list of shapes that are repeated. */
+/** The artwork of a pattern wrap: the list of shapes that are repeated. */
 export function ShapeList(props: { filters: FileFilter[] }): ReactNode {
   const s = useSettings()
   const u = useUnits()
@@ -123,7 +123,7 @@ export function ShapeList(props: { filters: FileFilter[] }): ReactNode {
               ? 'The shapes take turns, one after the other.'
               : s.pattern.order === 'rows'
                 ? 'Every row has one shape; the rows take turns.'
-                : 'Each place gets one of the shapes at random. Reshuffle in the Design step changes the draw.'
+                : 'Each place gets one of the shapes at random. Reshuffle, under Design, changes the draw.'
           }
         >
           <Select

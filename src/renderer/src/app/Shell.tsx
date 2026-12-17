@@ -1,41 +1,90 @@
-import { Zap } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { AppMenu } from './AppMenu'
+import { useApp } from './appStore'
+import { AboutDialog, NoticeToast, SaveFirstDialog, SettingsDialog } from './dialogs'
+import { newProject, openProject, saveProject, startProjects, useProject } from './project'
 import { TOOLS } from './toolRegistry'
 
+/** The keys of the menu commands. They are left alone while a dialog is open. */
+function useShortcuts(openSettings: () => void): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      // AltGr arrives as Ctrl+Alt: that is typing, not a command
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      if (document.querySelector('dialog[open]')) return
+      const key = e.key.toLowerCase()
+      let run: (() => void) | null = null
+      if (key === 's') run = () => void saveProject(e.shiftKey)
+      else if (e.shiftKey) return
+      else if (key === 'n') run = () => void newProject()
+      else if (key === 'o') run = () => void openProject()
+      else if (key === ',') run = openSettings
+      // the digits by where they are on the keyboard: some layouts need Shift to type them
+      else if (e.code === 'Digit1') run = () => useApp.getState().togglePanel('left')
+      else if (e.code === 'Digit2') run = () => useApp.getState().togglePanel('right')
+      if (!run) return
+      e.preventDefault()
+      run()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openSettings])
+}
+
+/** The window's title says which project is open and whether it has changes. */
+function useWindowTitle(): void {
+  const name = useProject((s) => s.name)
+  const dirty = useProject((s) => s.dirty)
+  useEffect(() => {
+    document.title = name ? `${dirty ? '● ' : ''}${name} – Engraving Tools` : 'Engraving Tools'
+  }, [name, dirty])
+}
+
 export function Shell(): ReactNode {
-  const [activeId, setActiveId] = useState(TOOLS[0].id)
-  const active = TOOLS.find((t) => t.id === activeId) ?? TOOLS[0]
+  const toolId = useApp((s) => s.toolId)
+  const setTool = useApp((s) => s.setTool)
+  const active = TOOLS.find((t) => t.id === toolId) ?? TOOLS[0]
   const Active = active.component
+  const [dialog, setDialog] = useState<'settings' | 'about' | null>(null)
+  const [openSettings] = useState(() => () => setDialog('settings'))
+
+  useEffect(() => startProjects(), [])
+  useShortcuts(openSettings)
+  useWindowTitle()
 
   return (
-    <div className="flex h-full">
-      <nav aria-label="Tools" className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-2">
-        <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-ink" title="Engraving Tools">
-          <Zap size={18} strokeWidth={2.5} />
+    <div className="flex h-full flex-col">
+      <AppMenu onSettings={openSettings} onAbout={() => setDialog('about')} />
+      <div className="flex min-h-0 flex-1">
+        <nav aria-label="Tools" className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-2">
+          {TOOLS.map((tool) => {
+            const Icon = tool.icon
+            const current = tool.id === active.id
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                title={`${tool.name}: ${tool.description}`}
+                aria-current={current ? 'page' : undefined}
+                onClick={() => setTool(tool.id)}
+                className={`flex w-[58px] flex-col items-center gap-1 rounded-md py-2 text-[10.5px] leading-tight transition-colors ${
+                  current ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-text'
+                }`}
+              >
+                <Icon size={19} />
+                {tool.short}
+              </button>
+            )
+          })}
+        </nav>
+        <div className="min-w-0 flex-1">
+          <Active />
         </div>
-        {TOOLS.map((tool) => {
-          const Icon = tool.icon
-          const current = tool.id === active.id
-          return (
-            <button
-              key={tool.id}
-              type="button"
-              title={`${tool.name}: ${tool.description}`}
-              aria-current={current ? 'page' : undefined}
-              onClick={() => setActiveId(tool.id)}
-              className={`flex w-[58px] flex-col items-center gap-1 rounded-md py-2 text-[10.5px] leading-tight transition-colors ${
-                current ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-text'
-              }`}
-            >
-              <Icon size={19} />
-              {tool.short}
-            </button>
-          )
-        })}
-      </nav>
-      <div className="min-w-0 flex-1">
-        <Active />
       </div>
+      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+      <SaveFirstDialog />
+      <NoticeToast />
     </div>
   )
 }

@@ -1,10 +1,41 @@
-import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { BrowserWindow, Menu, app, dialog, ipcMain, shell } from 'electron'
+import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
-import { type FileFilter, IPC, type OpenFileOptions, type OpenedFile, type SaveFileOptions } from '../shared/api'
+import {
+  type FileFilter,
+  IPC,
+  type OpenFileOptions,
+  type OpenedFile,
+  type OpenedProject,
+  PROJECT_EXTENSION,
+  PROJECT_FORMAT,
+  type RecentProject,
+  type SaveFileOptions,
+  type SaveProjectOptions,
+  type SavedProject
+} from '../shared/api'
 
 const MAX_OPEN_BYTES = 200 * 1024 * 1024
+const MAX_RECENT = 8
+const PROJECT_FILTERS: FileFilter[] = [{ name: 'Engraving Tools project', extensions: [PROJECT_EXTENSION] }]
+
+/** Windows, by the id of their page, where closing now would lose work. */
+const unsaved = new Set<number>()
+
+/**
+ * Project files the user picked in a dialog or reopened from the recent list. The window may
+ * write to these without asking again, and to nothing else.
+ */
+const granted: string[] = []
+
+function samePath(a: string, b: string): boolean {
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+function isGranted(path: unknown): path is string {
+  return typeof path === 'string' && granted.some((g) => samePath(g, path))
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -16,7 +47,6 @@ function createWindow(): void {
     title: 'Engraving Tools',
     icon,
     backgroundColor: '#0f1114',
-    autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -24,6 +54,7 @@ function createWindow(): void {
       nodeIntegration: false
     }
   })
+  const pageId = win.webContents.id
 
   win.once('ready-to-show', () => win.show())
 
@@ -37,9 +68,40 @@ function createWindow(): void {
     if (url !== win.webContents.getURL()) event.preventDefault()
   })
 
+  // A project with changes that are not saved: the page asks what to do, and closes the window itself.
+  // A page that cannot answer must not keep its window open.
+  let hung = false
+  win.on('unresponsive', () => {
+    hung = true
+  })
+  win.on('responsive', () => {
+    hung = false
+  })
+  win.on('close', (event) => {
+    if (!unsaved.has(pageId) || hung) return
+    event.preventDefault()
+    win.webContents.send(IPC.closeRequest)
+  })
+  // a page that is loaded again or has crashed starts without a project
+  const release = (): void => {
+    unsaved.delete(pageId)
+  }
+  win.webContents.on('did-start-loading', release)
+  win.webContents.on('render-process-gone', release)
+  win.on('closed', release)
+
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+  if (devUrl) {
+    // The app has its own menu bar, so the developer shortcuts of the usual one are set here.
+    win.webContents.on('before-input-event', (_event, input) => {
+      if (input.type !== 'keyDown') return
+      if (input.key === 'F12') win.webContents.toggleDevTools()
+      else if (input.key === 'F5') win.webContents.reload()
+    })
+    void win.loadURL(devUrl)
+  } else {
+    void win.loadFile(join(__dirname, '../renderer/index.html'))
+  }
 }
 
 function cleanFilters(filters: unknown): FileFilter[] {
@@ -51,6 +113,64 @@ function cleanFilters(filters: unknown): FileFilter[] {
 
 function presetsPath(): string {
   return join(app.getPath('userData'), 'tumbler-presets.json')
+}
+
+function recentPath(): string {
+  return join(app.getPath('userData'), 'recent-projects.json')
+}
+
+async function readRecent(): Promise<string[]> {
+  try {
+    const parsed = JSON.parse(await readFile(recentPath(), 'utf8')) as { projects?: unknown } | null
+    const list = parsed?.projects
+    return Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+async function writeRecent(paths: string[]): Promise<void> {
+  await mkdir(dirname(recentPath()), { recursive: true })
+  await writeFile(recentPath(), JSON.stringify({ version: 1, projects: paths }, null, 2), 'utf8')
+}
+
+/** Put a project at the top of the recent list and let the window save to it. */
+async function remember(path: string): Promise<void> {
+  if (!isGranted(path)) granted.push(path)
+  try {
+    const rest = (await readRecent()).filter((p) => !samePath(p, path))
+    await writeRecent([path, ...rest].slice(0, MAX_RECENT))
+  } catch {
+    // the list is a convenience; the project itself was read or written
+  }
+}
+
+async function readProject(path: string): Promise<OpenedProject> {
+  let size: number
+  try {
+    size = (await stat(path)).size
+  } catch {
+    throw new Error('That file could not be found. It may have been moved or deleted.')
+  }
+  if (size > MAX_OPEN_BYTES) throw new Error('That file is too large to open.')
+  const text = await readFile(path, 'utf8')
+  // Whether the file can be opened is for the page to say. Only what at least calls itself a
+  // project is listed as recent and may be saved over.
+  if (text.slice(0, 400).includes(PROJECT_FORMAT)) await remember(path)
+  return { path, name: basename(path), text }
+}
+
+/** Write next to the file first and swap, so a failure half way does not destroy the project that was there. */
+async function writeProject(path: string, text: string): Promise<void> {
+  const draft = `${path}.saving`
+  await writeFile(draft, text, 'utf8')
+  try {
+    await rename(draft, path)
+  } catch {
+    // the swap is refused while another program holds the file; write into it instead
+    await writeFile(path, text, 'utf8')
+    await rm(draft, { force: true })
+  }
 }
 
 function registerIpc(): void {
@@ -116,9 +236,74 @@ function registerIpc(): void {
     await mkdir(dirname(presetsPath()), { recursive: true })
     await writeFile(presetsPath(), json, 'utf8')
   })
+
+  ipcMain.handle(IPC.openProject, async (event): Promise<OpenedProject | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return null
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Open project',
+      properties: ['openFile'],
+      filters: [...PROJECT_FILTERS, { name: 'All files', extensions: ['*'] }]
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return readProject(result.filePaths[0])
+  })
+
+  ipcMain.handle(IPC.openRecentProject, async (_event, path: unknown): Promise<OpenedProject> => {
+    // only files the list really holds: the page cannot use this to read anything else
+    const listed = typeof path === 'string' ? (await readRecent()).find((p) => samePath(p, path)) : undefined
+    if (!listed) throw new Error('That project is no longer in the list of recent projects.')
+    return readProject(listed)
+  })
+
+  ipcMain.handle(IPC.saveProject, async (event, options: SaveProjectOptions): Promise<SavedProject | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return null
+    if (typeof options?.text !== 'string' || options.text.length === 0) throw new Error('Nothing to save.')
+    const known = isGranted(options.path) ? options.path : null
+    let path = known && options.saveAs !== true ? known : null
+    if (!path) {
+      const name = basename(String(options.defaultName ?? `project.${PROJECT_EXTENSION}`))
+      const result = await dialog.showSaveDialog(win, {
+        title: 'Save project',
+        // beside the project it came from, or wherever a project was last saved
+        defaultPath: known ? join(dirname(known), name) : name,
+        filters: PROJECT_FILTERS
+      })
+      if (result.canceled || !result.filePath) return null
+      path = result.filePath
+    }
+    await writeProject(path, options.text)
+    await remember(path)
+    return { path, name: basename(path) }
+  })
+
+  ipcMain.handle(IPC.recentProjects, async (): Promise<RecentProject[]> => {
+    const found: RecentProject[] = []
+    for (const path of await readRecent()) {
+      try {
+        await access(path)
+        found.push({ path, name: basename(path), folder: dirname(path) })
+      } catch {
+        // moved or deleted: not offered
+      }
+    }
+    return found
+  })
+
+  ipcMain.handle(IPC.clearRecentProjects, async (): Promise<void> => {
+    await writeRecent([])
+  })
+
+  ipcMain.handle(IPC.setUnsaved, (event, value: unknown): void => {
+    if (value === true) unsaved.add(event.sender.id)
+    else unsaved.delete(event.sender.id)
+  })
 }
 
 void app.whenReady().then(() => {
+  // the menu bar is part of the page, so that it looks and works the same everywhere
+  Menu.setApplicationMenu(null)
   registerIpc()
   createWindow()
   app.on('activate', () => {

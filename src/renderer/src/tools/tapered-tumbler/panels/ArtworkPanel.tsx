@@ -15,7 +15,7 @@ const FILTERS = [
   { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }
 ]
 
-export function ArtworkStep(): ReactNode {
+export function ArtworkPanel(): ReactNode {
   const s = useSettings()
   const { artwork, error, busy, load, clear } = useArtwork()
   const { layout, diagnostics, segments, rasterBusy } = usePipeline()

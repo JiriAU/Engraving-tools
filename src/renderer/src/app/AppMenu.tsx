@@ -1,0 +1,116 @@
+import { Settings, Zap } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { isDesktop } from '../platform'
+import { type MenuDefinition, type MenuEntry, MenuBar } from '../ui/Menu'
+import { useApp } from './appStore'
+import { PANEL_SHORTCUT } from './Panels'
+import {
+  activeTool,
+  clearRecentProjects,
+  closeWindow,
+  newProject,
+  openProject,
+  openRecentProject,
+  saveProject,
+  useProject
+} from './project'
+
+const SEPARATOR: MenuEntry = { kind: 'separator' }
+
+/** The end of a folder's path, which is the part that tells two projects apart. */
+function shortFolder(folder: string): string {
+  const parts = folder.split(/[\\/]/).filter(Boolean)
+  return parts.length <= 2 ? folder : `\u2026\\${parts.slice(-2).join('\\')}`
+}
+
+/** The bar along the top of the window: the menus, the name of the project, and the way into the settings. */
+export function AppMenu(props: { onSettings: () => void; onAbout: () => void }): ReactNode {
+  const name = useProject((s) => s.name)
+  const dirty = useProject((s) => s.dirty)
+  const busy = useProject((s) => s.busy)
+  const recent = useProject((s) => s.recent)
+  const panels = useApp((s) => s.panels)
+  const togglePanel = useApp((s) => s.togglePanel)
+  const resetLayout = useApp((s) => s.resetLayout)
+  // re-read when the tool changes
+  useApp((s) => s.toolId)
+  const noProjects = !activeTool().project || busy !== null
+
+  const file: MenuEntry[] = [
+    { kind: 'item', label: 'New project', shortcut: 'Ctrl+N', disabled: noProjects, onSelect: () => void newProject() },
+    { kind: 'item', label: 'Open project…', shortcut: 'Ctrl+O', disabled: noProjects, onSelect: () => void openProject() }
+  ]
+  if (recent.length > 0) {
+    file.push(SEPARATOR, { kind: 'heading', label: 'Recent projects' })
+    for (const project of recent) {
+      file.push({
+        kind: 'item',
+        label: project.name,
+        detail: shortFolder(project.folder),
+        title: project.path,
+        disabled: noProjects,
+        onSelect: () => void openRecentProject(project.path)
+      })
+    }
+    file.push({ kind: 'item', label: 'Clear this list', onSelect: () => void clearRecentProjects() })
+  }
+  file.push(
+    SEPARATOR,
+    { kind: 'item', label: 'Save project', shortcut: 'Ctrl+S', disabled: noProjects, onSelect: () => void saveProject() },
+    { kind: 'item', label: 'Save project as…', shortcut: 'Ctrl+Shift+S', disabled: noProjects, onSelect: () => void saveProject(true) },
+    SEPARATOR,
+    { kind: 'item', label: 'Settings…', shortcut: 'Ctrl+,', onSelect: props.onSettings }
+  )
+  if (isDesktop) file.push(SEPARATOR, { kind: 'item', label: 'Exit', shortcut: 'Alt+F4', onSelect: () => void closeWindow() })
+
+  const menus: MenuDefinition[] = [
+    { id: 'file', label: 'File', entries: file },
+    {
+      id: 'view',
+      label: 'View',
+      entries: [
+        { kind: 'item', label: 'Left panel', checked: panels.left.open, shortcut: PANEL_SHORTCUT.left, onSelect: () => togglePanel('left') },
+        { kind: 'item', label: 'Right panel', checked: panels.right.open, shortcut: PANEL_SHORTCUT.right, onSelect: () => togglePanel('right') },
+        SEPARATOR,
+        {
+          kind: 'item',
+          label: 'Reset panel layout',
+          title: 'Both panels shown at their first width, with every section as it started',
+          onSelect: resetLayout
+        }
+      ]
+    },
+    { id: 'help', label: 'Help', entries: [{ kind: 'item', label: 'About Engraving Tools', onSelect: props.onAbout }] }
+  ]
+
+  return (
+    <header className="relative z-30 flex h-8 shrink-0 items-center border-b border-line bg-panel pr-1.5">
+      <div className="flex w-[68px] shrink-0 justify-center" title="Engraving Tools">
+        <div className="flex h-5 w-5 items-center justify-center rounded bg-accent text-accent-ink">
+          <Zap size={12} strokeWidth={2.75} />
+        </div>
+      </div>
+      <MenuBar menus={menus} ariaLabel="Application menu" />
+
+      {/* the project, in the middle of the bar whatever stands beside it */}
+      <div className="pointer-events-none absolute inset-x-0 flex justify-center">
+        <div data-project-name className="flex max-w-[42%] items-center gap-1.5 text-[12.5px] text-muted">
+          {dirty && <span aria-label="Changes not saved" title="Changes not saved" className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />}
+          <span className="truncate">{name ?? 'Untitled project'}</span>
+          {busy && <span className="shrink-0 text-faint">{busy === 'save' ? 'Saving…' : 'Opening…'}</span>}
+        </div>
+      </div>
+
+      <div className="flex-1" />
+      <button
+        type="button"
+        aria-label="Settings"
+        title="Settings (Ctrl+,)"
+        onClick={props.onSettings}
+        className="flex h-6 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-text"
+      >
+        <Settings size={15} />
+      </button>
+    </header>
+  )
+}

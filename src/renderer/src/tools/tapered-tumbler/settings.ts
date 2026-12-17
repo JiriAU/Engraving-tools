@@ -1,0 +1,108 @@
+/** The settings of the tapered tumbler tool and what they start as. No store here, so it can be read anywhere. */
+
+import type { LayoutInput, MachineInput, Variant } from '../../core/geometry/layout'
+import type { PatternInput } from '../../core/geometry/pattern'
+import type { FitBox, FitMode } from '../../core/svg/document'
+import type { RimDirection } from '../../core/svg/serialize'
+
+export type LengthUnit = 'mm' | 'in'
+export type HeightKind = 'vertical' | 'slant'
+
+export interface ProfileState {
+  /** one cone, or several straight sections */
+  mode: 'cone' | 'sections'
+  rimD: number
+  baseD: number
+  height: number
+  heightKind: HeightKind
+  /** sections mode: distance from the rim and diameter at each change of shape */
+  rows: { dist: number; d: number }[]
+  rowsKind: HeightKind
+}
+
+/** The pattern settings that are saved. The shapes themselves come from the loaded artwork. */
+export type PatternSettings = Omit<PatternInput, 'shapes'>
+
+export interface Settings {
+  units: LengthUnit
+  /** how diameters are entered and shown */
+  measure: 'diameter' | 'circumference'
+  profile: ProfileState
+  variant: Variant
+  logo: LayoutInput['logo'] & { lockAspect: boolean }
+  pattern: PatternSettings
+  continuous: LayoutInput['continuous']
+  rotary: 'chuck' | 'roller'
+  machine: MachineInput
+  /** distance between the rotary's pivot and the point that is lifted, for the lift readout */
+  shimSpan: number
+  output: {
+    rim: RimDirection
+    mirror: boolean
+    pngDpi: number
+    /** user units per inch for files meant for the drawing program */
+    designDpi: 72 | 96
+  }
+  artworkFit: FitMode
+  artworkBox: FitBox
+  view: {
+    tab: '2d' | '3d'
+    corrected: boolean
+    showFrame: boolean
+    /** 3D preview: colour of the tumbler's coating */
+    bodyColor: string
+    /** 3D preview: colour of the engraved graphics */
+    graphicColor: string
+  }
+}
+
+export const DEFAULTS: Settings = {
+  units: 'mm',
+  measure: 'diameter',
+  profile: {
+    mode: 'cone',
+    rimD: 89,
+    baseD: 70,
+    height: 175,
+    heightKind: 'vertical',
+    rows: [
+      { dist: 0, d: 89 },
+      { dist: 110, d: 89 },
+      { dist: 175, d: 70 }
+    ],
+    rowsKind: 'vertical'
+  },
+  variant: 'logo',
+  logo: { width: 60, height: 60, top: 40, mapping: 'level', lockAspect: true },
+  pattern: {
+    top: 15,
+    bottom: 15,
+    layout: 'grid',
+    size: 25,
+    mapping: 'level',
+    columns: 8,
+    rows: 4,
+    rowFill: 'count',
+    shift: 0.5,
+    count: 20,
+    minGap: 3,
+    keepApart: true,
+    arc: 360,
+    turns: 3,
+    spiralDir: 'right',
+    rotation: 0,
+    shrink: false,
+    order: 'sequence',
+    seam: 'split',
+    random: { seed: 1, position: 0, rotation: 0, size: 0, skip: 0 }
+  },
+  continuous: { top: 15, bottom: 15, mapping: 'conformal', trueAt: 0.5, seamAdjust: 0 },
+  rotary: 'chuck',
+  machine: { dRefMode: 'centre', dRefCustom: 80, dRefAt: 0, tiltMode: 'auto', tiltCustomDeg: 0 },
+  shimSpan: 200,
+  output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72 },
+  artworkFit: 'contain',
+  artworkBox: 'artboard',
+  // the graphics start as bare steel showing through the coating
+  view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
+}

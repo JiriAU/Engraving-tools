@@ -7,13 +7,13 @@ import { zAt } from '../../../core/geometry/profile'
 import { contentBox } from '../../../core/svg/flatten'
 import { orient } from '../../../core/svg/serialize'
 import { envelopeFrame } from '../../../core/svg/template'
-import { Button, Field, Note, NumberInput, Readout, Select, Toggle } from '../../../ui/controls'
+import { Button, Note, Readout } from '../../../ui/controls'
 import { exportFrame, exportPng, exportSvg } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { type UnitInfo, degrees, useUnits } from '../units'
-import { Group, LayoutWarnings, Lead, SaveStatus, useSaver } from './shared'
-import { DrawingProgram } from './TemplateStep'
+import { DrawingProgram, ImageResolution, MirrorToggle, RimPoints } from './fields'
+import { Group, LayoutWarnings, SaveStatus, useSaver } from './shared'
 
 /** Comparison with the Embrace Making trapezoid, for a logo on a single taper. */
 function EmbraceComparison(props: { layout: Layout; u: UnitInfo }): ReactNode {
@@ -47,12 +47,12 @@ function EmbraceComparison(props: { layout: Layout; u: UnitInfo }): ReactNode {
   )
 }
 
-export function ExportStep(): ReactNode {
+export function ExportPanel(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const pipeline = usePipeline()
   const saver = useSaver()
-  const { layout, usingTestPattern, warped } = pipeline
+  const { layout, usingTestPattern, warped, error } = pipeline
   const isPattern = layout?.variant === 'pattern'
   // An envelope can only reproduce the level mapping, and only where each side is one smooth curve.
   // In a pattern every row would need its own.
@@ -70,8 +70,8 @@ export function ExportStep(): ReactNode {
 
   return (
     <>
-      <Lead>Save the distorted file, then open it in xTool Studio.</Lead>
-      {usingTestPattern && (
+      {!layout && error && <Note tone="bad">Nothing to save yet. {error}</Note>}
+      {layout && usingTestPattern && (
         <Note>
           {isPattern
             ? 'No shapes are loaded, so the pattern is saved with the test shape.'
@@ -82,24 +82,9 @@ export function ExportStep(): ReactNode {
       )}
       <LayoutWarnings />
 
-      <Field label="Rim points" hint="Which way the rim of the tumbler faces on the laser canvas. On the S1 the rotary lies along X, so the rim is left or right.">
-        <Select
-          ariaLabel="Rim points"
-          width={120}
-          value={s.output.rim}
-          onChange={(rim) => s.patchOutput({ rim })}
-          options={[
-            { value: 'left', label: 'Left' },
-            { value: 'right', label: 'Right' },
-            { value: 'up', label: 'Up' },
-            { value: 'down', label: 'Down' }
-          ]}
-        />
-      </Field>
-      <Toggle checked={s.output.mirror} onChange={(mirror) => s.patchOutput({ mirror })} label="Mirror (if the engraving comes out reversed)" />
-      <Field label="Image resolution" hint="For images in the artwork and for PNG export. 254 DPI is 100 lines per cm.">
-        <NumberInput value={s.output.pngDpi} onChange={(pngDpi) => s.patchOutput({ pngDpi: Math.round(pngDpi) })} unit="DPI" decimals={0} step={10} min={50} max={1200} />
-      </Field>
+      <RimPoints />
+      <MirrorToggle />
+      <ImageResolution />
 
       <Button variant="primary" full disabled={disabled} onClick={() => saver.run('svg', () => exportSvg(pipeline, s))}>
         <Download size={14} /> {saver.busy === 'svg' ? 'Saving…' : 'Save distorted SVG'}
@@ -121,7 +106,7 @@ export function ExportStep(): ReactNode {
             <Readout
               label="Tilt the tumbler"
               value={Math.abs(layout.tilt) < 1e-6 ? 'none' : degrees(Math.abs(layout.tilt))}
-              title="Angle between the tumbler axis and horizontal. The lift for your rotary is in the Rotary step."
+              title="Angle between the tumbler axis and horizontal. The lift for your rotary is under Rotary."
             />
             {layout.focus.deviation >= 0.05 && <Readout label="Focus at, from rim" value={u.fmt(layout.focus.focusS)} />}
             {drawn && <Readout label="SVG size after import" value={`${u.num(drawn.width, d)} × ${u.fmt(drawn.height, d)}`} strong />}

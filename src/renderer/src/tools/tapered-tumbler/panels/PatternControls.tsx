@@ -259,7 +259,7 @@ export function PatternControls(): ReactNode {
           <Stat
             label="Shapes on the tumbler"
             value={String(pattern.count)}
-            sub={`Each ${u.fmt(p.size, d)} on its longest side. The Artwork step is where the shapes are opened.`}
+            sub={`Each ${u.fmt(p.size, d)} on its longest side. The shapes are opened under Artwork.`}
           />
           <div className="flex flex-col gap-1">
             {pattern.gaps && (

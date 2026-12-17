@@ -7,24 +7,40 @@ function cx(...parts: (string | false | null | undefined)[]): string {
 
 /* ---------- layout ---------- */
 
+/**
+ * A titled part of a panel that folds away. It keeps track of being open
+ * itself, unless `open` and `onToggle` are given.
+ */
 export function Section(props: {
   title: string
   children: ReactNode
   defaultOpen?: boolean
+  open?: boolean
+  onToggle?: (open: boolean) => void
+  /** something in here has to be fixed; said in the heading, so it shows while folded away */
+  problem?: boolean
   aside?: ReactNode
+  /** for finding the section from outside */
+  id?: string
 }): ReactNode {
-  const [open, setOpen] = useState(props.defaultOpen ?? true)
+  const [own, setOwn] = useState(props.defaultOpen ?? true)
+  const open = props.open ?? own
+  const toggle = (): void => {
+    setOwn(!open)
+    props.onToggle?.(!open)
+  }
   return (
-    <section className="border-b border-line">
-      <div className="flex items-center gap-2 px-4 pt-3 pb-2">
+    <section data-section={props.id} className="border-b border-line">
+      <div className={cx('flex items-center gap-2 px-4 pt-3', open ? 'pb-2' : 'pb-3')}>
         <button
           type="button"
-          onClick={() => setOpen(!open)}
+          onClick={toggle}
           aria-expanded={open}
           className="flex flex-1 items-center gap-1.5 text-left text-[11px] font-semibold tracking-wider text-muted uppercase hover:text-text"
         >
           <ChevronDown size={13} className={cx('transition-transform', !open && '-rotate-90')} />
           {props.title}
+          {props.problem && <span className="ml-1 tracking-normal text-bad normal-case">needs fixing</span>}
         </button>
         {props.aside}
       </div>
@@ -95,6 +111,8 @@ export function NumberInput(props: {
   const shown = formatValue(props.value * factor, decimals)
   const [text, setText] = useState(shown)
   const [editing, setEditing] = useState(false)
+  /** Escape was pressed: the field is left without taking what was typed */
+  const givenUp = useRef(false)
   useEffect(() => {
     if (!editing) setText(shown)
   }, [shown, editing])
@@ -141,14 +159,21 @@ export function NumberInput(props: {
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => {
           setEditing(false)
-          commit(e.target.value)
+          if (givenUp.current) {
+            givenUp.current = false
+            setText(shown)
+          } else {
+            commit(e.target.value)
+          }
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             commit(e.currentTarget.value)
             e.currentTarget.select()
           } else if (e.key === 'Escape') {
-            setText(shown)
+            // gives up the edit only: in a dialog, Escape must not close the dialog as well
+            e.preventDefault()
+            givenUp.current = true
             e.currentTarget.blur()
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
@@ -378,6 +403,8 @@ export function Button(props: {
   title?: string
   full?: boolean
   small?: boolean
+  /** in a dialog: this button has the focus when the dialog opens */
+  autoFocus?: boolean
 }): ReactNode {
   const variant = props.variant ?? 'default'
   return (
@@ -385,6 +412,7 @@ export function Button(props: {
       type="button"
       title={props.title}
       disabled={props.disabled}
+      data-autofocus={props.autoFocus ? '' : undefined}
       onClick={props.onClick}
       className={cx(
         'inline-flex items-center justify-center gap-1.5 rounded-md border whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45',

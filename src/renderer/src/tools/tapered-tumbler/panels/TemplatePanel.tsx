@@ -1,32 +1,14 @@
 import { Download } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button, Field, Segmented, Stat } from '../../../ui/controls'
+import { Button, Stat } from '../../../ui/controls'
 import { exportTemplate } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { DrawingProgram } from './fields'
 import { Lead, SaveStatus, useSaver } from './shared'
 
-/** Which program the template and the envelope frame are sized for. */
-export function DrawingProgram(): ReactNode {
-  const designDpi = useSettings((s) => s.output.designDpi)
-  const patchOutput = useSettings((s) => s.patchOutput)
-  return (
-    <Field label="Drawing program" hint="Sets the scale of the file so it opens at the right size.">
-      <Segmented
-        ariaLabel="Drawing program"
-        value={String(designDpi) as '72' | '96'}
-        onChange={(v) => patchOutput({ designDpi: v === '72' ? 72 : 96 })}
-        options={[
-          { value: '72', label: 'Illustrator' },
-          { value: '96', label: 'Inkscape / other' }
-        ]}
-      />
-    </Field>
-  )
-}
-
-export function TemplateStep(): ReactNode {
+export function TemplatePanel(): ReactNode {
   const s = useSettings()
   const u = useUnits()
   const pipeline = usePipeline()
@@ -39,8 +21,8 @@ export function TemplateStep(): ReactNode {
   return (
     <>
       <Lead>
-        Optional. If {pattern ? 'a shape' : 'the artwork'} still has to be drawn, start from a blank file that is already
-        the right size. If it is ready, go on to the next step.
+        If {pattern ? 'a shape' : 'the artwork'} still has to be drawn, start from a blank file that is already the right
+        size.
       </Lead>
 
       {layout && (
@@ -68,7 +50,7 @@ export function TemplateStep(): ReactNode {
           Draw inside the rectangle. The dashed lines mark the centre
           {wrap ? ' and the quarter turns: the sides of the tumbler when the centre faces you.' : '.'}
         </li>
-        {pattern && <li>Draw one shape only. The app repeats it; the pattern is set up in the Design step.</li>}
+        {pattern && <li>Draw one shape only. The app repeats it; the pattern is set up under Design.</li>}
         <li>Convert text to outlines, then delete the Guides and Bounds groups so they are not engraved.</li>
         <li>Save as SVG and keep the artboard (in Illustrator: Export As, with Use Artboards ticked).</li>
       </ol>

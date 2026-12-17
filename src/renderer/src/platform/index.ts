@@ -4,7 +4,16 @@
  * localStorage, so the same interface can be hosted as a web page.
  */
 
-import type { DesktopApi, OpenFileOptions, OpenedFile, SaveFileOptions } from '../../../shared/api'
+import {
+  type DesktopApi,
+  type OpenFileOptions,
+  type OpenedFile,
+  type OpenedProject,
+  PROJECT_EXTENSION,
+  type SaveFileOptions,
+  type SaveProjectOptions,
+  type SavedProject
+} from '../../../shared/api'
 
 const PRESETS_KEY = 'engraving-tools:tumbler-presets'
 
@@ -24,6 +33,15 @@ function pick(options: OpenFileOptions, multiple: boolean): Promise<OpenedFile[]
   })
 }
 
+function download(name: string, data: string | Uint8Array): void {
+  const url = URL.createObjectURL(new Blob([data as BlobPart]))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 const web: DesktopApi = {
   async openFile(options: OpenFileOptions): Promise<OpenedFile | null> {
     return (await pick(options, false))[0] ?? null
@@ -32,13 +50,7 @@ const web: DesktopApi = {
     return pick(options, true)
   },
   async saveFile(options: SaveFileOptions): Promise<string | null> {
-    const blob = new Blob([options.data as BlobPart])
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = options.defaultName
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    download(options.defaultName, options.data)
     return options.defaultName
   },
   async loadPresets(): Promise<string | null> {
@@ -46,8 +58,35 @@ const web: DesktopApi = {
   },
   async savePresets(json: string): Promise<void> {
     localStorage.setItem(PRESETS_KEY, json)
+  },
+  // A browser gives a page no lasting hold on a file: a project is opened with the file picker
+  // and saved as a download, and there is no list of recent ones.
+  async openProject(): Promise<OpenedProject | null> {
+    const file = (await pick({ filters: [{ name: 'Project', extensions: [PROJECT_EXTENSION] }] }, false))[0]
+    return file ? { path: null, name: file.name, text: new TextDecoder().decode(file.bytes) } : null
+  },
+  async openRecentProject(): Promise<OpenedProject> {
+    throw new Error('Recent projects are only kept by the desktop app.')
+  },
+  async saveProject(options: SaveProjectOptions): Promise<SavedProject | null> {
+    download(options.defaultName, options.text)
+    return { path: null, name: options.defaultName }
+  },
+  async recentProjects() {
+    return []
+  },
+  async clearRecentProjects(): Promise<void> {},
+  async setUnsaved(): Promise<void> {},
+  onCloseRequest() {
+    return () => {}
   }
 }
 
 export const platform: DesktopApi = window.desktop ?? web
 export const isDesktop = window.desktop !== undefined
+
+/** What went wrong, without the wrapping the desktop bridge puts around a message. */
+export function errorText(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e)
+  return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '')
+}

@@ -1,16 +1,16 @@
 // Starts the built app, drives it through its debugging port and reports what it finds.
 // It checks the things unit tests cannot: that the window loads from disk, that the desktop
-// bridge works, that the guide can be walked through, that an image is warped by the
-// background worker, and that a pattern wrap is drawn.
+// bridge works, that the menu bar, the side panels and the settings work, that a project is
+// opened, saved and guarded against closing, that an image is warped by the background worker,
+// and that a pattern wrap is drawn.
 //
-// The checks change settings as a user would (design type, artwork). The saved settings are
-// read first and written back at the end, and the app is closed the normal way so that they
-// reach the disk: a killed app loses what it wrote in its last seconds.
+// The app runs in a profile folder of its own, made for this run, so the settings, presets and
+// recent projects of the person using this computer are never read or changed.
 //
 // Run with: npm run smoke            (builds first, then checks the app in out/)
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
 import { spawn } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,38 +19,62 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const port = 9333
 const packaged = process.argv[2]
 const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dist/electron.exe')
+const work = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
+const profile = join(work, 'profile')
 // A window that is covered or minimised has its timers slowed to one a second, which makes the
 // waits below take many times longer; the three switches keep it running at full speed.
 const args = [
   ...(packaged ? [] : ['.']),
+  `--user-data-dir=${profile}`,
   `--remote-debugging-port=${port}`,
   '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows'
 ]
-const shots = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 
-const app = spawn(exe, args, { cwd: root, stdio: 'ignore' })
-const exited = new Promise((done) => app.on('exit', done))
+// A project to open, listed as a recent one so that no file dialog is needed. It leaves most
+// settings out, as a file from an older version would.
+const projectFile = join(work, 'Smoke badge.etproj')
+const badge =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="0 0 80 40"><rect x="5" y="5" width="70" height="30" fill="none" stroke="#000"/><circle cx="40" cy="20" r="12"/></svg>'
+writeFileSync(
+  projectFile,
+  JSON.stringify({
+    format: 'engraving-tools-project',
+    version: 1,
+    tool: 'tapered-tumbler',
+    data: {
+      settingsVersion: 2,
+      settings: { variant: 'logo', profile: { rimD: 95, baseD: 72, height: 160 }, logo: { width: 80, height: 40, top: 30 }, rotary: 'roller' },
+      artwork: [{ name: 'badge.svg', scale: 1, data: Buffer.from(badge).toString('base64') }]
+    }
+  })
+)
 const failures = []
-const SETTINGS_KEY = 'engraving-tools:tapered-tumbler'
+const check = (label, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${label}${detail ? `  (${detail})` : ''}`)
+  if (!ok) failures.push(label)
+}
 
-async function findPage() {
-  for (let i = 0; i < 60; i++) {
+let app
+let exited
+function start() {
+  app = spawn(exe, args, { cwd: root, stdio: 'ignore' })
+  exited = new Promise((done) => app.on('exit', done))
+}
+
+async function connect() {
+  let page
+  for (let i = 0; i < 60 && !page; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-      const page = list.find((t) => t.type === 'page')
-      if (page) return page
+      page = list.find((t) => t.type === 'page')
     } catch {
       // not listening yet
     }
-    await new Promise((r) => setTimeout(r, 500))
+    if (!page) await new Promise((r) => setTimeout(r, 500))
   }
-  throw new Error('The app did not start.')
-}
-
-try {
-  const page = await findPage()
+  if (!page) throw new Error('The app did not start.')
   const ws = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((ok, fail) => {
     ws.onopen = ok
@@ -85,91 +109,89 @@ try {
   }
   const shot = async (name) => {
     const r = await send('Page.captureScreenshot', { format: 'png' })
-    writeFileSync(join(shots, `${name}.png`), Buffer.from(r.result.data, 'base64'))
+    writeFileSync(join(work, `${name}.png`), Buffer.from(r.result.data, 'base64'))
   }
-  const check = (label, ok, detail = '') => {
-    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${label}${detail ? `  (${detail})` : ''}`)
-    if (!ok) failures.push(label)
-  }
-
   await send('Runtime.enable')
   await send('Log.enable')
   await send('Page.enable')
   await new Promise((r) => setTimeout(r, 1500))
+  return { evaluate, shot, problems }
+}
 
-  // null when the app has never been used
-  const settingsBefore = await evaluate(`localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})`)
-  const restoreSettings = async () => {
-    await evaluate(
-      settingsBefore === null
-        ? `localStorage.removeItem(${JSON.stringify(SETTINGS_KEY)})`
-        : `localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(settingsBefore)})`
-    )
-    // the running app still holds the changed settings and would save them again: start it afresh
-    await evaluate('location.reload()')
-    await new Promise((r) => setTimeout(r, 1500))
-  }
+/** Ask the window to close, as its X button and Alt+F4 do. window.close() from the page is not the same: it is not asked about. */
+function pressClose() {
+  return new Promise((done) => {
+    spawn('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`], { stdio: 'ignore' }).on('exit', done)
+  })
+}
+const closedWithin = (ms) => Promise.race([exited.then(() => true), new Promise((r) => setTimeout(() => r(false), ms))])
+
+// Pieces of page script shared by the checks.
+const WAIT = (ms) => `await new Promise((r) => setTimeout(r, ${ms}))`
+// (Array.from and not [...]: a line that starts with a bracket continues the line before it.)
+const RADIO = (group, label) =>
+  `Array.from(document.querySelectorAll('[role="radiogroup"][aria-label=${JSON.stringify(group)}] button')).find((b) => b.textContent === ${JSON.stringify(label)})`
+const MENU_ITEM = (menu, label) => `(async () => {
+    document.querySelector('[data-menu=${JSON.stringify(menu)}]').click()
+    ${WAIT(200)}
+    const item = [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].find((b) => b.textContent.startsWith(${JSON.stringify(label)}))
+    if (!item) return false
+    item.click()
+    ${WAIT(300)}
+    return true
+  })()`
+const KEY = (init) => `window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...${JSON.stringify(init)} }))`
+const FIELD = (label) =>
+  `[...document.querySelectorAll('label')].find((e) => e.textContent.trim() === ${JSON.stringify(label)})?.parentElement.querySelector('input')?.value`
+const PANELS = `[...document.querySelectorAll('aside[data-panel]')].map((p) => p.dataset.panel + ':' + p.dataset.open).join(' ')`
+const PROJECT = `({
+    name: document.querySelector('[data-project-name]')?.textContent,
+    changed: !!document.querySelector('[data-project-name] [aria-label="Changes not saved"]'),
+    notice: document.querySelector('[data-notice]')?.textContent ?? '',
+    dialog: document.querySelector('dialog[open] h2')?.textContent ?? ''
+  })`
+
+try {
+  // ---------------------------------------------------------------- first run: the tool
+  start()
+  let { evaluate, shot, problems } = await connect()
 
   const url = await evaluate('location.href')
   check('loads from disk', url.startsWith('file:'), url)
-  const stepCount = await evaluate('document.querySelectorAll("button[data-step]").length')
-  check('guide rendered', stepCount === 6, `${stepCount} steps`)
-  const firstView = await evaluate(`(() => {
-    const c = document.querySelector('canvas')
-    const open = document.querySelector('button[data-step][aria-current="step"]')?.dataset.step
-    return open + ':' + (c ? c.width * c.height > 0 : false)
-  })()`)
-  check('opens at the tumbler step with the 3D preview', firstView === 'tumbler:true', firstView)
+  const menus = await evaluate(`[...document.querySelectorAll('[role="menubar"] [data-menu]')].map((b) => b.textContent).join(',')`)
+  check('menu bar rendered', menus === 'File,View,Help', menus)
+  const layout = await evaluate(`${PANELS} + ' | ' + [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section.split('.')[1]).join(',')`)
+  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,template,export', layout)
+  check('flat preview drawn', await evaluate(`!!document.querySelector('svg[role="img"] path')`))
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
-  check('desktop bridge present', bridge === 'loadPresets,openFile,openFiles,saveFile,savePresets', bridge)
+  check(
+    'desktop bridge present',
+    bridge ===
+      'clearRecentProjects,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveFile,savePresets,saveProject,setUnsaved',
+    bridge
+  )
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
 
-  // Presets: only write when there is nothing of the user's to disturb.
   const presets = await evaluate(`(async () => {
     const before = await window.desktop.loadPresets()
-    const empty = JSON.stringify({ version: 1, presets: [] })
-    const hasOwn = before !== null && (JSON.parse(before).presets ?? []).length > 0
-    if (hasOwn) return 'kept'
     const test = JSON.stringify({ version: 1, presets: [{ id: 'smoke', name: 'smoke', profile: { rows: [] } }] })
     await window.desktop.savePresets(test)
     const after = await window.desktop.loadPresets()
-    await window.desktop.savePresets(empty)
-    return after === test ? 'round-trip' : 'mismatch'
+    await window.desktop.savePresets(JSON.stringify({ version: 1, presets: [] }))
+    return String(before === null) + ':' + String(after === test)
   })()`)
-  check('presets file reads and writes', presets !== 'mismatch', presets)
+  check('presets file reads and writes, in its own profile', presets === 'true:true', presets)
   await shot('1-start')
 
-  // Walk the guide with its Next buttons as far as the artwork step.
-  const walked = await evaluate(`(async () => {
-    const seen = []
-    for (let i = 0; i < 3; i++) {
-      const next = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Next:'))
-      if (!next || next.disabled) break
-      next.click()
-      await new Promise((r) => setTimeout(r, 400))
-      seen.push(document.querySelector('button[data-step][aria-current="step"]')?.dataset.step)
-    }
-    return seen.join(',')
-  })()`)
-  check('Next walks through the steps', walked === 'design,template,artwork', walked)
-
   // The checks below are written for one artwork, so they run as a logo.
-  const chooseDesign = (label) => `(async () => {
-    document.querySelector('button[data-step="design"]').click()
-    await new Promise((r) => setTimeout(r, 300))
-    const group = document.querySelector('[role="radiogroup"][aria-label="Design type"]')
-    const before = group.querySelector('[aria-checked="true"]')?.textContent ?? ''
-    ;[...group.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()
-    await new Promise((r) => setTimeout(r, 400))
+  const designBefore = await evaluate(`(async () => {
+    const before = document.querySelector('[role="radiogroup"][aria-label="Design type"] [aria-checked="true"]')?.textContent ?? ''
+    ${RADIO('Design type', 'Logo')}.click()
+    ${WAIT(300)}
     return before
-  })()`
-  const designBefore = await evaluate(chooseDesign('Logo'))
-  check('design type can be chosen', ['Logo', 'Pattern wrap', 'Continuous wrap'].includes(designBefore), designBefore)
-  await evaluate(`(async () => {
-    document.querySelector('button[data-step="artwork"]').click()
-    await new Promise((r) => setTimeout(r, 300))
   })()`)
+  check('design type can be chosen', designBefore === 'Logo', designBefore)
 
   const images = await evaluate(`(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600
@@ -191,30 +213,26 @@ try {
   await shot('2-image')
 
   const canvas = await evaluate(`(async () => {
-    const btn = [...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'On tumbler')
-    btn.click()
-    await new Promise((r) => setTimeout(r, 2500))
+    ${RADIO('Preview', 'On tumbler')}.click()
+    ${WAIT(2500)}
     const c = document.querySelector('canvas')
     return c ? c.width * c.height : 0
   })()`)
   check('3D preview draws', canvas > 0)
   await shot('3-tumbler')
 
-  const lastStep = await evaluate(`(async () => {
-    document.querySelector('button[data-step="export"]').click()
-    await new Promise((r) => setTimeout(r, 600))
+  const ready = await evaluate(`(() => {
     const save = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save distorted SVG')
     return !!save && !save.disabled
   })()`)
-  check('export step is ready to save', lastStep)
-  await shot('4-export')
+  check('export is ready to save', ready)
 
-  // Pattern wrap: the image loaded above becomes the shape that is repeated. How many copies
-  // there are depends on the saved pattern settings, so the count the app states is the reference.
-  // A copy cut at the seam is drawn as two groups, the second with "-b" after its name.
-  await evaluate(chooseDesign('Pattern wrap'))
+  // Pattern wrap: the image loaded above becomes the shape that is repeated. The count the app
+  // states is the reference. A copy cut at the seam is drawn as two groups, the second with
+  // "-b" after its name.
   const copies = await evaluate(`(async () => {
-    ;[...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'Flat').click()
+    ${RADIO('Design type', 'Pattern wrap')}.click()
+    ${RADIO('Preview', 'Flat')}.click()
     const drawn = () => new Set(
       [...document.querySelectorAll('svg[role="img"] g[id^="copy-"]')].filter((g) => g.querySelector('image')).map((g) => g.id.replace(/-b$/, ''))
     ).size
@@ -233,53 +251,149 @@ try {
   })()`)
   const [drawn, stated] = copies.split(' of ').map(Number)
   check('pattern repeats an image shape', stated >= 1 && drawn === stated, `${copies} copies drawn`)
-  await shot('5-pattern-image')
+  await shot('4-pattern-image')
 
   const motif = await evaluate(`(async () => {
-    document.querySelector('button[data-step="artwork"]').click()
-    await new Promise((r) => setTimeout(r, 300))
     const listed = document.querySelectorAll('button[title="Remove shape"]').length
     document.querySelector('button[title="Remove shape"]')?.click()
-    await new Promise((r) => setTimeout(r, 800))
+    ${WAIT(800)}
     const groups = document.querySelectorAll('svg[role="img"] g[id^="copy-"]').length
     const paths = document.querySelectorAll('svg[role="img"] g[id^="copy-"] path').length
     return listed + ':' + (groups >= 1) + ':' + (paths >= 3 * groups)
   })()`)
   check('pattern repeats the test shape when nothing is loaded', motif === '1:true:true', motif)
-  await shot('6-pattern-flat')
 
   const patternCanvas = await evaluate(`(async () => {
-    ;[...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'On tumbler').click()
-    await new Promise((r) => setTimeout(r, 2500))
+    ${RADIO('Preview', 'On tumbler')}.click()
+    ${WAIT(2500)}
     const c = document.querySelector('canvas')
     return c ? c.width * c.height : 0
   })()`)
   check('3D preview draws the pattern', patternCanvas > 0)
-  await shot('7-pattern-tumbler')
+  await shot('5-pattern-tumbler')
 
+  // ---------------------------------------------------------------- panels and settings
+  const hidden = await evaluate(`(async () => {
+    document.querySelector('button[aria-label="Hide the left panel"]').click()
+    ${WAIT(200)}
+    const one = ${PANELS}
+    ${KEY({ key: '2', code: 'Digit2', ctrlKey: true })}
+    ${WAIT(200)}
+    return one + ' | ' + ${PANELS}
+  })()`)
+  check('panels hide, by button and by Ctrl+2', hidden === 'left:false right:true | left:false right:false', hidden)
+  await shot('6-panels-hidden')
+  const shown = await evaluate(`(async () => {
+    document.querySelector('aside[data-panel="left"] > button').click()
+    ${WAIT(200)}
+    const one = ${PANELS}
+    await ${MENU_ITEM('view', 'Right panel')}
+    return one + ' | ' + ${PANELS}
+  })()`)
+  check('panels come back, by their strip and by the View menu', shown === 'left:true right:false | left:true right:true', shown)
+
+  const settings = await evaluate(`(async () => {
+    const opened = await ${MENU_ITEM('file', 'Settings')}
+    const title = document.querySelector('dialog[open] h2')?.textContent
+    const mm = ${FIELD('Rim diameter')}
+    ;[...document.querySelectorAll('dialog [role="radiogroup"][aria-label="Units"] button')].find((b) => b.textContent === 'Inches').click()
+    ${WAIT(300)}
+    const inches = ${FIELD('Rim diameter')}
+    ;[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Restore defaults').click()
+    ${WAIT(300)}
+    const back = ${FIELD('Rim diameter')}
+    ;[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Done').click()
+    ${WAIT(300)}
+    return [opened, title, mm, inches, back, !!document.querySelector('dialog[open]')].join(',')
+  })()`)
+  check('settings window changes the units and restores them', settings === 'true,Settings,89,3.504,89,false', settings)
+
+  // ---------------------------------------------------------------- projects
+  let state = await evaluate(PROJECT)
+  // the design type and the removed artwork differ from a blank project
+  check('a project without a file is marked as changed, not named', state.name === 'Untitled project' && state.changed, JSON.stringify(state))
+  const fresh = await evaluate(`(async () => {
+    ${KEY({ key: 'n', code: 'KeyN', ctrlKey: true })}
+    ${WAIT(300)}
+    const asked = document.querySelector('dialog[open] h2')?.textContent
+    ;[...document.querySelectorAll('dialog button')].find((b) => b.textContent === "Don't save")?.click()
+    ${WAIT(400)}
+    return asked + ',' + document.querySelector('[role="radiogroup"][aria-label="Design type"] [aria-checked="true"]')?.textContent
+  })()`)
+  state = await evaluate(PROJECT)
+  check('New project asks, then starts a blank one', fresh === 'Save this project first?,Logo' && !state.changed, `${fresh} ${JSON.stringify(state)}`)
   check('no errors in the console', problems.length === 0, problems.slice(0, 3).join(' | '))
 
-  // Leave the app as it was found, and close it the way a user would.
-  await restoreSettings()
-  const kept = await evaluate(`(() => {
-    const now = localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})
-    const before = ${JSON.stringify(settingsBefore)}
-    if (now === null || before === null) return now === before
-    // opening the app sets which preview is shown; everything else must be as it was
-    const strip = (text) => { const saved = JSON.parse(text); delete saved.state.view; return JSON.stringify(saved) }
-    return strip(now) === strip(before)
+  await pressClose()
+  check('a project without a file closes without asking', await closedWithin(15000))
+
+  // ---------------------------------------------------------------- second run: a project file
+  // The recent list is the app's own file; writing it between two runs stands in for the Open dialog.
+  check('the app kept its files in the profile made for this run', existsSync(join(profile, 'tumbler-presets.json')))
+  writeFileSync(join(profile, 'recent-projects.json'), JSON.stringify({ version: 1, projects: [projectFile] }))
+  start()
+  ;({ evaluate, shot, problems } = await connect())
+
+  const opened = await evaluate(`(async () => {
+    const found = await ${MENU_ITEM('file', 'Smoke badge.etproj')}
+    ${WAIT(1200)}
+    return [found, ${FIELD('Rim diameter')}, ${FIELD('Width on tumbler')}, !!document.querySelector('[title="badge.svg"]'),
+      document.querySelector('[role="radiogroup"][aria-label="Rotary type"] [aria-checked="true"]')?.textContent].join(',')
   })()`)
-  check('saved settings are as they were before the checks', kept)
-  send('Runtime.evaluate', { expression: 'window.close()' })
-  const closed = await Promise.race([exited.then(() => true), new Promise((r) => setTimeout(() => r(false), 15000))])
-  check('app closes when its window is closed', closed)
+  state = await evaluate(PROJECT)
+  check('a recent project opens with its settings and artwork', opened === 'true,95,80,true,Roller', opened)
+  check('it is named and unchanged', state.name === 'Smoke badge.etproj' && !state.changed && state.notice === 'Opened Smoke badge.etproj', JSON.stringify(state))
+  check('the window title names it', (await evaluate('document.title')) === 'Smoke badge.etproj – Engraving Tools')
+  await shot('7-project')
+
+  const savedState = await evaluate(`(async () => {
+    ${RADIO('Rotary type', 'Chuck')}.click()
+    ${WAIT(300)}
+    const changed = !!document.querySelector('[data-project-name] [aria-label="Changes not saved"]')
+    ${KEY({ key: 's', code: 'KeyS', ctrlKey: true })}
+    ${WAIT(900)}
+    return changed + ',' + !!document.querySelector('[data-project-name] [aria-label="Changes not saved"]') + ',' + document.querySelector('[data-notice]')?.textContent
+  })()`)
+  const onDisk = JSON.parse(readFileSync(projectFile, 'utf8'))
+  check(
+    'Ctrl+S saves the change into the file',
+    savedState === 'true,false,Saved Smoke badge.etproj' &&
+      onDisk.data.settings.rotary === 'chuck' &&
+      onDisk.data.settings.pattern?.layout === 'grid' &&
+      Buffer.from(onDisk.data.artwork[0].data, 'base64').toString() === badge,
+    `${savedState} rotary=${onDisk.data.settings.rotary}`
+  )
+  check('the file holds the project, not the app settings', !/pngDpi|units|mirror/.test(JSON.stringify(onDisk)))
+
+  await evaluate(`(async () => {
+    ${RADIO('Rotary type', 'Roller')}.click()
+    ${WAIT(400)}
+  })()`)
+  await pressClose()
+  await new Promise((r) => setTimeout(r, 1200))
+  state = await evaluate(PROJECT)
+  check('closing with unsaved changes asks first', state.dialog === 'Save the changes to Smoke badge.etproj?', JSON.stringify(state))
+  await shot('8-save-first')
+  await evaluate(`(async () => {
+    Array.from(document.querySelectorAll('dialog button')).find((b) => b.textContent === 'Cancel').click()
+    ${WAIT(300)}
+  })()`)
+  state = await evaluate(PROJECT)
+  check('Cancel keeps the window open and the change', state.dialog === '' && state.changed, JSON.stringify(state))
+  check('no errors in the console', problems.length === 0, problems.slice(0, 3).join(' | '))
+
+  await pressClose()
+  await new Promise((r) => setTimeout(r, 1000))
+  evaluate(`[...document.querySelectorAll('dialog button')].find((b) => b.textContent === "Don't save").click()`).catch(() => {})
+  check("Don't save closes the app", await closedWithin(15000))
+  check('and leaves the file as it was last saved', JSON.parse(readFileSync(projectFile, 'utf8')).data.settings.rotary === 'chuck')
 } catch (e) {
   console.log(`FAIL  ${e instanceof Error ? e.message : e}`)
   failures.push('run')
 } finally {
-  app.kill()
+  app?.kill()
 }
 
-console.log(`\nScreenshots: ${shots}`)
+console.log(`\nScreenshots and the profile of this run: ${work}`)
 console.log(failures.length === 0 ? 'All checks passed.' : `${failures.length} check(s) failed.`)
 process.exit(failures.length === 0 ? 0 : 1)

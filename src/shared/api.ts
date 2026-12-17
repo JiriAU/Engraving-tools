@@ -22,6 +22,40 @@ export interface SaveFileOptions {
   data: string | Uint8Array
 }
 
+/** The ending of a project file's name. */
+export const PROJECT_EXTENSION = 'etproj'
+/** What a project file says it is, in its `format` entry. */
+export const PROJECT_FORMAT = 'engraving-tools-project'
+
+export interface OpenedProject {
+  /** where the file is; null where files have no place of their own (a browser) */
+  path: string | null
+  name: string
+  text: string
+}
+
+export interface SaveProjectOptions {
+  /** the file the project came from or was last saved to; it is written again without asking */
+  path: string | null
+  /** always ask where to save, starting from `path` */
+  saveAs: boolean
+  /** file name offered when asking */
+  defaultName: string
+  text: string
+}
+
+export interface SavedProject {
+  path: string | null
+  name: string
+}
+
+export interface RecentProject {
+  path: string
+  name: string
+  /** the folder the file is in, to tell two files of the same name apart */
+  folder: string
+}
+
 export interface DesktopApi {
   openFile(options: OpenFileOptions): Promise<OpenedFile | null>
   /** Like openFile, but any number of files can be picked. Empty when the dialog was cancelled. */
@@ -30,6 +64,23 @@ export interface DesktopApi {
   saveFile(options: SaveFileOptions): Promise<string | null>
   loadPresets(): Promise<string | null>
   savePresets(json: string): Promise<void>
+  /** Ask for a project file and read it. Null when the dialog was cancelled. */
+  openProject(): Promise<OpenedProject | null>
+  /** Read one of the files listed by recentProjects. */
+  openRecentProject(path: string): Promise<OpenedProject>
+  /** Null when the dialog was cancelled. */
+  saveProject(options: SaveProjectOptions): Promise<SavedProject | null>
+  /** The projects opened or saved last, newest first. Files that are gone are left out. */
+  recentProjects(): Promise<RecentProject[]>
+  clearRecentProjects(): Promise<void>
+  /** Say whether closing the window now would lose work. While it would, closing asks first. */
+  setUnsaved(unsaved: boolean): Promise<void>
+  /**
+   * Called when the user closes a window that has unsaved work. The window stays open;
+   * to close it after all, call setUnsaved(false) and then window.close().
+   * Returns the function that stops listening.
+   */
+  onCloseRequest(handler: () => void): () => void
 }
 
 export const IPC = {
@@ -37,5 +88,12 @@ export const IPC = {
   openFiles: 'file:openMany',
   saveFile: 'file:save',
   loadPresets: 'presets:load',
-  savePresets: 'presets:save'
+  savePresets: 'presets:save',
+  openProject: 'project:open',
+  openRecentProject: 'project:openRecent',
+  saveProject: 'project:save',
+  recentProjects: 'project:recent',
+  clearRecentProjects: 'project:clearRecent',
+  setUnsaved: 'window:setUnsaved',
+  closeRequest: 'window:closeRequest'
 } as const
