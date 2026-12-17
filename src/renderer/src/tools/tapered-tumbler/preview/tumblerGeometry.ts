@@ -204,8 +204,9 @@ export function buildTumblerBodyGeometry(profile: ProfileModel): THREE.BufferGeo
  * An SVG of the whole unrolled machine canvas: one turn wide, rim to base
  * tall, with the output drawn where the laser would put it. Artwork that runs
  * past one turn is repeated a turn to each side, as it would overlap itself.
+ * Output that is already cut at the seam needs no repeats.
  */
-export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: string): string {
+export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: string, repeat = true): string {
   const width = frame.turn
   const height = frame.vMax - frame.vMin
   const body = (dx: number): string => {
@@ -214,6 +215,6 @@ export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: st
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `${body(0)}${body(-width)}${body(width)}</svg>`
+    `${body(0)}${repeat ? body(-width) + body(width) : ''}</svg>`
   )
 }

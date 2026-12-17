@@ -69,6 +69,24 @@ function registerIpc(): void {
     return { name: basename(path), bytes: new Uint8Array(bytes) }
   })
 
+  ipcMain.handle(IPC.openFiles, async (event, options: OpenFileOptions): Promise<OpenedFile[]> => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return []
+    const result = await dialog.showOpenDialog(win, {
+      title: typeof options?.title === 'string' ? options.title : 'Open',
+      properties: ['openFile', 'multiSelections'],
+      filters: cleanFilters(options?.filters)
+    })
+    if (result.canceled) return []
+    const files: OpenedFile[] = []
+    for (const path of result.filePaths) {
+      const bytes = await readFile(path)
+      if (bytes.byteLength > MAX_OPEN_BYTES) throw new Error(`${basename(path)} is too large to open.`)
+      files.push({ name: basename(path), bytes: new Uint8Array(bytes) })
+    }
+    return files
+  })
+
   ipcMain.handle(IPC.saveFile, async (event, options: SaveFileOptions): Promise<string | null> => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win) return null

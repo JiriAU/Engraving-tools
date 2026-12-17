@@ -1,10 +1,12 @@
-import type { Layout, LayoutInput } from '../../core/geometry/layout'
+import type { LayoutInput } from '../../core/geometry/layout'
+import type { Bounds } from '../../core/geometry/mappings/types'
 import type { RasterJob, RasterResult } from '../../core/raster/warp'
+import type { PendingImage } from '../../core/svg/patternWarp'
 import type { Orientation } from '../../core/svg/serialize'
 import { type Matrix, applyMatrix, invert, multiply, scale } from '../../core/svg/transform'
 import type { FlatImage } from '../../core/svg/types'
 import { MM_PER_INCH } from '../../core/svg/units'
-import { type DecodedImage, getDecoded } from './images'
+import { type DecodedImage, getDecoded, getReduced } from './images'
 import type { WorkerRequest, WorkerResponse } from './workers/raster.worker'
 
 type JobSettings = Omit<RasterJob, 'src' | 'srcWidth' | 'srcHeight'>
@@ -75,18 +77,22 @@ function toDataUrl(result: RasterResult): string {
  * Warp one image of the artwork. The result is an image node in output space
  * whose pixels line up with the canvas pixel grid at the given DPI.
  *
- * `image` is in design millimetres; `orientation` says how output space sits on the canvas.
+ * The image comes with the map that applies to it: the layout's own map, or
+ * for a pattern the map of the copy it belongs to. Its matrix is in that map's
+ * millimetres. `clip` is the seam and band limits, `orientation` says how
+ * output space sits on the canvas.
  */
 export async function warpImage(
-  image: FlatImage,
+  pending: PendingImage,
   input: LayoutInput,
-  layout: Layout,
+  clip: Bounds | null,
   orientation: Orientation,
   dpi: number,
   supersample: number
 ): Promise<FlatImage | null> {
-  const src = getDecoded(image.href)
-  if (!src) return null
+  const image = pending.node
+  const full = getDecoded(image.href)
+  if (!full) return null
 
   // Where the image lands on the canvas: walk its outline through the warp.
   let minX = Infinity
@@ -96,7 +102,7 @@ export async function warpImage(
   const N = 32
   const visit = (ux: number, uy: number): void => {
     const d = applyMatrix(image.matrix, { x: ux, y: uy })
-    const o = layout.map.eval(d.x, d.y)
+    const o = pending.map.eval(d.x, d.y)
     const c = applyMatrix(orientation.matrix, { x: o.u, y: o.v })
     minX = Math.min(minX, c.x)
     maxX = Math.max(maxX, c.x)
@@ -128,8 +134,12 @@ export async function warpImage(
   const pixelToCanvas: Matrix = [1 / ppmm, 0, 0, 1 / ppmm, px0 / ppmm, py0 / ppmm]
   const canvasToOut = invert(orientation.matrix)
 
+  // An image drawn much smaller than it is gets a smaller source: up to two source pixels per sample.
+  const perSample = Math.min(full.width / outWidth, full.height / outHeight) / Math.max(1, supersample)
+  const src = perSample >= 2 ? (getReduced(image.href, 2 ** Math.floor(Math.log2(perSample))) ?? full) : full
+
   const result = await runRaster(src, {
-    layout: input,
+    ...(pending.spec ? { target: { map: pending.spec, clip } } : { layout: input }),
     designToSrc: multiply(scale(src.width, src.height), invert(image.matrix)),
     outWidth,
     outHeight,

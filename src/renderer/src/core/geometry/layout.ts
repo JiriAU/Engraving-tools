@@ -6,11 +6,13 @@
  * LayoutInput is plain data so it can be sent to a worker and rebuilt there.
  */
 
-import { type FocusInfo, bestTilt, focusInfo } from './machine'
+import { type FocusInfo, bestTilt, focusInfo, travelAt } from './machine'
 import { createLevelMap } from './mappings/levelArc'
+import { type MapSpec, buildMapOn } from './mappings/offset'
 import { createStickerMap, stickerFits } from './mappings/sticker'
 import { type Bounds, type MapContext, type MappingKind, type WarpMap, mapBounds } from './mappings/types'
 import { createAngularMap, createConformalMap } from './mappings/wrap'
+import { type PatternCopy, type PatternInput, type PatternResult, countOverlaps, generatePattern } from './pattern'
 import {
   type ProfileModel,
   type ProfilePoint,
@@ -20,7 +22,7 @@ import {
   integrateInvDiameter
 } from './profile'
 
-export type Variant = 'logo' | 'wrap' | 'continuous'
+export type Variant = 'logo' | 'pattern' | 'continuous'
 
 export interface MachineInput {
   /**
@@ -48,16 +50,11 @@ export interface LayoutInput {
     top: number
     mapping: 'level' | 'sticker'
   }
-  wrap: {
+  pattern: PatternInput
+  continuous: {
     /** surface distance from the rim to the top of the band */
     top: number
     /** surface distance from the base to the bottom of the band */
-    bottom: number
-    /** 0 fits the artwork width to the smallest diameter in the band, 1 to the largest */
-    fit: number
-  }
-  continuous: {
-    top: number
     bottom: number
     mapping: 'conformal' | 'angular'
     /** where the pattern is true size: 0 at the smallest diameter in the band, 1 at the largest */
@@ -68,12 +65,43 @@ export interface LayoutInput {
   machine: MachineInput
 }
 
+/** One copy of a shape in a pattern, with the map that puts it in the laser file. */
+export interface PlacedCopy extends PatternCopy {
+  /** counted from 1; the two halves of a copy cut at the seam share a number */
+  number: number
+  /** 0, or which way this half of a copy across the seam was moved by one turn */
+  turn: -1 | 0 | 1
+  /** the map as plain data, for the image worker */
+  spec: MapSpec
+  /** from the copy's rectangle (cellW x cellH) to laser output */
+  map: WarpMap
+  bounds: Bounds
+}
+
+export interface PatternLayout {
+  copies: PlacedCopy[]
+  /** shapes on the tumbler; one cut at the seam counts once */
+  count: number
+  /** places in the layout, before any were left out */
+  requested: number
+  /** scatter: shapes that found no room */
+  unplaced: number
+  /** shapes that overlap another one */
+  overlaps: number
+  /** shapes cut in two at the seam */
+  split: number
+  /** shapes left out because they would cross the seam */
+  leftAtSeam: number
+  gaps: PatternResult['gaps']
+}
+
 export interface Layout {
   profile: ProfileModel
   variant: Variant
   mapping: MappingKind
+  /** for a pattern: the rectangle of one shape of nominal size at the middle of the band */
   map: WarpMap
-  /** artwork rectangle to design at */
+  /** artwork rectangle to design at; for a pattern, one shape */
   designW: number
   designH: number
   /** band on the tumbler, surface distance from the rim */
@@ -90,6 +118,8 @@ export interface Layout {
   bounds: Bounds
   /** for wraps: the seam and band limits in output space that the artwork is cut to */
   clip: { uMin: number; uMax: number; vMin: number; vMax: number } | null
+  /** the copies of a pattern; null for the other variants */
+  pattern: PatternLayout | null
   /** output width of the artwork's top and bottom edges */
   frameTopWidth: number
   frameBottomWidth: number
@@ -103,6 +133,92 @@ export interface Layout {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v))
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/**
+ * Give every copy of a pattern its own map. A copy is a small logo at its own
+ * place: a level or sticker map built at the copy's distance from the rim,
+ * then moved to the copy's angle. A copy that reaches past the seam is kept
+ * twice, one turn apart, so that after cutting at the seam its two parts sit
+ * at the two ends of the file.
+ */
+function placeCopies(
+  profile: ProfileModel,
+  input: LayoutInput,
+  made: PatternResult,
+  dRef: number,
+  tilt: number,
+  sTop: number
+): { layout: PatternLayout; fallbacks: number } {
+  const p = input.pattern
+  const turn = Math.PI * dRef
+  const origin = travelAt(profile, sTop, tilt)
+  const copies: PlacedCopy[] = []
+  const kept: PatternCopy[] = []
+  let fallbacks = 0
+  let split = 0
+  let leftAtSeam = 0
+
+  for (const c of made.copies) {
+    const top = c.s - c.cellH / 2
+    let kind: MapSpec['kind'] = 'level'
+    if (p.mapping === 'sticker') {
+      if (stickerFits(profile, top, c.cellW, c.cellH)) kind = 'sticker'
+      else fallbacks++
+    }
+    const spec: MapSpec = {
+      kind,
+      profilePoints: input.profilePoints,
+      dRef,
+      tilt,
+      sTop: top,
+      width: c.cellW,
+      height: c.cellH,
+      du: (c.phi * dRef) / 2,
+      dv: travelAt(profile, top, tilt) - origin,
+      dPhi: c.phi
+    }
+    const map = buildMapOn(profile, spec)
+    const bounds = mapBounds(map, 12)
+    const over = bounds.uMax > turn / 2 + 1e-6 ? 1 : bounds.uMin < -turn / 2 - 1e-6 ? -1 : 0
+    if (over !== 0 && p.seam === 'skip') {
+      leftAtSeam++
+      continue
+    }
+    kept.push(c)
+    const number = kept.length
+    copies.push({ ...c, number, turn: 0, spec, map, bounds })
+    if (over !== 0) {
+      split++
+      const moved: MapSpec = { ...spec, du: spec.du - over * turn, dPhi: spec.dPhi - over * 2 * Math.PI }
+      copies.push({
+        ...c,
+        number,
+        turn: over === 1 ? -1 : 1,
+        spec: moved,
+        map: buildMapOn(profile, moved),
+        bounds: { ...bounds, uMin: bounds.uMin - over * turn, uMax: bounds.uMax - over * turn }
+      })
+    }
+  }
+
+  return {
+    layout: {
+      copies,
+      count: kept.length,
+      requested: made.requested,
+      unplaced: made.unplaced,
+      overlaps: countOverlaps(kept),
+      split,
+      leftAtSeam,
+      gaps: made.gaps
+    },
+    fallbacks
+  }
 }
 
 export function computeLayout(input: LayoutInput): Layout {
@@ -123,11 +239,11 @@ export function computeLayout(input: LayoutInput): Layout {
       warnings.push('The logo extends past the end of the tumbler.')
     }
   } else {
-    const margins = input.variant === 'wrap' ? input.wrap : input.continuous
+    const margins = input.variant === 'pattern' ? input.pattern : input.continuous
     sTop = clamp(margins.top, 0, L)
     sBottom = clamp(L - margins.bottom, 0, L)
     if (!(sBottom - sTop > 1e-6)) {
-      throw new Error('The margins leave no room for the wrap.')
+      throw new Error(`The margins leave no room for the ${input.variant === 'pattern' ? 'pattern' : 'wrap'}.`)
     }
   }
 
@@ -167,6 +283,7 @@ export function computeLayout(input: LayoutInput): Layout {
   const ctx: MapContext = { profile, dRef, tilt, sTop }
   let map: WarpMap
   let clip: Layout['clip'] = null
+  let pattern: PatternLayout | null = null
   let stickerFallback = false
   let sizeMin = 1
   let sizeMax = 1
@@ -184,9 +301,40 @@ export function computeLayout(input: LayoutInput): Layout {
     } else {
       map = createLevelMap(ctx, width, height)
     }
-  } else if (input.variant === 'wrap') {
-    const dFit = range.min + clamp(input.wrap.fit, 0, 1) * (range.max - range.min)
-    map = createLevelMap(ctx, Math.PI * dFit, sBottom - sTop)
+  } else if (input.variant === 'pattern') {
+    const made = generatePattern(profile, sTop, sBottom, input.pattern)
+    const placed = placeCopies(profile, input, made, dRef, tilt, sTop)
+    pattern = placed.layout
+    // One shape of nominal size at the middle of the band stands for "the artwork".
+    const size = input.pattern.size
+    const top = sMid - size / 2
+    map = buildMapOn(profile, {
+      kind: 'level',
+      profilePoints: input.profilePoints,
+      dRef,
+      tilt,
+      sTop: top,
+      width: size,
+      height: size,
+      du: 0,
+      dv: travelAt(profile, top, tilt) - travelAt(profile, sTop, tilt),
+      dPhi: 0
+    })
+    if (made.tooTall) warnings.push('The shapes are taller than the band. Make them smaller or reduce the margins.')
+    if (made.unplaced > 0) {
+      warnings.push(`Only ${made.requested - made.unplaced} of ${made.requested} shapes fit with this gap.`)
+    }
+    if (pattern.overlaps > 0) {
+      warnings.push(
+        `${plural(pattern.overlaps, 'shape overlaps', 'shapes overlap')} another one. Those areas would be engraved twice.`
+      )
+    }
+    if (placed.fallbacks > 0) {
+      stickerFallback = true
+      warnings.push(
+        `${plural(placed.fallbacks, 'shape crosses', 'shapes cross')} a change of section, so level placement is used there.`
+      )
+    }
   } else {
     const dTrue = range.min + clamp(input.continuous.trueAt, 0, 1) * (range.max - range.min)
     const opts = { width: Math.PI * dTrue, sBottom, seamAdjust: input.continuous.seamAdjust }
@@ -196,15 +344,19 @@ export function computeLayout(input: LayoutInput): Layout {
   }
 
   // 5. Output size. Wraps are cut to one turn and to the band.
-  const bounds = mapBounds(map)
+  let bounds = mapBounds(map)
   const bottomBand = map.bandOf(map.height - 1e-9)
   let turn = Math.PI * dRef
-  if (input.variant !== 'logo') {
-    if (input.variant === 'continuous') turn += input.continuous.seamAdjust
+  if (input.variant === 'continuous') {
+    turn += input.continuous.seamAdjust
     if (!(turn > 0)) throw new Error('The seam adjustment is larger than one full turn.')
     clip = { uMin: -turn / 2, uMax: turn / 2, vMin: 0, vMax: map.eval(map.width / 2, map.height, bottomBand).v }
     bounds.uMin = Math.max(bounds.uMin, clip.uMin)
     bounds.uMax = Math.min(bounds.uMax, clip.uMax)
+  } else if (input.variant === 'pattern') {
+    // The file is always one turn by the band, so its size does not move with the random settings.
+    clip = { uMin: -turn / 2, uMax: turn / 2, vMin: 0, vMax: travelAt(profile, sBottom, tilt) - travelAt(profile, sTop, tilt) }
+    bounds = { ...clip }
   }
   const topL = map.eval(0, 0)
   const topR = map.eval(map.width, 0)
@@ -224,7 +376,7 @@ export function computeLayout(input: LayoutInput): Layout {
   return {
     profile,
     variant: input.variant,
-    mapping: map.kind,
+    mapping: input.variant === 'pattern' ? input.pattern.mapping : map.kind,
     map,
     designW: map.width,
     designH: map.height,
@@ -237,6 +389,7 @@ export function computeLayout(input: LayoutInput): Layout {
     focus,
     bounds,
     clip,
+    pattern,
     frameTopWidth: Math.hypot(topR.u - topL.u, topR.v - topL.v),
     frameBottomWidth: Math.hypot(botR.u - botL.u, botR.v - botL.v),
     sizeMin,

@@ -2,16 +2,18 @@
 import { describe, expect, it } from 'vitest'
 import { emptyBox, extendBox } from '../src/renderer/src/core/bezier/cubic'
 import { type LayoutInput, computeLayout } from '../src/renderer/src/core/geometry'
-import { fitMatrix, placeDocument, warpGroup } from '../src/renderer/src/core/svg/document'
+import { fitMatrix, placeDocument, transformGroup, warpGroup } from '../src/renderer/src/core/svg/document'
 import { contentBox, countPaths, flattenSvg } from '../src/renderer/src/core/svg/flatten'
 import { parseSvg } from '../src/renderer/src/core/svg/parse'
 import { parsePathData, toPathData } from '../src/renderer/src/core/svg/pathData'
 import { orient, serializeSvg } from '../src/renderer/src/core/svg/serialize'
 import { parseCss } from '../src/renderer/src/core/svg/style'
-import { designTemplate, testPattern } from '../src/renderer/src/core/svg/template'
+import { warpPattern } from '../src/renderer/src/core/svg/patternWarp'
+import { designTemplate, testMotif, testPattern } from '../src/renderer/src/core/svg/template'
 import { IDENTITY, applyMatrix, invert, multiply, parseTransform } from '../src/renderer/src/core/svg/transform'
 import type { FlatGroup, FlatNode, FlatPath } from '../src/renderer/src/core/svg/types'
 import { lengthToMm, lengthToPx } from '../src/renderer/src/core/svg/units'
+import { PATTERN } from './patternInput'
 
 function paths(node: FlatNode, out: FlatPath[] = []): FlatPath[] {
   if (node.type === 'group') node.children.forEach((c) => paths(c, out))
@@ -198,7 +200,7 @@ describe('placing, warping and writing', () => {
     ],
     variant: 'logo',
     logo: { width: 80, height: 60, top: 40, mapping: 'level' },
-    wrap: { top: 10, bottom: 10, fit: 1 },
+    pattern: PATTERN,
     continuous: { top: 10, bottom: 10, mapping: 'conformal', trueAt: 1, seamAdjust: 0 },
     machine: { dRefMode: 'centre', dRefCustom: 80, dRefAt: 0, tiltMode: 'auto', tiltCustomDeg: 0 }
   }
@@ -276,35 +278,62 @@ describe('placing, warping and writing', () => {
     expect(applyMatrix(down.matrix, { x: -40, y: 0 })).toEqual({ x: 80, y: 60 })
   })
 
-  it('cuts a full wrap at the seam and the band', () => {
-    const layout = computeLayout({ ...input, variant: 'wrap' })
-    const pattern = testPattern(layout.designW, layout.designH)
-    const placed = placeDocument(pattern, layout.designW, layout.designH, 'stretch', 'artboard')
-    const warped = warpGroup(placed.root, layout)
+  it('cuts a continuous wrap that overhangs its artboard at the seam and the band', () => {
+    const layout = computeLayout({ ...input, variant: 'continuous' })
+    // artwork a fifth wider and taller than the design rectangle, centred on it
+    const W = layout.designW
+    const H = layout.designH
+    const pattern = testPattern(W * 1.2, H * 1.2)
+    const placed = transformGroup(pattern.root, [1, 0, 0, 1, -W * 0.1, -H * 0.1])
+    const warped = warpGroup(placed, layout)
     const box = contentBox(warped.root)
     const clip = layout.clip
     expect(clip).not.toBeNull()
     if (!clip) return
-    expect(box.minX).toBeGreaterThanOrEqual(clip.uMin - 1e-6)
-    expect(box.maxX).toBeLessThanOrEqual(clip.uMax + 1e-6)
-    expect(box.minY).toBeGreaterThanOrEqual(clip.vMin - 1e-6)
-    expect(box.maxY).toBeLessThanOrEqual(clip.vMax + 1e-6)
-    // at the small end the artwork was wider than one turn, so it reaches both seam edges
     expect(box.minX).toBeCloseTo(clip.uMin, 6)
     expect(box.maxX).toBeCloseTo(clip.uMax, 6)
+    expect(box.minY).toBeCloseTo(clip.vMin, 6)
+    expect(box.maxY).toBeCloseTo(clip.vMax, 6)
   })
 
-  it('builds a design template with guides and a safe area for wraps', () => {
+  it('writes a pattern as one file that reads back the same', () => {
+    const layout = computeLayout({ ...input, variant: 'pattern', pattern: { ...PATTERN, layout: 'brick', size: 28 } })
+    const warped = warpPattern([testMotif(28)], layout, 'artboard')
+    const o = orient(layout.bounds, 'left', false)
+    const svg = serializeSvg(warped.root, { widthMm: o.width, heightMm: o.height, toCanvas: o.matrix, dpi: 96 })
+    // the file is the band long and one turn tall on a rotary that lies along X
+    expect(o.width).toBeCloseTo(layout.bounds.vMax, 9)
+    expect(o.height).toBeCloseTo(Math.PI * layout.dRef, 9)
+    expect(svg).toContain(`width="${+o.width.toFixed(4)}mm"`)
+    const names = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+    // one named group per copy (a copy cut at the seam is two)
+    expect(names.length).toBe(warped.root.children.length)
+    expect(names.length).toBe(layout.pattern?.copies.length)
+    expect(new Set(names).size).toBe(names.length)
+    const again = flattenSvg(parseSvg(svg))
+    expect(again.diagnostics).toEqual([])
+    expect(countPaths(again.root).paths).toBe(countPaths(warped.root).paths)
+    expect(countPaths(again.root).segments).toBe(warped.segments)
+    // everything drawn lies on the canvas
+    const box = contentBox(again.root)
+    expect(box.minX).toBeGreaterThanOrEqual(-1e-6)
+    expect(box.minY).toBeGreaterThanOrEqual(-1e-6)
+    expect(box.maxX).toBeLessThanOrEqual(again.artboard.width + 1e-3)
+    expect(box.maxY).toBeLessThanOrEqual(again.artboard.height + 1e-3)
+  })
+
+  it('builds a design template with guides', () => {
     const logo = designTemplate(computeLayout(input))
     expect(logo.artboard.width).toBe(80)
     const ids = (g: FlatGroup): string[] => paths(g).map((p) => p.id ?? '')
     expect(ids(logo.root)).toContain('bounds-rect')
-    expect(ids(logo.root)).not.toContain('safe-area')
-    const wrap = designTemplate(computeLayout({ ...input, variant: 'wrap' }))
-    expect(ids(wrap.root)).toContain('safe-area')
+    expect(ids(logo.root)).not.toContain('quarter-turns')
+    // the quarter turns only mean something when the artwork spans the whole tumbler
+    const wrap = designTemplate(computeLayout({ ...input, variant: 'continuous' }))
     expect(ids(wrap.root)).toContain('quarter-turns')
-    // fitted to the small end nothing is cut, so there is no safe area to mark
-    const small = designTemplate(computeLayout({ ...input, variant: 'wrap', wrap: { top: 10, bottom: 10, fit: 0 } }))
-    expect(ids(small.root)).not.toContain('safe-area')
+    // a pattern is drawn one shape at a time: a square the size of one shape
+    const shape = designTemplate(computeLayout({ ...input, variant: 'pattern' }))
+    expect(shape.artboard).toEqual({ x: 0, y: 0, width: PATTERN.size, height: PATTERN.size })
+    expect(ids(shape.root)).not.toContain('quarter-turns')
   })
 })

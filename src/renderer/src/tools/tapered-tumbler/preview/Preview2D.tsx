@@ -2,6 +2,7 @@ import { type PointerEvent, type ReactNode, type WheelEvent, useEffect, useMemo,
 import { warpSubpath } from '../../../core/bezier/warpFit'
 import { mapSubpath } from '../../../core/bezier/cubic'
 import { toPathData } from '../../../core/svg/pathData'
+import { copyOutlines } from '../../../core/svg/patternWarp'
 import { serializeGroupContent } from '../../../core/svg/serialize'
 import { rectPath } from '../../../core/svg/shapes'
 import { IDENTITY, type Matrix, applyMatrix, translate } from '../../../core/svg/transform'
@@ -19,20 +20,30 @@ interface View {
 const PAPER = '#f2f3f5'
 
 /**
+ * Hairline width for the current zoom, in steps of a quarter. The drawing is
+ * rebuilt when it changes, which should not happen on every tick of the wheel.
+ */
+function hairline(viewWidth: number): number {
+  const exact = viewWidth / 600
+  return Math.pow(1.25, Math.round(Math.log(exact) / Math.log(1.25)))
+}
+
+/**
  * Flat view: the artwork as designed on the left, the laser output on the
- * right, both at the same scale. Wheel zooms, drag pans, double-click resets.
+ * right, both at the same scale. For a pattern the left side shows its shapes.
+ * Wheel zooms, drag pans, double-click resets.
  */
 export function Preview2D(): ReactNode {
-  const { layout, placed, warped, rasterBusy, error } = usePipeline()
+  const { layout, placed, placedSize, warped, rasterBusy, error } = usePipeline()
   const showFrame = useSettings((s) => s.view.showFrame)
   const u = useUnits()
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ px: number; py: number; view: View } | null>(null)
 
   const scene = useMemo(() => {
-    if (!layout) return null
-    const W = layout.designW
-    const H = layout.designH
+    if (!layout || !placedSize) return null
+    const W = placedSize.width
+    const H = placedSize.height
     const b = layout.bounds
     const outW = b.uMax - b.uMin
     const outH = b.vMax - b.vMin
@@ -44,9 +55,12 @@ export function Preview2D(): ReactNode {
     const pad = totalW * 0.04
     // the extra width on the right is for the rim and base labels
     const fit: View = { x: -pad, y: -pad - label * 1.8, w: totalW + 2 * pad + label * 2, h: totalH + 2 * pad + label * 3.6 }
-    // outline of the artwork rectangle after warping
-    const outline = warpSubpath(layout.map, rectPath(0, 0, W, H)[0])
-    const outlineD = toPathData([mapSubpath(outline, (p) => applyMatrix(toRight, p))], 3)
+    // outline of the artwork rectangle after warping; for a pattern, of every copy's rectangle
+    const outlines = layout.pattern ? copyOutlines(layout) : [warpSubpath(layout.map, rectPath(0, 0, W, H)[0])]
+    const outlineD = toPathData(
+      outlines.map((sp) => mapSubpath(sp, (p) => applyMatrix(toRight, p))),
+      3
+    )
     const seam = layout.clip
       ? {
           x: layout.clip.uMin + toRight[4],
@@ -56,7 +70,7 @@ export function Preview2D(): ReactNode {
         }
       : null
     return { W, H, outW, outH, gap, toRight, fit, label, outlineD, seam, rightX: W + gap }
-  }, [layout])
+  }, [layout, placedSize])
 
   const [view, setView] = useState<View | null>(null)
   const fitKey = scene ? `${scene.fit.x.toFixed(2)}|${scene.fit.y.toFixed(2)}|${scene.fit.w.toFixed(2)}|${scene.fit.h.toFixed(2)}` : ''
@@ -66,7 +80,7 @@ export function Preview2D(): ReactNode {
 
   const current = view ?? scene?.fit ?? { x: 0, y: 0, w: 100, h: 100 }
   // hairlines are drawn a little over one screen pixel wide so they stay visible at any zoom
-  const minStroke = current.w / 600
+  const minStroke = hairline(current.w)
 
   const designMarkup = useMemo(
     () => (placed ? serializeGroupContent(placed, IDENTITY, { minStroke, decimals: 3 }) : ''),
@@ -144,12 +158,12 @@ export function Preview2D(): ReactNode {
       >
         {/* left: artwork as designed */}
         <text x={0} y={-label * 0.7} fontSize={label} fill="#98a1ac">
-          Artwork · {u.num(W, dec)} × {u.fmt(H, dec)}
+          {layout.pattern ? 'Shapes' : `Artwork · ${u.num(W, dec)} × ${u.fmt(H, dec)}`}
         </text>
         <rect x={0} y={0} width={W} height={H} fill={PAPER} />
         <g dangerouslySetInnerHTML={{ __html: designMarkup }} />
         <rect x={0} y={0} width={W} height={H} {...guide} strokeDasharray={dash} />
-        <line x1={W / 2} y1={0} x2={W / 2} y2={H} {...guide} strokeDasharray={dash} opacity={0.6} />
+        {!layout.pattern && <line x1={W / 2} y1={0} x2={W / 2} y2={H} {...guide} strokeDasharray={dash} opacity={0.6} />}
 
         {/* right: laser output */}
         <text x={scene.rightX} y={-label * 0.7} fontSize={label} fill="#98a1ac">

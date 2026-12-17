@@ -12,6 +12,10 @@ export interface DecodedImage {
 const MAX_SIDE = 6000
 
 const cache = new Map<string, DecodedImage>()
+/** smaller versions of the decoded images, by href and by how many times smaller */
+const reduced = new Map<string, Map<number, DecodedImage>>()
+/** small stand-ins for drawing an image many times in a preview, by href */
+const thumbs = new Map<string, string>()
 let counter = 0
 
 export function getDecoded(href: string): DecodedImage | undefined {
@@ -20,6 +24,56 @@ export function getDecoded(href: string): DecodedImage | undefined {
 
 export function clearDecoded(): void {
   cache.clear()
+  reduced.clear()
+  thumbs.clear()
+}
+
+/** Drop the pixels of every image that is no longer part of the loaded artwork. */
+export function pruneDecoded(keep: Set<string>): void {
+  for (const href of [...cache.keys()]) {
+    if (!keep.has(href)) {
+      cache.delete(href)
+      reduced.delete(href)
+      thumbs.delete(href)
+    }
+  }
+}
+
+/**
+ * The image made `factor` times smaller, for drawing it small. The warp reads
+ * four source pixels per sample, so a large photo drawn a few millimetres wide
+ * would otherwise skip most of its pixels and look jagged.
+ */
+export function getReduced(href: string, factor: number): DecodedImage | undefined {
+  const full = cache.get(href)
+  if (!full || factor <= 1) return full
+  let levels = reduced.get(href)
+  if (!levels) {
+    levels = new Map()
+    reduced.set(href, levels)
+  }
+  const hit = levels.get(factor)
+  if (hit) return hit
+  const width = Math.max(1, Math.round(full.width / factor))
+  const height = Math.max(1, Math.round(full.height / factor))
+  const from = document.createElement('canvas')
+  from.width = full.width
+  from.height = full.height
+  const to = document.createElement('canvas')
+  to.width = width
+  to.height = height
+  const fromCtx = from.getContext('2d')
+  const toCtx = to.getContext('2d', { willReadFrequently: true })
+  if (!fromCtx || !toCtx) return full
+  // copy into a fresh array: ImageData needs a plain ArrayBuffer behind it
+  const pixels = new Uint8ClampedArray(full.data.length)
+  pixels.set(full.data)
+  fromCtx.putImageData(new ImageData(pixels, full.width, full.height), 0, 0)
+  toCtx.imageSmoothingQuality = 'high'
+  toCtx.drawImage(from, 0, 0, width, height)
+  const small: DecodedImage = { key: `${full.key}/${factor}`, width, height, data: toCtx.getImageData(0, 0, width, height).data }
+  levels.set(factor, small)
+  return small
 }
 
 export async function decodeImage(href: string): Promise<DecodedImage> {
@@ -50,6 +104,38 @@ export async function decodeImage(href: string): Promise<DecodedImage> {
   }
   cache.set(href, decoded)
   return decoded
+}
+
+/** Longest side of a preview stand-in, in pixels. */
+const THUMB_SIDE = 256
+
+/**
+ * A small version of an image as a data URL. A pattern can show one image a
+ * hundred times; writing the full file into the preview each time would make
+ * it very slow. Returns the href itself when the image is already small.
+ */
+export function previewHref(href: string): string {
+  const hit = thumbs.get(href)
+  if (hit) return hit
+  const full = cache.get(href)
+  if (!full) return href
+  const factor = Math.max(full.width, full.height) / THUMB_SIDE
+  let out = href
+  const small = factor > 1.5 ? getReduced(href, factor) : undefined
+  if (small && small !== full) {
+    const canvas = document.createElement('canvas')
+    canvas.width = small.width
+    canvas.height = small.height
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      const pixels = new Uint8ClampedArray(small.data.length)
+      pixels.set(small.data)
+      ctx.putImageData(new ImageData(pixels, small.width, small.height), 0, 0)
+      out = canvas.toDataURL('image/png')
+    }
+  }
+  thumbs.set(href, out)
+  return out
 }
 
 export function sniffImageType(bytes: Uint8Array): string | null {

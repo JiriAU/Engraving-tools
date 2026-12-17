@@ -3,7 +3,7 @@
 import { boxIsEmpty } from '../../core/bezier/cubic'
 import type { Layout } from '../../core/geometry/layout'
 import { setPngDpi } from '../../core/raster/png'
-import { collectImages, replaceImages } from '../../core/svg/document'
+import { replaceImages } from '../../core/svg/document'
 import { contentBox } from '../../core/svg/flatten'
 import { type Orientation, orient, serializeSvg } from '../../core/svg/serialize'
 import { calibrationLine, designTemplate, envelopeFrameGroup } from '../../core/svg/template'
@@ -22,8 +22,10 @@ const SVG_FILTER = [{ name: 'SVG', extensions: ['svg'] }]
 const PNG_FILTER = [{ name: 'PNG image', extensions: ['png'] }]
 
 function baseName(p: Pipeline): string {
-  const name = p.artwork?.name ?? 'test-grid'
-  return name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '_') || 'artwork'
+  const pattern = p.layout?.variant === 'pattern'
+  const name = p.artwork?.name ?? (pattern ? 'test-shape' : 'test-grid')
+  const base = name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '_') || 'artwork'
+  return pattern ? `${base}-pattern` : base
 }
 
 function mm(v: number): string {
@@ -32,8 +34,9 @@ function mm(v: number): string {
 
 function describe(layout: Layout, o: Orientation): string {
   const tilt = ((layout.tilt * 180) / Math.PI).toFixed(2)
+  const what = layout.pattern ? `pattern of ${layout.pattern.count} shapes` : layout.variant
   return (
-    `Engraving Tools - tapered tumbler, ${layout.variant}, ${layout.mapping} mapping. ` +
+    `Engraving Tools - tapered tumbler, ${what}, ${layout.mapping} mapping. ` +
     `Size ${mm(o.width)} x ${mm(o.height)} mm. ` +
     `Rotary diameter ${mm(layout.dRef)} mm (perimeter ${mm(Math.PI * layout.dRef)} mm). Tilt ${tilt} deg.`
   )
@@ -50,8 +53,8 @@ export async function buildOutput(p: Pipeline, s: Settings): Promise<BuiltOutput
   if (!p.layout || !p.input || !p.warpedVectors) throw new Error('There is nothing to export yet.')
   const o = orient(p.layout.bounds, s.output.rim, s.output.mirror)
   const done = new Map<FlatImage, FlatImage | null>()
-  for (const img of collectImages(p.warpedVectors)) {
-    done.set(img, await warpImage(img, p.input, p.layout, o, s.output.pngDpi, 2))
+  for (const image of p.pending) {
+    done.set(image.node, await warpImage(image, p.input, p.layout.clip, o, s.output.pngDpi, 2))
   }
   const root = replaceImages(p.warpedVectors, (img) => done.get(img) ?? null)
   const svg = serializeSvg(root, {
@@ -146,11 +149,13 @@ export async function exportTemplate(p: Pipeline, s: Settings): Promise<string |
     toCanvas: IDENTITY,
     dpi: s.output.designDpi,
     title: 'Design template',
-    comment: `Design template ${mm(p.layout.designW)} x ${mm(p.layout.designH)} mm for a tapered tumbler (${p.layout.variant}).`
+    comment: p.layout.pattern
+      ? `Template ${mm(p.layout.designW)} x ${mm(p.layout.designH)} mm for one shape of a pattern on a tapered tumbler.`
+      : `Design template ${mm(p.layout.designW)} x ${mm(p.layout.designH)} mm for a tapered tumbler (${p.layout.variant}).`
   })
   return platform.saveFile({
     title: 'Save design template',
-    defaultName: `tumbler-template-${mm(p.layout.designW)}x${mm(p.layout.designH)}mm.svg`,
+    defaultName: `tumbler-${p.layout.pattern ? 'shape-' : ''}template-${mm(p.layout.designW)}x${mm(p.layout.designH)}mm.svg`,
     filters: SVG_FILTER,
     data: svg
   })

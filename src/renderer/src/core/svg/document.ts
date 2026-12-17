@@ -2,13 +2,14 @@
  * Placing artwork in the design rectangle and warping it to laser output.
  */
 
-import { clipSubpaths } from '../bezier/clipRect'
+import { type ClipMode, clipSubpaths } from '../bezier/clipRect'
 import { type Subpath, boxIsEmpty, mapSubpath } from '../bezier/cubic'
 import { type WarpOptions, DEFAULT_WARP, warpSubpaths } from '../bezier/warpFit'
 import type { Layout } from '../geometry/layout'
+import type { Bounds, WarpMap } from '../geometry/mappings/types'
 import { contentBox } from './flatten'
 import { type Matrix, applyMatrix, meanScale, multiply } from './transform'
-import type { FlatDoc, FlatGroup, FlatNode, Rect } from './types'
+import type { FlatDoc, FlatGroup, FlatImage, FlatNode, FlatPath, Rect } from './types'
 
 export type FitMode = 'contain' | 'stretch'
 export type FitBox = 'artboard' | 'content'
@@ -77,31 +78,87 @@ export interface WarpResult {
   segments: number
 }
 
+/** True when every control point, and so every curve, lies inside the limits. */
+function allInside(subpaths: Subpath[], clip: Bounds): boolean {
+  const ok = (p: { x: number; y: number }): boolean =>
+    p.x >= clip.uMin && p.x <= clip.uMax && p.y >= clip.vMin && p.y <= clip.vMax
+  for (const sp of subpaths) {
+    if (!ok(sp.start)) return false
+    for (const s of sp.segs) if (!ok(s.c1) || !ok(s.c2) || !ok(s.p)) return false
+  }
+  return true
+}
+
+function cut(subpaths: Subpath[], clip: Bounds, mode: ClipMode): Subpath[] {
+  const across = clipSubpaths(subpaths, 'x', clip.uMin, clip.uMax, mode)
+  return clipSubpaths(across, 'y', clip.vMin, clip.vMax, mode)
+}
+
+/**
+ * Warp a group through a map and, when limits are given, cut it to them.
+ *
+ * A filled shape that is cut is closed along the cut. If it also has a stroke
+ * the stroke becomes a path of its own, cut open, so that no stroke is drawn
+ * along the seam. Images go through `onImage` (unchanged without it): they are
+ * warped later, as pixels.
+ */
+export function warpNodes(
+  group: FlatGroup,
+  map: WarpMap,
+  clip: Bounds | null,
+  opts: WarpOptions = DEFAULT_WARP,
+  onImage?: (image: FlatImage) => FlatNode | null
+): WarpResult {
+  let segments = 0
+  const count = (subpaths: Subpath[]): void => {
+    for (const sp of subpaths) segments += sp.segs.length
+  }
+  const visit = (n: FlatNode): FlatNode[] => {
+    if (n.type === 'group') {
+      const children = n.children.flatMap(visit)
+      return children.length > 0 ? [{ ...n, children }] : []
+    }
+    if (n.type === 'image') {
+      const image = onImage ? onImage(n) : n
+      return image ? [image] : []
+    }
+    const warped: Subpath[] = warpSubpaths(map, n.subpaths, opts)
+    if (!clip || allInside(warped, clip)) {
+      count(warped)
+      return [{ ...n, subpaths: warped }]
+    }
+    const out: FlatPath[] = []
+    if (n.style.fill) {
+      const filled = cut(warped, clip, 'fill')
+      // control points lay outside but the curves did not: nothing was cut
+      if (filled.length === warped.length && filled.every((sp, i) => sp === warped[i])) {
+        count(warped)
+        return [{ ...n, subpaths: warped }]
+      }
+      const open = n.style.stroke ? cut(warped, clip, 'stroke') : []
+      if (filled.length > 0) {
+        out.push({ ...n, subpaths: filled, style: n.style.stroke ? { ...n.style, stroke: null, strokeWidth: 0 } : n.style })
+      }
+      if (open.length > 0) {
+        out.push({ ...n, id: n.id ? `${n.id}-stroke` : undefined, subpaths: open, style: { ...n.style, fill: null } })
+      }
+    } else {
+      const open = cut(warped, clip, 'stroke')
+      if (open.length > 0) out.push({ ...n, subpaths: open })
+    }
+    for (const p of out) count(p.subpaths)
+    return out
+  }
+  const root = (visit(group)[0] as FlatGroup | undefined) ?? { type: 'group', children: [] }
+  return { root, segments }
+}
+
 /**
  * Warp placed artwork to laser output. Paths are warped and, for wraps, cut at
  * the seam. Images are passed through untouched for the raster stage.
  */
 export function warpGroup(placed: FlatGroup, layout: Layout, opts: WarpOptions = DEFAULT_WARP): WarpResult {
-  let segments = 0
-  const clip = layout.clip
-  const visit = (n: FlatNode): FlatNode | null => {
-    if (n.type === 'group') {
-      const children = n.children.map(visit).filter((c): c is FlatNode => c !== null)
-      return children.length > 0 ? { ...n, children } : null
-    }
-    if (n.type === 'image') return n
-    let subpaths: Subpath[] = warpSubpaths(layout.map, n.subpaths, opts)
-    if (clip) {
-      const mode = n.style.fill ? 'fill' : 'stroke'
-      subpaths = clipSubpaths(subpaths, 'x', clip.uMin, clip.uMax, mode)
-      subpaths = clipSubpaths(subpaths, 'y', clip.vMin, clip.vMax, mode)
-    }
-    if (subpaths.length === 0) return null
-    for (const sp of subpaths) segments += sp.segs.length
-    return { ...n, subpaths }
-  }
-  const root = (visit(placed) as FlatGroup | null) ?? { type: 'group', children: [] }
-  return { root, segments }
+  return warpNodes(placed, layout.map, layout.clip, opts)
 }
 
 /** All images in a group, in drawing order. */

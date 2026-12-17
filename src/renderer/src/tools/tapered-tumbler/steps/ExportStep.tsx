@@ -1,8 +1,10 @@
 import { Download } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
+import { boxIsEmpty } from '../../../core/bezier/cubic'
 import { embraceTrapezoid } from '../../../core/geometry/embrace'
 import type { Layout } from '../../../core/geometry/layout'
 import { zAt } from '../../../core/geometry/profile'
+import { contentBox } from '../../../core/svg/flatten'
 import { orient } from '../../../core/svg/serialize'
 import { envelopeFrame } from '../../../core/svg/template'
 import { Button, Field, Note, NumberInput, Readout, Select, Toggle } from '../../../ui/controls'
@@ -50,9 +52,18 @@ export function ExportStep(): ReactNode {
   const u = useUnits()
   const pipeline = usePipeline()
   const saver = useSaver()
-  const { layout, usingTestPattern } = pipeline
+  const { layout, usingTestPattern, warped } = pipeline
+  const isPattern = layout?.variant === 'pattern'
   // An envelope can only reproduce the level mapping, and only where each side is one smooth curve.
-  const hasFrame = layout ? layout.mapping === 'level' && envelopeFrame(layout.map) !== null : false
+  // In a pattern every row would need its own.
+  const hasFrame = layout ? !isPattern && layout.mapping === 'level' && envelopeFrame(layout.map) !== null : false
+  // A laser program measures an SVG by what is drawn in it; a pattern rarely fills its file to the edges.
+  const drawn = useMemo(() => {
+    if (!layout || !isPattern || !warped) return null
+    const box = contentBox(warped)
+    if (boxIsEmpty(box)) return null
+    return orient({ uMin: box.minX, uMax: box.maxX, vMin: box.minY, vMax: box.maxY }, s.output.rim, s.output.mirror)
+  }, [layout, isPattern, warped, s.output.rim, s.output.mirror])
   const disabled = !layout || saver.busy !== null
   const d = u.unit === 'in' ? 3 : 1
   const fine = u.unit === 'in' ? 3 : 2
@@ -62,8 +73,11 @@ export function ExportStep(): ReactNode {
       <Lead>Save the distorted file, then open it in xTool Studio.</Lead>
       {usingTestPattern && (
         <Note>
-          No artwork is loaded, so the test grid is saved. Engrave it once on a spare tumbler: it settles the rim
-          direction and mirror setting, and its squares and circles show whether the correction is right.
+          {isPattern
+            ? 'No shapes are loaded, so the pattern is saved with the test shape.'
+            : 'No artwork is loaded, so the test grid is saved.'}{' '}
+          Engrave it once on a spare tumbler: it settles the rim direction and mirror setting, and its squares and
+          circles show whether the correction is right.
         </Note>
       )}
       <LayoutWarnings />
@@ -110,13 +124,15 @@ export function ExportStep(): ReactNode {
               title="Angle between the tumbler axis and horizontal. The lift for your rotary is in the Rotary step."
             />
             {layout.focus.deviation >= 0.05 && <Readout label="Focus at, from rim" value={u.fmt(layout.focus.focusS)} />}
+            {drawn && <Readout label="SVG size after import" value={`${u.num(drawn.width, d)} × ${u.fmt(drawn.height, d)}`} strong />}
             <Readout
-              label="Size after import"
+              label={isPattern ? 'PNG size after import' : 'Size after import'}
               value={(() => {
                 const o = orient(layout.bounds, s.output.rim, s.output.mirror)
                 return `${u.num(o.width, d)} × ${u.fmt(o.height, d)}`
               })()}
               strong
+              title={isPattern ? 'The whole file: one turn of the tumbler by the height of the band.' : undefined}
             />
           </div>
           <p className="m-0 text-[12px] leading-snug text-faint">
@@ -138,8 +154,7 @@ export function ExportStep(): ReactNode {
           </Button>
           {layout && !hasFrame && (
             <p className="m-0 text-[12px] leading-snug text-faint">
-              Only for a level logo or a simple wrap on one section of the tumbler. Everything else is distorted by this
-              app instead.
+              Only for a level logo on one section of the tumbler. Everything else is distorted by this app instead.
             </p>
           )}
           {layout && hasFrame && (

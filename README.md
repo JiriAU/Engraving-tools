@@ -24,16 +24,28 @@ A rotary turns a canvas distance into rotation using one fixed diameter. On a ta
 The tool is a guide: the steps are listed on the left and the preview fills the right. Next and Back move through the steps, and any step can be opened directly by clicking it. Closed steps show a one-line summary of what was chosen there.
 
 1. **Tumbler**: enter rim diameter, base diameter and height, or build the shape from sections (for example a straight body with a tapered base). Save shapes you reuse as presets.
-2. **Design**: pick one of three modes. The step ends with the size to draw the artwork at.
+2. **Design**: pick one of three modes.
    - **Logo**: a graphic at a given size and distance from the rim. Its shape is kept exact.
-   - **Simple wrap**: artwork all the way round at true width. It cannot also meet itself, so it is cut at the back seam.
-   - **Continuous wrap**: a pattern that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.
-3. **Template** (optional): save a blank file at the artwork size, with guides, to draw in.
-4. **Artwork**: open an SVG, PNG or JPG. It is fitted to the artwork size from step 2. Convert text to outlines first.
+   - **Pattern wrap**: one shape or several, repeated over the tumbler. Every copy is corrected on its own, so it keeps its true size and shape wherever it sits. See below.
+   - **Continuous wrap**: one drawing all the way round that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.
+3. **Template** (optional): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
+4. **Artwork**: open an SVG, PNG or JPG. It is fitted to the artwork size from step 2. Convert text to outlines first. A pattern takes any number of files, one shape each.
 5. **Rotary**: chuck or roller, and the tilt. The app shows the diameter to type into xTool Studio.
 6. **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
 
-Without artwork the app shows a test grid. Engrave that first: it settles the rim direction and mirror setting for your machine, and its squares and circles show whether the correction is right.
+### Pattern wrap
+
+The pattern is set up in the Design step and its shapes are opened in the Artwork step.
+
+- **Layouts**: Grid, Brick (every other row moved sideways), Half-drop (every other column moved down), Scatter (random but evenly spread, with a minimum gap) and Spiral.
+- **Narrower rows** (Grid, Brick): keep the same number of shapes in every row, or keep the spacing and use fewer shapes where the tumbler is narrower.
+- **Randomness**: position, rotation, size and a share of shapes left out. The seed fixes the result: the same seed always gives the same pattern, and Reshuffle picks another.
+- **Several shapes**: each file has its own size next to the others, and the shapes take turns in order, by row or at random.
+- **The back seam**: a shape that crosses it is cut in two, and the halves meet once the tumbler has turned. "Leave a gap" drops those shapes, which is safer on a roller rotary. Grid and Brick put the seam in a gap whenever the shapes are narrow enough.
+
+The file for the laser is always one turn of the tumbler wide and one band tall. The step warns when shapes overlap, since those areas would be engraved twice.
+
+Without artwork the app shows a test grid, or for a pattern a test shape. Engrave that first: it settles the rim direction and mirror setting for your machine, and its squares and circles show whether the correction is right.
 
 The envelope frame, under "Distort it in Illustrator instead" in the last step, is the distorted outline for Illustrator's Object > Envelope Distort > Make with Top Object, for when you would rather distort there.
 
@@ -44,7 +56,7 @@ The 3D preview draws the tumbler with a wall a few millimetres thick. That is fo
 ```
 src/main, src/preload      Electron shell: window, file dialogs, presets file
 src/renderer/src/core      calculations, no interface code
-  geometry/                tumbler profile, machine model, the four mappings
+  geometry/                tumbler profile, machine model, the four mappings, pattern layouts
   bezier/                  curve warping and the seam clipper
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping and PNG resolution

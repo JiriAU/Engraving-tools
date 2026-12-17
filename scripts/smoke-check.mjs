@@ -1,7 +1,11 @@
 // Starts the built app, drives it through its debugging port and reports what it finds.
 // It checks the things unit tests cannot: that the window loads from disk, that the desktop
-// bridge works, that the guide can be walked through, and that an image is warped by the
-// background worker.
+// bridge works, that the guide can be walked through, that an image is warped by the
+// background worker, and that a pattern wrap is drawn.
+//
+// The checks change settings as a user would (design type, artwork). The saved settings are
+// read first and written back at the end, and the app is closed the normal way so that they
+// reach the disk: a killed app loses what it wrote in its last seconds.
 //
 // Run with: npm run smoke            (builds first, then checks the app in out/)
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
@@ -19,7 +23,9 @@ const args = [...(packaged ? [] : ['.']), `--remote-debugging-port=${port}`]
 const shots = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 
 const app = spawn(exe, args, { cwd: root, stdio: 'ignore' })
+const exited = new Promise((done) => app.on('exit', done))
 const failures = []
+const SETTINGS_KEY = 'engraving-tools:tapered-tumbler'
 
 async function findPage() {
   for (let i = 0; i < 60; i++) {
@@ -83,6 +89,19 @@ try {
   await send('Page.enable')
   await new Promise((r) => setTimeout(r, 1500))
 
+  // null when the app has never been used
+  const settingsBefore = await evaluate(`localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})`)
+  const restoreSettings = async () => {
+    await evaluate(
+      settingsBefore === null
+        ? `localStorage.removeItem(${JSON.stringify(SETTINGS_KEY)})`
+        : `localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(settingsBefore)})`
+    )
+    // the running app still holds the changed settings and would save them again: start it afresh
+    await evaluate('location.reload()')
+    await new Promise((r) => setTimeout(r, 1500))
+  }
+
   const url = await evaluate('location.href')
   check('loads from disk', url.startsWith('file:'), url)
   const stepCount = await evaluate('document.querySelectorAll("button[data-step]").length')
@@ -95,7 +114,7 @@ try {
   check('opens at the tumbler step with the 3D preview', firstView === 'tumbler:true', firstView)
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
-  check('desktop bridge present', bridge === 'loadPresets,openFile,saveFile,savePresets', bridge)
+  check('desktop bridge present', bridge === 'loadPresets,openFile,openFiles,saveFile,savePresets', bridge)
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
 
   // Presets: only write when there is nothing of the user's to disturb.
@@ -126,6 +145,23 @@ try {
     return seen.join(',')
   })()`)
   check('Next walks through the steps', walked === 'design,template,artwork', walked)
+
+  // The checks below are written for one artwork, so they run as a logo.
+  const chooseDesign = (label) => `(async () => {
+    document.querySelector('button[data-step="design"]').click()
+    await new Promise((r) => setTimeout(r, 300))
+    const group = document.querySelector('[role="radiogroup"][aria-label="Design type"]')
+    const before = group.querySelector('[aria-checked="true"]')?.textContent ?? ''
+    ;[...group.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()
+    await new Promise((r) => setTimeout(r, 400))
+    return before
+  })()`
+  const designBefore = await evaluate(chooseDesign('Logo'))
+  check('design type can be chosen', ['Logo', 'Pattern wrap', 'Continuous wrap'].includes(designBefore), designBefore)
+  await evaluate(`(async () => {
+    document.querySelector('button[data-step="artwork"]').click()
+    await new Promise((r) => setTimeout(r, 300))
+  })()`)
 
   const images = await evaluate(`(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600
@@ -165,15 +201,59 @@ try {
   check('export step is ready to save', lastStep)
   await shot('4-export')
 
-  // leave the app as it was found: artwork removed
-  await evaluate(`(async () => {
+  // Pattern wrap: the image loaded above becomes the shape that is repeated.
+  await evaluate(chooseDesign('Pattern wrap'))
+  const copies = await evaluate(`(async () => {
+    ;[...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'Flat').click()
+    let n = 0
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 250))
+      n = document.querySelectorAll('svg[role="img"] g[id^="copy-"] image').length
+      if (n >= 8 && !document.body.textContent.includes('warping image')) break
+    }
+    return n
+  })()`)
+  check('pattern repeats an image shape', copies >= 8, `${copies} copies drawn`)
+  await shot('5-pattern-image')
+
+  const motif = await evaluate(`(async () => {
     document.querySelector('button[data-step="artwork"]').click()
     await new Promise((r) => setTimeout(r, 300))
-    document.querySelector('button[title="Remove artwork"]')?.click()
+    const listed = document.querySelectorAll('button[title="Remove shape"]').length
+    document.querySelector('button[title="Remove shape"]')?.click()
+    await new Promise((r) => setTimeout(r, 800))
+    const groups = document.querySelectorAll('svg[role="img"] g[id^="copy-"]').length
+    const paths = document.querySelectorAll('svg[role="img"] g[id^="copy-"] path').length
+    return listed + ':' + (groups >= 8) + ':' + (paths >= 3 * groups)
   })()`)
+  check('pattern repeats the test shape when nothing is loaded', motif === '1:true:true', motif)
+  await shot('6-pattern-flat')
+
+  const patternCanvas = await evaluate(`(async () => {
+    ;[...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent === 'On tumbler').click()
+    await new Promise((r) => setTimeout(r, 2500))
+    const c = document.querySelector('canvas')
+    return c ? c.width * c.height : 0
+  })()`)
+  check('3D preview draws the pattern', patternCanvas > 0)
+  await shot('7-pattern-tumbler')
 
   check('no errors in the console', problems.length === 0, problems.slice(0, 3).join(' | '))
-  ws.close()
+
+  // Leave the app as it was found, and close it the way a user would.
+  await restoreSettings()
+  const kept = await evaluate(`(() => {
+    const now = localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})
+    const before = ${JSON.stringify(settingsBefore)}
+    if (now === null || before === null) return now === before
+    // opening the app sets which preview is shown; everything else must be as it was
+    const strip = (text) => { const saved = JSON.parse(text); delete saved.state.view; return JSON.stringify(saved) }
+    return strip(now) === strip(before)
+  })()`)
+  check('saved settings are as they were before the checks', kept)
+  send('Runtime.evaluate', { expression: 'window.close()' })
+  const closed = await Promise.race([exited.then(() => true), new Promise((r) => setTimeout(() => r(false), 15000))])
+  check('app closes when its window is closed', closed)
 } catch (e) {
   console.log(`FAIL  ${e instanceof Error ? e.message : e}`)
   failures.push('run')

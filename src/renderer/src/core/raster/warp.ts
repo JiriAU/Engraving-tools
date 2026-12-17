@@ -7,10 +7,15 @@
  */
 
 import { type LayoutInput, computeLayout } from '../geometry/layout'
+import { type MapSpec, buildMap } from '../geometry/mappings/offset'
+import type { Bounds, WarpMap } from '../geometry/mappings/types'
 import type { Matrix } from '../svg/transform'
 
 export interface RasterJob {
-  layout: LayoutInput
+  /** the job's layout; its map and seam limits are used unless `target` is given */
+  layout?: LayoutInput
+  /** one copy of a pattern: its own map, and the limits to cut it to */
+  target?: { map: MapSpec; clip: Bounds | null }
   /** source pixels, RGBA, straight alpha */
   src: Uint8ClampedArray
   srcWidth: number
@@ -32,9 +37,18 @@ export interface RasterResult {
 }
 
 export function warpRaster(job: RasterJob, onProgress?: (fraction: number) => void): RasterResult {
-  const layout = computeLayout(job.layout)
-  const map = layout.map
-  const clip = layout.clip
+  let map: WarpMap
+  let clip: Bounds | null
+  if (job.target) {
+    map = buildMap(job.target.map)
+    clip = job.target.clip
+  } else if (job.layout) {
+    const layout = computeLayout(job.layout)
+    map = layout.map
+    clip = layout.clip
+  } else {
+    throw new Error('The image job has no map.')
+  }
   const { src, srcWidth: sw, srcHeight: sh, outWidth: ow, outHeight: oh } = job
   const [pa, pb, pc, pd, pe, pf] = job.pixelToOut
   const [sa, sb, sc, sd, se, sf] = job.designToSrc

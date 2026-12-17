@@ -17,7 +17,7 @@ export interface StepInfo {
  */
 export const STEPS: StepInfo[] = [
   { id: 'tumbler', title: 'Tumbler', hint: 'Measure the tumbler and enter its shape', view: '3d' },
-  { id: 'design', title: 'Design', hint: 'Logo or wrap, its size and where it sits', view: '3d' },
+  { id: 'design', title: 'Design', hint: 'Logo, pattern or wrap, its size and where it sits', view: '3d' },
   { id: 'template', title: 'Template', hint: 'Optional: a blank file at the artwork size', view: '2d' },
   { id: 'artwork', title: 'Artwork', hint: 'Open your SVG, PNG or JPG', view: '2d' },
   { id: 'rotary', title: 'Rotary', hint: 'Chuck or roller, diameter and tilt' },

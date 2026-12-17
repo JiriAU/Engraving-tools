@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from 'react'
+import type { Variant } from '../../core/geometry/layout'
 import { orient } from '../../core/svg/serialize'
 import { Note, Segmented, Toggle } from '../../ui/controls'
 import { Stepper, type StepperStep } from '../../ui/Stepper'
@@ -24,13 +25,17 @@ const CONTENT: Record<StepId, () => ReactNode> = {
   export: ExportStep
 }
 
-const VARIANT_NAME = { logo: 'Logo', wrap: 'Simple wrap', continuous: 'Continuous wrap' }
+const VARIANT_NAME: Record<Variant, string> = { logo: 'Logo', pattern: 'Pattern wrap', continuous: 'Continuous wrap' }
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
 
 /** One line per step saying what was chosen there, shown while the step is closed. */
 function useSummaries(): Record<StepId, string | undefined> {
   const s = useSettings()
   const u = useUnits()
-  const { layout, artwork } = usePipeline()
+  const { layout, artwork, items } = usePipeline()
   if (!layout) {
     return { tumbler: undefined, design: undefined, template: undefined, artwork: artwork?.name, rotary: undefined, export: undefined }
   }
@@ -43,10 +48,21 @@ function useSummaries(): Record<StepId, string | undefined> {
       p.sections.length === 1
         ? `⌀ ${u.num(p.sections[0].d0, d)} to ${u.fmt(p.sections[0].d1, d)}, ${u.fmt(p.height, d)} tall`
         : `${p.sections.length} sections, ⌀ ${u.num(p.dMin, d)} to ${u.fmt(p.dMax, d)}, ${u.fmt(p.height, d)} tall`,
-    design:
-      s.variant === 'logo' ? `Logo ${size}, ${u.fmt(s.logo.top, d)} below the rim` : `${VARIANT_NAME[s.variant]}, artwork ${size}`,
+    design: layout.pattern
+      ? `Pattern wrap, ${plural(layout.pattern.count, 'shape', 'shapes')} of ${u.fmt(s.pattern.size, u.unit === 'in' ? 3 : 1)}`
+      : s.variant === 'logo'
+        ? `Logo ${size}, ${u.fmt(s.logo.top, d)} below the rim`
+        : `${VARIANT_NAME[s.variant]}, artwork ${size}`,
     template: `Blank ${size} file for ${s.output.designDpi === 72 ? 'Illustrator' : 'Inkscape'}`,
-    artwork: artwork ? artwork.name : 'No artwork yet: the test grid is used',
+    artwork: layout.pattern
+      ? items.length === 0
+        ? 'No shapes yet: the test shape is used'
+        : items.length === 1
+          ? items[0].name
+          : `${items.length} shapes`
+      : artwork
+        ? artwork.name
+        : 'No artwork yet: the test grid is used',
     rotary: `${s.rotary === 'chuck' ? 'Chuck' : 'Roller'}, ⌀ ${u.fmt(layout.dRef, u.unit === 'in' ? 3 : 2)}, tilt ${degrees(Math.abs(layout.tilt), 1)}`,
     export: `Laser file ${u.num(o.width, u.unit === 'in' ? 3 : 1)} × ${u.fmt(o.height, u.unit === 'in' ? 3 : 1)}`
   }
@@ -106,7 +122,7 @@ function PreviewArea(): ReactNode {
   const units = useSettings((s) => s.units)
   const patchView = useSettings((s) => s.patchView)
   const patch = useSettings((s) => s.patch)
-  const { usingTestPattern, error } = usePipeline()
+  const { usingTestPattern, error, layout } = usePipeline()
 
   return (
     <main className="flex min-w-0 flex-col bg-bg">
@@ -146,7 +162,9 @@ function PreviewArea(): ReactNode {
           <Toggle checked={view.showFrame} onChange={(showFrame) => patchView({ showFrame })} label="Show frame" />
         )}
         <div className="flex-1" />
-        {usingTestPattern && !error && <span className="text-[12px] text-faint">Showing the test grid</span>}
+        {usingTestPattern && !error && (
+          <span className="text-[12px] text-faint">Showing the test {layout?.pattern ? 'shape' : 'grid'}</span>
+        )}
         <Segmented
           ariaLabel="Units"
           value={units}

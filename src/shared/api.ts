@@ -24,6 +24,8 @@ export interface SaveFileOptions {
 
 export interface DesktopApi {
   openFile(options: OpenFileOptions): Promise<OpenedFile | null>
+  /** Like openFile, but any number of files can be picked. Empty when the dialog was cancelled. */
+  openFiles(options: OpenFileOptions): Promise<OpenedFile[]>
   /** Resolves to the saved file's name, or null when the dialog was cancelled. */
   saveFile(options: SaveFileOptions): Promise<string | null>
   loadPresets(): Promise<string | null>
@@ -32,6 +34,7 @@ export interface DesktopApi {
 
 export const IPC = {
   openFile: 'file:open',
+  openFiles: 'file:openMany',
   saveFile: 'file:save',
   loadPresets: 'presets:load',
   savePresets: 'presets:save'

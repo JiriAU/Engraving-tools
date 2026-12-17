@@ -1,16 +1,18 @@
 import { Link2, Link2Off } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { Variant } from '../../../core/geometry/layout'
 import { Field, Note, NumberInput, Readout, Segmented, Slider, Stat } from '../../../ui/controls'
 import { artworkAspect, useArtwork } from '../artwork'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { PatternControls } from './PatternControls'
 import { LayoutWarnings } from './shared'
 
-const VARIANT_HELP: Record<string, string> = {
+const VARIANT_HELP: Record<Variant, string> = {
   logo: 'One logo or a few separate graphics. Each keeps its true shape.',
-  wrap: 'Artwork all the way round at true width. It cannot also meet itself, so it is cut at the back seam.',
-  continuous: 'A pattern that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.'
+  pattern: 'One shape or several, repeated over the tumbler. Every copy keeps its true size and shape.',
+  continuous: 'One drawing all the way round that joins seamlessly at the back. Shapes stay correct; their size follows the diameter.'
 }
 
 export function DesignStep(): ReactNode {
@@ -40,7 +42,7 @@ export function DesignStep(): ReactNode {
         onChange={(variant) => s.patch({ variant })}
         options={[
           { value: 'logo', label: 'Logo' },
-          { value: 'wrap', label: 'Simple wrap' },
+          { value: 'pattern', label: 'Pattern wrap' },
           { value: 'continuous', label: 'Continuous wrap' }
         ]}
       />
@@ -99,30 +101,9 @@ export function DesignStep(): ReactNode {
         </>
       )}
 
-      {s.variant === 'wrap' && (
-        <>
-          <Field label="Margin below rim">
-            <NumberInput value={s.wrap.top} onChange={(top) => s.patchWrap({ top })} min={0} {...num} />
-          </Field>
-          <Field label="Margin above base">
-            <NumberInput value={s.wrap.bottom} onChange={(bottom) => s.patchWrap({ bottom })} min={0} {...num} />
-          </Field>
-          <div className="flex flex-col gap-1.5">
-            <span>Artwork width fits</span>
-            <Slider
-              ariaLabel="Artwork width fits"
-              value={s.wrap.fit}
-              onChange={(fit) => s.patchWrap({ fit })}
-              leftLabel="Smallest diameter"
-              rightLabel="Largest diameter"
-            />
-            <p className="m-0 text-[12px] leading-snug text-faint">
-              At the largest diameter the artwork covers the whole tumbler and the extra is cut off at the seam where it
-              is narrower. At the smallest nothing is cut, and a wedge-shaped gap is left at the back.
-            </p>
-          </div>
-        </>
-      )}
+      {s.variant === 'pattern' && !(error && errorStep === 'design') && <LayoutWarnings />}
+      {s.variant === 'pattern' && error && errorStep === 'design' && <Note tone="bad">{error}</Note>}
+      {s.variant === 'pattern' && <PatternControls />}
 
       {s.variant === 'continuous' && (
         <>
@@ -172,30 +153,26 @@ export function DesignStep(): ReactNode {
         </>
       )}
 
-      {error && errorStep === 'design' && <Note tone="bad">{error}</Note>}
-      <LayoutWarnings />
+      {/* a pattern has a long list of settings, so its messages are shown above them */}
+      {s.variant !== 'pattern' && error && errorStep === 'design' && <Note tone="bad">{error}</Note>}
+      {s.variant !== 'pattern' && <LayoutWarnings />}
 
       {layout && (
         <>
-          <Stat
-            label={s.variant === 'logo' ? 'Artwork size' : 'Design your artwork at'}
-            value={`${u.num(layout.designW, d)} × ${u.fmt(layout.designH, d)}`}
-            sub={
-              s.variant === 'logo'
-                ? 'Width × height on the tumbler. Artwork of any size is scaled to fit.'
-                : 'Width × height of the flat artwork. The next step saves a blank file at this size.'
-            }
-          />
+          {s.variant !== 'pattern' && (
+            <Stat
+              label={s.variant === 'logo' ? 'Artwork size' : 'Design your artwork at'}
+              value={`${u.num(layout.designW, d)} × ${u.fmt(layout.designH, d)}`}
+              sub={
+                s.variant === 'logo'
+                  ? 'Width × height on the tumbler. Artwork of any size is scaled to fit.'
+                  : 'Width × height of the flat artwork. The next step saves a blank file at this size.'
+              }
+            />
+          )}
           <div className="flex flex-col gap-1">
             <Readout label="Diameter at top edge" value={u.fmt(layout.dTop, d)} />
             <Readout label="Diameter at bottom edge" value={u.fmt(layout.dBottom, d)} />
-            {s.variant === 'wrap' && (
-              <Readout
-                label="Cut off or left open at seam"
-                value={u.fmt(Math.PI * Math.abs(layout.dTop - layout.dBottom), d)}
-                title="Difference between the circumference at the top and bottom of the band."
-              />
-            )}
           </div>
         </>
       )}

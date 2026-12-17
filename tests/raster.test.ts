@@ -3,6 +3,7 @@ import type { LayoutInput } from '../src/renderer/src/core/geometry'
 import { computeLayout } from '../src/renderer/src/core/geometry'
 import { getPngDpi, isPng, setPngDpi } from '../src/renderer/src/core/raster/png'
 import { type RasterJob, warpRaster } from '../src/renderer/src/core/raster/warp'
+import { PATTERN } from './patternInput'
 
 function checker(w: number, h: number): Uint8ClampedArray {
   const d = new Uint8ClampedArray(w * h * 4)
@@ -27,7 +28,7 @@ const identity: LayoutInput = {
   ],
   variant: 'logo',
   logo: { width: 40, height: 30, top: 20, mapping: 'level' },
-  wrap: { top: 10, bottom: 10, fit: 1 },
+  pattern: PATTERN,
   continuous: { top: 10, bottom: 10, mapping: 'conformal', trueAt: 1, seamAdjust: 0 },
   machine: { dRefMode: 'custom', dRefCustom: 80, dRefAt: 0, tiltMode: 'none', tiltCustomDeg: 0 }
 }
@@ -130,6 +131,76 @@ describe('raster warp', () => {
     expect(out.data[(15 * 60 + 5) * 4 + 3]).toBe(0)
     expect(out.data[(15 * 60 + 30) * 4 + 3]).toBe(255)
     expect(out.data[(15 * 60 + 55) * 4 + 3]).toBe(0)
+  })
+})
+
+describe('raster warp of one copy of a pattern', () => {
+  // A cylinder whose circumference is exactly 240 mm, engraved at its own diameter.
+  const D = 240 / Math.PI
+  const points = [
+    { z: 0, d: D },
+    { z: 150, d: D }
+  ]
+  const spec = { kind: 'level' as const, profilePoints: points, dRef: D, tilt: 0, sTop: 20, width: 40, height: 30 }
+
+  it('puts the image where the copy is', () => {
+    const src = checker(40, 30)
+    const out = warpRaster({
+      target: { map: { ...spec, du: 55, dv: 12, dPhi: 110 / D }, clip: null },
+      src,
+      srcWidth: 40,
+      srcHeight: 30,
+      designToSrc: [1, 0, 0, 1, 0, 0],
+      outWidth: 40,
+      outHeight: 30,
+      // the copy's rectangle starts at u = 55 - 20, v = 12
+      pixelToOut: [1, 0, 0, 1, 35, 12],
+      supersample: 1
+    })
+    let worst = 0
+    for (let i = 0; i < src.length; i++) worst = Math.max(worst, Math.abs(out.data[i] - src[i]))
+    expect(worst).toBeLessThanOrEqual(1)
+  })
+
+  it('shows each half of a copy on the seam once', () => {
+    const clip = { uMin: -120, uMax: 120, vMin: 0, vMax: 150 }
+    const src = checker(40, 30)
+    const half = (du: number): Uint8ClampedArray =>
+      warpRaster({
+        target: { map: { ...spec, du, dv: 0, dPhi: (2 * du) / D }, clip },
+        src,
+        srcWidth: 40,
+        srcHeight: 30,
+        designToSrc: [1, 0, 0, 1, 0, 0],
+        outWidth: 240,
+        outHeight: 30,
+        pixelToOut: [1, 0, 0, 1, -120, 0],
+        supersample: 1
+      }).data
+    // the copy is centred on the seam: once at +120 and once a turn back at -120
+    const right = half(120)
+    const left = half(-120)
+    const alpha = (data: Uint8ClampedArray, x: number): number => data[(15 * 240 + x) * 4 + 3]
+    // right end of the file holds the left half of the image, left end the right half
+    expect(alpha(right, 239)).toBe(255)
+    expect(alpha(right, 220)).toBe(255)
+    expect(alpha(right, 219)).toBe(0)
+    expect(alpha(right, 0)).toBe(0)
+    expect(alpha(left, 0)).toBe(255)
+    expect(alpha(left, 19)).toBe(255)
+    expect(alpha(left, 20)).toBe(0)
+    let covered = 0
+    for (let i = 3; i < right.length; i += 4) covered += right[i] + left[i]
+    expect(covered).toBe(40 * 30 * 255)
+    // source column 19 is the last one before the seam, column 20 the first after it
+    expect(right[(15 * 240 + 239) * 4]).toBe(src[(15 * 40 + 19) * 4])
+    expect(left[(15 * 240 + 0) * 4]).toBe(src[(15 * 40 + 20) * 4])
+  })
+
+  it('needs a layout or a map', () => {
+    expect(() =>
+      warpRaster({ src: checker(4, 4), srcWidth: 4, srcHeight: 4, designToSrc: [1, 0, 0, 1, 0, 0], outWidth: 4, outHeight: 4, pixelToOut: [1, 0, 0, 1, 0, 0], supersample: 1 })
+    ).toThrow()
   })
 })
 

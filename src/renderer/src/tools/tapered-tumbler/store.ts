@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { LayoutInput, MachineInput, Variant } from '../../core/geometry/layout'
+import type { PatternInput, PatternShape } from '../../core/geometry/pattern'
 import { type ProfilePoint, coneProfile, pointsFromSlant } from '../../core/geometry/profile'
 import type { FitBox, FitMode } from '../../core/svg/document'
 import type { RimDirection } from '../../core/svg/serialize'
+import { SETTINGS_VERSION, migrateSettings } from './settingsMigration'
 
 export type LengthUnit = 'mm' | 'in'
 export type HeightKind = 'vertical' | 'slant'
@@ -20,6 +22,9 @@ export interface ProfileState {
   rowsKind: HeightKind
 }
 
+/** The pattern settings that are saved. The shapes themselves come from the loaded artwork. */
+export type PatternSettings = Omit<PatternInput, 'shapes'>
+
 export interface Settings {
   units: LengthUnit
   /** how diameters are entered and shown */
@@ -27,7 +32,7 @@ export interface Settings {
   profile: ProfileState
   variant: Variant
   logo: LayoutInput['logo'] & { lockAspect: boolean }
-  wrap: LayoutInput['wrap']
+  pattern: PatternSettings
   continuous: LayoutInput['continuous']
   rotary: 'chuck' | 'roller'
   machine: MachineInput
@@ -68,7 +73,26 @@ export const DEFAULTS: Settings = {
   },
   variant: 'logo',
   logo: { width: 60, height: 60, top: 40, mapping: 'level', lockAspect: true },
-  wrap: { top: 15, bottom: 15, fit: 1 },
+  pattern: {
+    top: 15,
+    bottom: 15,
+    layout: 'grid',
+    size: 25,
+    mapping: 'level',
+    columns: 8,
+    rows: 4,
+    rowFill: 'count',
+    shift: 0.5,
+    count: 20,
+    minGap: 3,
+    turns: 3,
+    spiralDir: 'right',
+    rotation: 0,
+    shrink: false,
+    order: 'sequence',
+    seam: 'split',
+    random: { seed: 1, position: 0, rotation: 0, size: 0, skip: 0 }
+  },
   continuous: { top: 15, bottom: 15, mapping: 'conformal', trueAt: 0.5, seamAdjust: 0 },
   rotary: 'chuck',
   machine: { dRefMode: 'centre', dRefCustom: 80, dRefAt: 0, tiltMode: 'auto', tiltCustomDeg: 0 },
@@ -83,7 +107,8 @@ interface Actions {
   patch(p: Partial<Settings>): void
   patchProfile(p: Partial<ProfileState>): void
   patchLogo(p: Partial<Settings['logo']>): void
-  patchWrap(p: Partial<Settings['wrap']>): void
+  patchPattern(p: Partial<PatternSettings>): void
+  patchRandom(p: Partial<PatternSettings['random']>): void
   patchContinuous(p: Partial<Settings['continuous']>): void
   patchMachine(p: Partial<MachineInput>): void
   patchOutput(p: Partial<Settings['output']>): void
@@ -99,7 +124,8 @@ export const useSettings = create<Settings & Actions>()(
       patch: (p) => set(p),
       patchProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
       patchLogo: (p) => set((s) => ({ logo: { ...s.logo, ...p } })),
-      patchWrap: (p) => set((s) => ({ wrap: { ...s.wrap, ...p } })),
+      patchPattern: (p) => set((s) => ({ pattern: { ...s.pattern, ...p } })),
+      patchRandom: (p) => set((s) => ({ pattern: { ...s.pattern, random: { ...s.pattern.random, ...p } } })),
       patchContinuous: (p) => set((s) => ({ continuous: { ...s.continuous, ...p } })),
       patchMachine: (p) => set((s) => ({ machine: { ...s.machine, ...p } })),
       patchOutput: (p) => set((s) => ({ output: { ...s.output, ...p } })),
@@ -120,7 +146,8 @@ export const useSettings = create<Settings & Actions>()(
     }),
     {
       name: 'engraving-tools:tapered-tumbler',
-      version: 1,
+      version: SETTINGS_VERSION,
+      migrate: (saved, version) => migrateSettings(saved, version),
       // settings saved by an older version keep working when new ones are added
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<Settings>
@@ -129,7 +156,7 @@ export const useSettings = create<Settings & Actions>()(
           ...s,
           profile: { ...current.profile, ...s.profile },
           logo: { ...current.logo, ...s.logo },
-          wrap: { ...current.wrap, ...s.wrap },
+          pattern: { ...current.pattern, ...s.pattern, random: { ...current.pattern.random, ...s.pattern?.random } },
           continuous: { ...current.continuous, ...s.continuous },
           machine: { ...current.machine, ...s.machine },
           output: { ...current.output, ...s.output },
@@ -148,12 +175,12 @@ export function profilePoints(p: ProfileState): ProfilePoint[] {
   return p.rows.map((r) => ({ z: r.dist, d: r.d }))
 }
 
-export function toLayoutInput(s: Settings): LayoutInput {
+export function toLayoutInput(s: Settings, shapes: PatternShape[] = []): LayoutInput {
   return {
     profilePoints: profilePoints(s.profile),
     variant: s.variant,
     logo: { width: s.logo.width, height: s.logo.height, top: s.logo.top, mapping: s.logo.mapping },
-    wrap: s.wrap,
+    pattern: { ...s.pattern, shapes },
     continuous: s.continuous,
     machine: s.machine
   }

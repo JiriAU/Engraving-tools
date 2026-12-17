@@ -26,6 +26,7 @@ import {
   travelAt,
   zAt
 } from '../src/renderer/src/core/geometry'
+import { PATTERN } from './patternInput'
 
 /** Small deterministic random generator so failures are reproducible. */
 function rng(seed: number): () => number {
@@ -410,7 +411,7 @@ describe('layout', () => {
     ],
     variant: 'logo',
     logo: { width: 80, height: 60, top: 40, mapping: 'level' },
-    wrap: { top: 10, bottom: 10, fit: 1 },
+    pattern: PATTERN,
     continuous: { top: 10, bottom: 10, mapping: 'conformal', trueAt: 1, seamAdjust: 0 },
     machine: { dRefMode: 'centre', dRefCustom: 80, dRefAt: 0, tiltMode: 'auto', tiltCustomDeg: 0 }
   }
@@ -426,20 +427,23 @@ describe('layout', () => {
     expect(l.warnings).toEqual([])
   })
 
-  it('simple wrap: artwork is one large-end circumference wide and is cut at the seam', () => {
-    const l = computeLayout({ ...base, variant: 'wrap' })
-    const dMaxBand = diameterAt(cone, 10)
-    expect(l.designW).toBeCloseTo(Math.PI * dMaxBand, 9)
-    expect(l.designH).toBeCloseTo(cone.length - 20, 9)
-    expect(l.clip).not.toBeNull()
+  it('pattern: the file is one turn by the band and the artwork is one shape', () => {
+    const l = computeLayout({ ...base, variant: 'pattern' })
+    expect(l.designW).toBe(PATTERN.size)
+    expect(l.designH).toBe(PATTERN.size)
+    expect(l.dRef).toBeCloseTo(diameterAt(cone, cone.length / 2), 9)
+    expect(l.tilt).toBeCloseTo(beta, 9)
     expect(l.bounds.uMax - l.bounds.uMin).toBeCloseTo(Math.PI * l.dRef, 9)
+    expect(l.bounds.vMin).toBe(0)
+    expect(l.bounds.vMax).toBeCloseTo(travelAt(cone, cone.length - 10, l.tilt) - travelAt(cone, 10, l.tilt), 9)
+    expect(l.clip).toEqual(l.bounds)
+    expect(l.pattern?.count).toBe(32)
+    expect(l.warnings).toEqual([])
   })
 
-  it('simple wrap fitted to the small end never needs cutting', () => {
-    const l = computeLayout({ ...base, variant: 'wrap', wrap: { top: 10, bottom: 10, fit: 0 } })
-    // widest row is at the small end, where it is exactly one turn
-    expect(l.frameBottomWidth).toBeCloseTo(Math.PI * l.dRef, 6)
-    expect(l.frameTopWidth).toBeLessThan(l.frameBottomWidth)
+  it('only a pattern has copies', () => {
+    expect(computeLayout(base).pattern).toBeNull()
+    expect(computeLayout({ ...base, variant: 'continuous' }).pattern).toBeNull()
   })
 
   it('continuous wrap: rectangle output, size varies with diameter', () => {
@@ -470,7 +474,8 @@ describe('layout', () => {
   })
 
   it('reports errors for impossible inputs', () => {
-    expect(() => computeLayout({ ...base, variant: 'wrap', wrap: { top: 150, bottom: 150, fit: 1 } })).toThrow()
+    expect(() => computeLayout({ ...base, variant: 'pattern', pattern: { ...PATTERN, top: 150, bottom: 150 } })).toThrow()
+    expect(() => computeLayout({ ...base, variant: 'pattern', pattern: { ...PATTERN, size: 0 } })).toThrow()
     expect(() => computeLayout({ ...base, logo: { ...base.logo, width: 0 } })).toThrow()
   })
 })

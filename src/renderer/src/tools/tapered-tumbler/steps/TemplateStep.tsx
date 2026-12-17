@@ -33,20 +33,27 @@ export function TemplateStep(): ReactNode {
   const saver = useSaver()
   const { layout } = pipeline
   const d = u.unit === 'in' ? 3 : 1
-  const wrap = s.variant !== 'logo'
+  const wrap = s.variant === 'continuous'
+  const pattern = s.variant === 'pattern'
 
   return (
     <>
       <Lead>
-        Optional. If the artwork still has to be drawn, start from a blank file that is already the right size. If it is
-        ready, go on to the next step.
+        Optional. If {pattern ? 'a shape' : 'the artwork'} still has to be drawn, start from a blank file that is already
+        the right size. If it is ready, go on to the next step.
       </Lead>
 
       {layout && (
         <Stat
-          label="Artwork size"
+          label={pattern ? 'Size of one shape' : 'Artwork size'}
           value={`${u.num(layout.designW, d)} × ${u.fmt(layout.designH, d)}`}
-          sub={wrap ? 'One turn of the tumbler × the height of the band' : 'Width × height of the logo on the tumbler'}
+          sub={
+            pattern
+              ? 'One file per shape. A shape that is not square is fitted by its longest side.'
+              : wrap
+                ? 'One turn of the tumbler × the height of the band'
+                : 'Width × height of the logo on the tumbler'
+          }
         />
       )}
 
@@ -61,9 +68,7 @@ export function TemplateStep(): ReactNode {
           Draw inside the rectangle. The dashed lines mark the centre
           {wrap ? ' and the quarter turns: the sides of the tumbler when the centre faces you.' : '.'}
         </li>
-        {s.variant === 'wrap' && s.wrap.fit > 0 && (
-          <li>Keep what matters inside the red outline. Outside it the artwork is cut off at the seam.</li>
-        )}
+        {pattern && <li>Draw one shape only. The app repeats it; the pattern is set up in the Design step.</li>}
         <li>Convert text to outlines, then delete the Guides and Bounds groups so they are not engraved.</li>
         <li>Save as SVG and keep the artboard (in Illustrator: Export As, with Use Artboards ticked).</li>
       </ol>

@@ -2,9 +2,11 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Layout } from '../../../core/geometry/layout'
-import { transformGroup } from '../../../core/svg/document'
+import { replaceImages, transformGroup } from '../../../core/svg/document'
+import { flatPattern } from '../../../core/svg/patternWarp'
 import type { Matrix } from '../../../core/svg/transform'
 import type { FlatGroup } from '../../../core/svg/types'
+import { previewHref } from '../images'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
@@ -46,8 +48,9 @@ export function Preview3D(): ReactNode {
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const framedRadius = useRef(0)
-  const { layout, placed, warped, error } = usePipeline()
+  const { layout, placed, warped, shapeDocs, error } = usePipeline()
   const corrected = useSettings((s) => s.view.corrected)
+  const box = useSettings((s) => s.artworkBox)
   const bodyColor = useSettings((s) => s.view.bodyColor)
 
   // Set up the scene once.
@@ -158,10 +161,18 @@ export function Preview3D(): ReactNode {
   // The texture: the machine canvas with the output drawn on it.
   const textureSvg = useMemo(() => {
     if (!layout || !placed || !warped) return null
-    const group = corrected ? warped : uncorrected(placed, layout)
+    // A pattern has no single flat artwork: its copies are laid out flat, each at its place.
+    // An image shape is drawn once per copy, so each copy gets a small stand-in for it.
+    const flat = (): FlatGroup =>
+      layout.pattern
+        ? replaceImages(flatPattern(shapeDocs, layout, box), (image) => ({ ...image, href: previewHref(image.href) }))
+        : uncorrected(placed, layout)
+    const group = corrected ? warped : flat()
     const frame = textureFrame(layout)
-    return { svg: buildTextureSvg(group, frame, ENGRAVED), aspect: (frame.vMax - frame.vMin) / frame.turn }
-  }, [layout, placed, warped, corrected])
+    // corrected output that was cut at the seam has nothing beyond one turn to repeat
+    const repeat = !(corrected && layout.clip)
+    return { svg: buildTextureSvg(group, frame, ENGRAVED, repeat), aspect: (frame.vMax - frame.vMin) / frame.turn }
+  }, [layout, placed, warped, corrected, shapeDocs, box])
 
   useEffect(() => {
     const stage = stageRef.current

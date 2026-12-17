@@ -6,6 +6,7 @@ import { useArtwork } from '../artwork'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { ShapeList } from './ShapeList'
 import { Lead } from './shared'
 
 const FILTERS = [
@@ -21,6 +22,9 @@ export function ArtworkStep(): ReactNode {
   const u = useUnits()
   const [over, setOver] = useState(false)
   const d = u.unit === 'in' ? 3 : 1
+
+  // A pattern repeats any number of shapes; the other design types take one artwork.
+  if (s.variant === 'pattern') return <ShapeList filters={FILTERS} />
 
   const open = async (): Promise<void> => {
     const file = await platform.openFile({ title: 'Open artwork', filters: FILTERS })

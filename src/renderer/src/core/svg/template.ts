@@ -6,7 +6,6 @@
 import { type Pt, type Seg, type Subpath, lineSeg } from '../bezier/cubic'
 import type { Layout } from '../geometry/layout'
 import type { WarpMap } from '../geometry/mappings/types'
-import { bandPieces } from '../geometry/profile'
 import { ellipsePath, rectPath } from './shapes'
 import type { FlatDoc, FlatGroup, FlatPath, PathStyle } from './types'
 
@@ -79,30 +78,6 @@ export function envelopeFrameGroup(map: WarpMap): FlatGroup | null {
 }
 
 /**
- * Left and right limit of the artwork that ends up on the tumbler in a simple
- * full wrap, as design X at each height. Outside it the artwork is cut at the
- * seam. Returns null when nothing is cut.
- */
-function safeArea(layout: Layout): Subpath | null {
-  if (layout.variant !== 'wrap' || !layout.clip) return null
-  const W = layout.designW
-  const left: Pt[] = []
-  const right: Pt[] = []
-  const pieces = bandPieces(layout.profile, layout.sTop, layout.sBottom)
-  const add = (s: number, d: number): void => {
-    const half = Math.min(W, Math.PI * d) / 2
-    const y = s - layout.sTop
-    left.push({ x: W / 2 - half, y })
-    right.push({ x: W / 2 + half, y })
-  }
-  for (const p of pieces) add(p.sA, p.dA)
-  const last = pieces[pieces.length - 1]
-  add(last.sB, last.dB)
-  if (left.every((p) => p.x < 1e-6)) return null
-  return polyline([...left, ...right.reverse()], true)
-}
-
-/**
  * A blank design template in design millimetres: the artwork rectangle plus
  * guides. The guides sit in their own group so they can be deleted or hidden
  * before the artwork is exported.
@@ -134,7 +109,7 @@ export function designTemplate(layout: Layout): FlatDoc {
       dashed
     )
   ]
-  if (layout.variant !== 'logo') {
+  if (layout.variant === 'continuous') {
     // quarter turns: the sides of the tumbler when the centre faces you
     guides.push(
       path(
@@ -153,9 +128,6 @@ export function designTemplate(layout: Layout): FlatDoc {
       )
     )
   }
-  const safe = safeArea(layout)
-  if (safe) guides.push(path('safe-area', [safe], stroke('#ff3b30', 0.3)))
-
   const root: FlatGroup = {
     type: 'group',
     children: [
@@ -166,6 +138,46 @@ export function designTemplate(layout: Layout): FlatDoc {
     ]
   }
   return { artboard: { x: 0, y: 0, width: W, height: H }, physicalMm: { width: W, height: H }, root, diagnostics: [] }
+}
+
+/** The outline of a letter F, 2.5 units wide and 4 tall, with its top-left corner at (x, y). */
+function letterF(x: number, y: number, u: number): Subpath {
+  return polyline(
+    [
+      { x, y },
+      { x: x + 2.5 * u, y },
+      { x: x + 2.5 * u, y: y + 0.8 * u },
+      { x: x + 0.9 * u, y: y + 0.8 * u },
+      { x: x + 0.9 * u, y: y + 1.6 * u },
+      { x: x + 2 * u, y: y + 1.6 * u },
+      { x: x + 2 * u, y: y + 2.4 * u },
+      { x: x + 0.9 * u, y: y + 2.4 * u },
+      { x: x + 0.9 * u, y: y + 4 * u },
+      { x, y: y + 4 * u }
+    ],
+    true
+  )
+}
+
+/**
+ * Test shape for a pattern, in millimetres: a square, a circle that should
+ * stay round on the tumbler, and a letter F to show rotation and mirroring.
+ */
+export function testMotif(size: number): FlatDoc {
+  const line = stroke('#000000', Math.min(0.3, size / 60))
+  const inset = size * 0.04
+  const c = size / 2
+  const u = size * 0.085
+  const root: FlatGroup = {
+    type: 'group',
+    id: 'test-shape',
+    children: [
+      path('square', rectPath(inset, inset, size - 2 * inset, size - 2 * inset), line),
+      path('circle', ellipsePath(c, c, c - 2.5 * inset, c - 2.5 * inset), line),
+      path('letter-f', [letterF(c - 1.25 * u, c - 2 * u, u)], fill('#000000'))
+    ]
+  }
+  return { artboard: { x: 0, y: 0, width: size, height: size }, physicalMm: { width: size, height: size }, root, diagnostics: [] }
 }
 
 /**
@@ -210,23 +222,7 @@ export function testPattern(width: number, height: number): FlatDoc {
   }
   // Letter F, about 1.6 steps tall, centred.
   const u = step * 0.4
-  const fx = cx - 1.25 * u
-  const fy = cy - 2 * u
-  const letter = polyline(
-    [
-      { x: fx, y: fy },
-      { x: fx + 2.5 * u, y: fy },
-      { x: fx + 2.5 * u, y: fy + 0.8 * u },
-      { x: fx + 0.9 * u, y: fy + 0.8 * u },
-      { x: fx + 0.9 * u, y: fy + 1.6 * u },
-      { x: fx + 2 * u, y: fy + 1.6 * u },
-      { x: fx + 2 * u, y: fy + 2.4 * u },
-      { x: fx + 0.9 * u, y: fy + 2.4 * u },
-      { x: fx + 0.9 * u, y: fy + 4 * u },
-      { x: fx, y: fy + 4 * u }
-    ],
-    true
-  )
+  const letter = letterF(cx - 1.25 * u, cy - 2 * u, u)
   const root: FlatGroup = {
     type: 'group',
     id: 'test-pattern',
