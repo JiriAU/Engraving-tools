@@ -1,9 +1,10 @@
-import { Contrast, CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { Contrast, CupSoda, Hexagon, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
+import { PatternMakerTool } from '../tools/pattern-maker/PatternMakerTool'
 import { PhotoPrepTool } from '../tools/photo-prep/PhotoPrepTool'
 import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
@@ -39,6 +40,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Crop a photo, set its tone and turn it into dots, for the tumbler or as a PNG for flat work.',
     icon: Contrast,
     component: PhotoPrepTool
+  },
+  {
+    id: 'pattern-maker',
+    name: 'Pattern maker',
+    short: 'Pattern',
+    description: 'Honeycomb, scales, waves and other patterns that go right round a tumbler without a visible seam.',
+    icon: Hexagon,
+    component: PatternMakerTool
   },
   {
     id: 'cut-outline',

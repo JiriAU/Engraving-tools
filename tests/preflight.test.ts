@@ -296,6 +296,26 @@ describe('preflight: parts thinner than the laser draws', () => {
     expect(the(check(strips, { scaleAt: () => 0.5 }), 'thin').count).toBe(2)
   })
 
+  it('takes a part cut by the seam of a wrap as the whole it is on the tumbler', () => {
+    // a bar 1 wide that the seam cuts: 0.06 of it at the left edge of the artwork, the rest at the right edge
+    const cut = group(path([rect(0, 10, 0.06, 20)]), path([rect(99.06, 10, 0.94, 20)]))
+    expect(kinds(check(cut))).toEqual(['thin'])
+    expect(kinds(check(cut, { wrapWidth: 100 }))).toEqual([])
+    // the same sliver with nothing to meet it at the other edge is as thin as it looks
+    const alone = group(path([rect(0, 10, 0.06, 20)]), path([rect(40, 10, 5, 20)]))
+    expect(kinds(check(alone, { wrapWidth: 100 }))).toEqual(['thin'])
+    // and a thin line in the middle of a wrap is still found, once
+    const hair = group(path([rect(0, 10, 0.06, 20)]), path([rect(99.06, 10, 0.94, 20)]), path([rect(50, 0, 0.05, 30)]))
+    const found = the(check(hair, { wrapWidth: 100 }), 'thin')
+    expect(found.count).toBe(1)
+    expect(found.marks[0].every((p) => p.x > 49 && p.x < 51)).toBe(true)
+    // a thin line that lies right on the seam is found on its own side of it only
+    const onSeam = group(path([rect(0, 0, 0.05, 30)]), path([rect(30, 0, 10, 10)]))
+    const edge = the(check(onSeam, { wrapWidth: 100 }), 'thin')
+    expect(edge.count).toBe(1)
+    expect(edge.marks[0].every((p) => p.x > -1e-6 && p.x < 0.06)).toBe(true)
+  })
+
   it('does not take the cut between two bands for a thin part', () => {
     // one tall solid shape across all the bands
     const tall = group(path([rect(0, 0, 10, 100)]))

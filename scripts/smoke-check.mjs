@@ -931,8 +931,8 @@ try {
     // an earlier check left the design as a pattern; one photo is what is checked here
     ${RADIO('Design type', 'Logo')}.click()
     ${UNTIL(`document.querySelector('[title="sample photo.png"]')`)}
-    // the export section stops giving a pattern's drawn size once the logo is laid out
-    ${UNTIL(`!document.querySelector('section[data-section="tapered-tumbler.export"]').textContent.includes('SVG size after import')`)}
+    // the export section names the size as a logo's once the logo is laid out (a pattern's are its SVG and PNG size)
+    ${UNTIL(`document.querySelector('section[data-section="tapered-tumbler.export"]').textContent.includes('Size after import')`)}
     ${WAIT(600)}
     const artwork = !!document.querySelector('[title="sample photo.png"]')
     ${BUTTON('Save as PNG')}.click()
@@ -1075,6 +1075,66 @@ try {
     `${proof.kinds}; ${proof.clip}; ${clipShape}; ${clipFile?.length ?? 0} bytes`
   )
   await shot('tool-proof')
+
+  // The pattern maker: a honeycomb that fits round a whole number of times, saved as a file and handed to the tumbler as a wrap right round.
+  const pattern = await evaluate(`(async () => {
+    ${TOOL('Pattern')}
+    ${WAIT(500)}
+    ${RADIO('Sheet', 'Typed in')}.click()
+    ${RADIO('Pattern', 'Honeycomb')}.click()
+    ${RADIO('Made as', 'Shapes to engrave')}.click()
+    ${UNTIL(`${READOUT('Sheet')} === '250.0 × 120.0 mm' && document.querySelector('svg[aria-label="Pattern"] path')`)}
+    const sheet = ${READOUT('Sheet')}
+    const engraved = ${READOUT('Engraved')}
+    const walls = ${READOUT('Lines drawn')}
+    const fits = Array.from(document.querySelectorAll('section[data-section="pattern-maker.style"] p')).find((p) => p.textContent.includes('fit round'))?.textContent ?? ''
+    ${BUTTON('Save as SVG…')}.click()
+    ${UNTIL(`document.querySelector('[role="status"]')`)}
+    const saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    // every kind draws something, as shapes and as lines
+    const kinds = []
+    for (const kind of ['Scales', 'Waves', 'Chevrons', 'Contour lines', 'Cells', 'Dots', 'Guilloche']) {
+      ${RADIO('Pattern', '__KIND__').replace('"__KIND__"', 'kind')}.click()
+      ${WAIT(700)}
+      const filled = document.querySelectorAll('svg[aria-label="Pattern"] path[fill="#000000"]').length
+      ${RADIO('Made as', 'Lines to score')}.click()
+      ${WAIT(500)}
+      const scored = document.querySelectorAll('svg[aria-label="Pattern"] path[stroke="#0000ff"]').length
+      ${RADIO('Made as', 'Shapes to engrave')}.click()
+      if (filled > 0 && scored > 0) kinds.push(kind)
+    }
+    // contour lines for the tumbler as it is set: the sheet is one turn of it
+    ${RADIO('Pattern', 'Contour lines')}.click()
+    ${RADIO('Sheet', 'For the tumbler')}.click()
+    ${WAIT(900)}
+    const turn = ${READOUT('One turn by the band')}
+    ${BUTTON('Use on the tumbler')}.click()
+    ${UNTIL(`document.querySelector('[title="Contour lines pattern.svg"]')`)}
+    const artwork = !!document.querySelector('[title="Contour lines pattern.svg"]')
+    const design = document.querySelector('[role="radiogroup"][aria-label="Design type"] [aria-checked="true"]')?.textContent
+    ${UNTIL(`document.querySelector('svg[role="img"] path')`)}
+    // the artwork check has looked at it and finds nothing: what the seam cuts is whole on the tumbler
+    ${WAIT(4000)}
+    const check = document.querySelector('section[data-section="tapered-tumbler.check"] button[aria-expanded]')?.textContent.trim()
+    return JSON.stringify({ sheet, engraved, walls, fits, saved, kinds: kinds.length, turn, artwork, design, check })
+  })()`).then(JSON.parse)
+  const patternFile = existsSync(join(exportDir, 'honeycomb-250x120mm.svg')) ? readFileSync(join(exportDir, 'honeycomb-250x120mm.svg'), 'utf8') : ''
+  check(
+    'pattern maker draws a honeycomb that fits round, and every other pattern as shapes and as lines',
+    pattern.sheet === '250.0 × 120.0 mm' && /^\d+ % of the sheet$/.test(pattern.engraved) && pattern.walls === '0.80 mm' && /^\d+ fit round, each \d+\.\d+ mm wide\./.test(pattern.fits) && pattern.kinds === 7,
+    JSON.stringify(pattern)
+  )
+  check(
+    'its file is the size of the sheet, in the colour that is engraved',
+    pattern.saved === 'Saved honeycomb-250x120mm.svg' && patternFile.includes('width="250mm"') && patternFile.includes('height="120mm"') && patternFile.includes('fill="#000000"') && patternFile.includes('Its left edge carries on at its right edge.'),
+    `${pattern.saved}; ${patternFile.slice(0, 300)}`
+  )
+  check(
+    'the tumbler takes a pattern as a wrap right round, and the artwork check finds nothing in it',
+    /^\d+\.\d × \d+\.\d mm$/.test(pattern.turn) && pattern.artwork && pattern.design === 'Continuous wrap' && pattern.check === 'Artwork check',
+    JSON.stringify(pattern)
+  )
+  await shot('tool-pattern')
 
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {

@@ -131,7 +131,7 @@ A drawing program and a laser read a drawing differently. The check goes through
 - **Filled shapes that overlap**: a laser engraves every filled shape, whatever its colour and whatever lies on top, so the crossing burns twice, or in some laser programs not at all. A white shape drawn on a black one to make a hole is found this way. Each crossing is marked.
 - **A filled rectangle behind everything**: many programs save a white page with the drawing. The laser would engrave all of it.
 - **Filled shapes that are not closed**: the gap between the two ends is marked.
-- **Parts thinner than the laser's line**: measured on the tumbler. A logo and the shapes of a pattern keep their size, but a continuous wrap is smaller toward the narrow end, and a pattern's shapes can be made smaller by its random size. A neck between two wider parts, a long thin tongue and a shape too small on its own count; the point of a sharp corner does not, as every corner thins to nothing.
+- **Parts thinner than the laser's line**: measured on the tumbler. A logo and the shapes of a pattern keep their size, but a continuous wrap is smaller toward the narrow end, and a pattern's shapes can be made smaller by its random size. A neck between two wider parts, a long thin tongue and a shape too small on its own count; the point of a sharp corner does not, as every corner thins to nothing. In a continuous wrap the two side edges of the artwork meet on the tumbler, so a part that the seam cuts is measured whole.
 - **Pictures with too few pixels**: a picture under 150 pixels to the inch at its engraved size, or under half the image resolution of the file if that is lower.
 - **Lines**: a note, not a warning. A laser follows a line once along its middle, as a thin scored line; the width it is drawn at is not engraved. For a line of that width, turn it into an outline in the drawing program first.
 - **In the preview**: the warnings are marked in the flat preview, on the artwork and where it lands in the laser file. A place too small to see has a ring around it. Click a finding to see only its places.
@@ -166,6 +166,27 @@ A coating is either burned away or left, with nothing in between, so a photo is 
 - **Save a PNG for flat work**: black and white pixels only, written exactly as they were made, with the size in millimetres stored in the file.
 
 In xTool Studio, set the same lines per cm, choose the bitmap mode Grayscale, and do not scale or turn the picture. Studio has no setting that leaves a picture alone (its bitmap modes are Grayscale and six kinds of dots of its own); in Grayscale a black pixel gets full power and a white one none, which is what a picture of dots needs. Whether it then burns the dots one for one has not been checked on the machine yet: engrave a small piece first.
+
+## Pattern maker
+
+Patterns that go right round a tumbler without a visible seam. Each is made for one sheet, a rectangle as wide as one turn of the tumbler, and what leaves the sheet at its right edge carries on at its left edge, so the two ends meet on the tumbler.
+
+- **The patterns**: Honeycomb, Scales, Waves, Chevrons, Contour lines (as on a map), Cells (irregular, like cracked mud or a giraffe's coat), Dots and Guilloche (the woven bands on banknotes and watch dials).
+- **Size of the sheet**: "For the tumbler" takes one turn of the tumbler set in the tumbler tool, as wide and as high as a Continuous wrap of it, and follows when the tumbler or its margins change. "Typed in" is any size, for flat work or another program.
+- **A whole number fits round**: the size of a cell, scale, wave or zigzag is rounded so that a whole number fits once round, and the tool says how many and how wide each came out. Contour lines, cells and dots have no repeat; they are made on the rolled-up sheet, so they have no seam either.
+- **Keep it even down the tumbler**: a wrap is engraved smaller toward the narrow end of a tapered tumbler. With this on, the pattern is drawn larger there by as much, so its lines come out the same thickness, and its dots and rows the same size, all the way down. Honeycomb, scales and cells must still fit round, so their cells get smaller and only their lines are kept even.
+- **Sizes**: the size of the shapes, the thickness of the lines, and what each pattern has of its own: the distance between rows, the height of a wave, the lines in a band, round corners. "Variety" makes waves, cells, dots and guilloche less regular. "Pattern number" picks which of the endless irregular patterns is drawn: the same number gives the same pattern again, and "Another one" rolls a new one.
+- **Whole cells only**: honeycomb and cells leave out the cells that the top or bottom edge would cut, so the pattern ends in whole cells with an edge of its own. Switched off, the pattern runs to the edges and is cut straight there.
+- **Fade**: lines get thinner, or dots smaller, toward the top or the bottom, down to nothing at 100 %.
+- **The other way round**: a switch engraves the cells and leaves the walls, or engraves what lies between the lines or around the dots.
+- **Shapes to engrave or lines to score**: as shapes, lines have their thickness and are filled, and crossings are joined into one area so nothing burns twice. As lines to score, each line is drawn once along its middle in blue, as thin as the beam, which is much faster; walls between cells are drawn once, not once for each cell.
+- **Show the join in the middle**: moves the pattern half a turn in the preview, so the place where the edges meet is in front of you. Nothing in the file changes.
+- **Use on the tumbler**: the pattern becomes the artwork of the tumbler tool, as a Continuous wrap stretched to fill one turn exactly.
+- **Save as SVG**: at the size of the sheet in millimetres. In another program, place it at exactly that size.
+
+Where the top or bottom edge cuts a line at a flat angle, the long thin point it would leave is taken off, and so is the sliver of a line that only just reaches over the edge; neither could be engraved as drawn. A pattern of more than 20,000 shapes is refused.
+
+On the tumbler the two edges of the sheet meet when the artwork is stretched to the artboard of a Continuous wrap, as "Use on the tumbler" sets it. How well the ends meet on the machine depends on the rotary and on the diameters typed in: the seam test band shows it, and "Seam adjustment" in the tumbler tool adds or removes a little rotation. That has not been tried on a tumbler yet.
 
 ## Cut outline
 
@@ -314,6 +335,7 @@ src/renderer/src/core      calculations, no interface code
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
   preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
+  patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
   video/                   writing MP4 and WebM files around encoded video
 src/renderer/src/tools     one folder per tool
@@ -321,6 +343,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/preview/ the flat and 3D previews; stage.ts is the 3D tumbler apart from the window, shared with proof.ts
   tapered-tumbler/project* what a project file holds for this tool
   photo-prep/              photos cropped, adjusted and turned into dots
+  pattern-maker/           seamless patterns for a tumbler or a flat sheet
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   stencil-maker/           stencils with bridges for the islands

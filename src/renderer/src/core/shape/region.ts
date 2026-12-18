@@ -92,6 +92,18 @@ export function strokeRegion(points: Pt[], closed: boolean, width: number, round
   return inflatePathsD([points], width / 2, JoinType.Round, end, 2, PRECISION, tolerance)
 }
 
+/**
+ * The area that many lines of one width cover together, in one pass. Open and
+ * closed lines go in separate calls. Corners are round, or pointed up to twice
+ * the width and cut off beyond that.
+ */
+export function strokeAll(lines: Pt[][], closed: boolean, width: number, corners: 'round' | 'pointed' = 'round', roundCaps = true, tolerance = CURVE_TOLERANCE): Region {
+  const paths = lines.filter((points) => points.length >= 2)
+  if (!(width > 0) || paths.length === 0) return []
+  const end = closed ? EndType.Joined : roundCaps ? EndType.Round : EndType.Butt
+  return inflatePathsD(paths, width / 2, corners === 'pointed' ? JoinType.Miter : JoinType.Round, end, 4, PRECISION, tolerance)
+}
+
 /** Net area: holes count against it. */
 export function regionArea(region: Region): number {
   return Math.abs(region.reduce((a, ring) => a + areaD(ring), 0))

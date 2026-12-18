@@ -222,6 +222,19 @@ export function fitRing(ring: Ring, tolerance = FIT_TOLERANCE): Subpath {
   return { start: { ...pts[stops[0]] }, segs, closed: true }
 }
 
+/** An open run of points along a smooth line, as a few curves that stay within the tolerance of it. */
+export function fitLine(points: Pt[], tolerance = FIT_TOLERANCE): Subpath {
+  const pts = points.filter((p, i) => i === 0 || len(sub(p, points[i - 1])) > 1e-9)
+  const n = pts.length
+  if (n < 3) return { start: { ...pts[0] }, segs: pts.slice(1).map((p, i) => lineSeg(pts[i], p)), closed: false }
+  // the direction at each end, read off the first and the last three points
+  const t1 = unit(sub(mul(pts[1], 4), add(mul(pts[0], 3), pts[2])))
+  const t2 = unit(sub(mul(pts[n - 2], 4), add(mul(pts[n - 1], 3), pts[n - 3])))
+  const cubics: CubicPts[] = []
+  fit(pts, 0, n - 1, t1, t2, tolerance, cubics)
+  return { start: { ...pts[0] }, segs: cubics.map(toSeg), closed: false }
+}
+
 /** Every ring of a region as curves, for drawing and saving. */
 export function regionToCurves(region: Region, tolerance = FIT_TOLERANCE): Subpath[] {
   return region.filter((ring) => ring.length >= 3).map((ring) => fitRing(ring, tolerance))

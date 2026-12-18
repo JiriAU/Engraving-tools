@@ -57,6 +57,12 @@ export interface PreflightOptions {
   scaleAt?: ((x: number, y: number) => number) | null
   /** the pixels of a picture, when they are known */
   pixelsOf?: (image: FlatImage) => { width: number; height: number } | null
+  /**
+   * For artwork that goes right round a tumbler: its width. The left edge (x = 0)
+   * carries on at the right edge, so a part that is thin only because that edge
+   * cuts it is whole on the tumbler, and is not reported.
+   */
+  wrapWidth?: number
 }
 
 /** A finding lists no more places than this; its count is still the full number. */
@@ -278,6 +284,21 @@ function findThin(fills: Region, minLine: number, scaleAt: PreflightOptions['sca
 
 const outerOf = (piece: Region): Pt[] => piece[0]
 
+/**
+ * The filled area of a wrap with a strip of what lies at one edge added beyond
+ * the other, as it is on the tumbler, where the two edges meet.
+ */
+function acrossJoin(fills: Region, wrapWidth: number, strip: number): Region {
+  const box = regionBounds(fills)
+  if (!box) return fills
+  const rect = (x: number): Region => [boxRing({ x, y: box.y - 1, width: strip, height: box.height + 2 })]
+  const moved = (region: Region, dx: number): Region => region.map((ring) => ring.map((p) => ({ x: p.x + dx, y: p.y })))
+  const atLeft = overlap(fills, rect(0))
+  const atRight = overlap(fills, rect(wrapWidth - strip))
+  if (atLeft.length === 0 && atRight.length === 0) return fills
+  return unite(fills, moved(atLeft, wrapWidth), moved(atRight, -wrapWidth))
+}
+
 export function preflight(group: FlatGroup, options: PreflightOptions): Preflight {
   const minLine = options.minLine > 0 ? options.minLine : 0.1
   const nodes = leaves(group)
@@ -384,8 +405,16 @@ export function preflight(group: FlatGroup, options: PreflightOptions): Prefligh
 
   // 7. Parts thinner than the laser's line, at the size they have on the tumbler.
   if (regions.length > 0) {
-    const thin = findThin(unite(...regions.map((r) => r.region)), minLine, options.scaleAt)
-    add('thin', 'warn', thin.places.length, thin.places.map(outerOf), { narrowest: minLine, ...(Math.abs(thin.scale - 1) > 0.03 ? { scale: thin.scale } : {}) })
+    const fills = unite(...regions.map((r) => r.region))
+    const wrap = options.wrapWidth !== undefined && options.wrapWidth > 0 ? options.wrapWidth : 0
+    const thin = findThin(wrap > 0 ? acrossJoin(fills, wrap, Math.min(wrap / 4, 2 + 20 * minLine)) : fills, minLine, options.scaleAt)
+    let places = thin.places
+    if (wrap > 0) {
+      // what was found in the strips added beyond the edges belongs to the other edge, where it is found too
+      const sheet: Region = [boxRing({ x: 0, y: -1e6, width: wrap, height: 2e6 })]
+      places = places.map((piece) => overlap(piece, sheet)).filter((piece) => regionArea(piece) > 0.2 * minLine * minLine)
+    }
+    add('thin', 'warn', places.length, places.map(outerOf), { narrowest: minLine, ...(Math.abs(thin.scale - 1) > 0.03 ? { scale: thin.scale } : {}) })
   }
 
   return { findings: ORDER.flatMap((k) => found.get(k) ?? []), partial: false }

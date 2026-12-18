@@ -341,7 +341,9 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       return decoded ? { width: decoded.width, height: decoded.height } : null
     }
     try {
-      return preflight(checked.placed, { minLine, dpi: pngDpi, scaleAt, pixelsOf })
+      // a wrap right round meets itself at the seam: what the seam cuts is whole on the tumbler
+      const wrapWidth = layout.variant === 'continuous' ? layout.designW : undefined
+      return preflight(checked.placed, { minLine, dpi: pngDpi, scaleAt, pixelsOf, wrapWidth })
     } catch {
       // artwork the check cannot read is not a reason to stop: it is saved as before
       return null
