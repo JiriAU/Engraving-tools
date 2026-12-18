@@ -3,6 +3,7 @@ import type { Pt, Subpath } from '../src/renderer/src/core/bezier/cubic'
 import { type LayoutInput, computeLayout, surfaceScale } from '../src/renderer/src/core/geometry'
 import { type Finding, type FindingKind, IMAGE_DPI, MAX_MARKS, preflight, thinDetails, warningCount } from '../src/renderer/src/core/preflight/preflight'
 import { doubled, regionArea, regionBounds } from '../src/renderer/src/core/shape/region'
+import { ellipsePath } from '../src/renderer/src/core/svg/shapes'
 import type { FlatGroup, FlatImage, FlatPath } from '../src/renderer/src/core/svg/types'
 import { FINDING_KINDS, describeFinding } from '../src/renderer/src/tools/tapered-tumbler/preflightText'
 import { unitInfo } from '../src/renderer/src/tools/tapered-tumbler/units'
@@ -294,6 +295,17 @@ describe('preflight: parts thinner than the laser draws', () => {
     expect(the(check(strips, { scaleAt: widening }), 'thin').marks[0].every((p) => p.y < 10)).toBe(true)
     // everything half size: both
     expect(the(check(strips, { scaleAt: () => 0.5 }), 'thin').count).toBe(2)
+  })
+
+  it('tells a curved line just over the laser\'s width from one just under it', () => {
+    // a ring 20 across: curves are followed closely enough to measure a tenth of a millimetre to a hundredth
+    const ring = (thick: number): FlatGroup => group(path([...ellipsePath(30, 30, 10 + thick / 2, 10 + thick / 2), ...ellipsePath(30, 30, 10 - thick / 2, 10 - thick / 2)], { fillRule: 'evenodd' }))
+    expect(kinds(check(ring(0.11)))).toEqual([])
+    expect(kinds(check(ring(0.09)))).toEqual(['thin'])
+    // and a smaller one, where a curve bends most
+    const small = (thick: number): FlatGroup => group(path([...ellipsePath(30, 30, 1 + thick / 2, 1 + thick / 2), ...ellipsePath(30, 30, 1 - thick / 2, 1 - thick / 2)], { fillRule: 'evenodd' }))
+    expect(kinds(check(small(0.11)))).toEqual([])
+    expect(kinds(check(small(0.09)))).toEqual(['thin'])
   })
 
   it('takes a part cut by the seam of a wrap as the whole it is on the tumbler', () => {

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { LINE_ART_DEFAULTS, LINE_ART_STYLES, type LineArtLook, type LineArtStyle } from '../../core/lineart'
 import { type Crop, WHOLE } from '../../core/raster/crop'
 import type { DitherKind } from '../../core/raster/dither'
 
@@ -43,6 +44,12 @@ export interface PhotoSettings {
   angle: number
   /** the colours the result is shown in */
   colours: 'tumbler' | 'plain'
+  /** what the photo is turned into: a picture of dots, or a drawing of dots and lines */
+  make: 'dots' | 'lineart'
+  /** line art: the kind of marks */
+  style: LineArtStyle
+  /** line art: the settings of every kind, each kept while another is tried */
+  looks: Record<LineArtStyle, LineArtLook>
 }
 
 export const PHOTO_DEFAULTS: PhotoSettings = {
@@ -58,7 +65,10 @@ export const PHOTO_DEFAULTS: PhotoSettings = {
   dots: 'floyd',
   spacing: 0.5,
   angle: 45,
-  colours: 'tumbler'
+  colours: 'tumbler',
+  make: 'dots',
+  style: 'halftone',
+  looks: LINE_ART_DEFAULTS
 }
 
 /** The tone settings as they start, for putting them back. */
@@ -70,13 +80,39 @@ export const PLAIN: Pick<PhotoSettings, 'black' | 'white' | 'brightness' | 'cont
   sharpen: PHOTO_DEFAULTS.sharpen
 }
 
-export const usePhotoSettings = create<PhotoSettings & { patch(p: Partial<PhotoSettings>): void }>()(
+interface PhotoActions {
+  patch(p: Partial<PhotoSettings>): void
+  /** change the settings of the kind of line art that is chosen */
+  patchLook(p: Partial<LineArtLook>): void
+  /** put them back to what they start as */
+  resetLook(): void
+}
+
+export const usePhotoSettings = create<PhotoSettings & PhotoActions>()(
   persist(
     (set) => ({
       ...PHOTO_DEFAULTS,
-      patch: (p) => set(p)
+      patch: (p) => set(p),
+      patchLook: (p) => set((s) => ({ looks: { ...s.looks, [s.style]: { ...s.looks[s.style], ...p } } })),
+      resetLook: () => set((s) => ({ looks: { ...s.looks, [s.style]: LINE_ART_DEFAULTS[s.style] } }))
     }),
-    { name: 'engraving-tools:photo-prep', version: 1 }
+    {
+      name: 'engraving-tools:photo-prep',
+      version: 1,
+      // settings saved before line art was there have none of its own: they get the ones it starts with
+      merge: (saved, current) => {
+        const kept = (saved ?? {}) as Partial<PhotoSettings>
+        const looks = { ...LINE_ART_DEFAULTS }
+        for (const style of LINE_ART_STYLES) looks[style] = { ...LINE_ART_DEFAULTS[style], ...(kept.looks?.[style] ?? {}) }
+        return {
+          ...current,
+          ...kept,
+          make: kept.make === 'lineart' ? 'lineart' : 'dots',
+          style: LINE_ART_STYLES.includes(kept.style as LineArtStyle) ? (kept.style as LineArtStyle) : current.style,
+          looks
+        }
+      }
+    }
   )
 )
 

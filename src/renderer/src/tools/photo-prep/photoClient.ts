@@ -1,3 +1,4 @@
+import type { LineArt, LineArtSettings } from '../../core/lineart'
 import type { Dots } from '../../core/raster/dither'
 import type { Sharpen, Tone } from '../../core/raster/grey'
 import type { PhotoRequest, PhotoResponse } from './workers/photo.worker'
@@ -62,35 +63,55 @@ export function setSource(data: Uint8ClampedArray, width: number, height: number
   getWorker().postMessage({ type: 'source', version, data, width, height } satisfies PhotoRequest, [data.buffer])
 }
 
-// One request is worked on at a time and only the newest one waits. A slider that is dragged
-// asks many times a second; answers to questions nobody is waiting for any more are skipped.
-let busy = false
-let next: { job: PhotoJob; resolve: (r: PhotoResult | null) => void; reject: (e: Error) => void } | null = null
-
-function pump(): void {
-  if (busy || !next) return
-  const { job, resolve, reject } = next
-  next = null
-  busy = true
-  ask({ type: 'render', ...job })
-    .then((r) => {
-      // an answer about a photo that has been replaced since is of no use
-      resolve(r.kind === 'render' && r.version === version ? { pixels: r.pixels, width: r.width, height: r.height, inked: r.inked } : null)
-    }, reject)
-    .finally(() => {
-      busy = false
+/**
+ * One request of a kind is worked on at a time and only the newest one waits. A slider that is
+ * dragged asks many times a second; answers to questions nobody is waiting for any more are skipped.
+ * The answer is null when a newer request has overtaken this one.
+ */
+function newestOnly<J, R>(work: (job: J) => Promise<R | null>): (job: J) => Promise<R | null> {
+  let busy = false
+  let next: { job: J; resolve: (r: R | null) => void; reject: (e: Error) => void } | null = null
+  const pump = (): void => {
+    if (busy || !next) return
+    const { job, resolve, reject } = next
+    next = null
+    busy = true
+    work(job)
+      .then(resolve, reject)
+      .finally(() => {
+        busy = false
+        pump()
+      })
+  }
+  return (job) =>
+    new Promise((resolve, reject) => {
+      next?.resolve(null)
+      next = { job, resolve, reject }
       pump()
     })
 }
 
 /** The photo with these settings. Resolves to null when a newer request has overtaken this one. */
-export function render(job: PhotoJob): Promise<PhotoResult | null> {
-  return new Promise((resolve, reject) => {
-    next?.resolve(null)
-    next = { job, resolve, reject }
-    pump()
-  })
+export const render = newestOnly<PhotoJob, PhotoResult>(async (job) => {
+  const r = await ask({ type: 'render', ...job })
+  // an answer about a photo that has been replaced since is of no use
+  return r.kind === 'render' && r.version === version ? { pixels: r.pixels, width: r.width, height: r.height, inked: r.inked } : null
+})
+
+/** What line art is made from: the photo's tone, the size it is engraved at, and the marks. */
+export interface MarksJob {
+  tone: Tone
+  sharpen: Sharpen
+  widthMm: number
+  heightMm: number
+  settings: LineArtSettings
 }
+
+/** The photo as line art. Resolves to null when a newer request has overtaken this one. */
+export const marks = newestOnly<MarksJob, LineArt>(async (job) => {
+  const r = await ask({ type: 'marks', ...job })
+  return r.kind === 'marks' && r.version === version ? r.art : null
+})
 
 /** Black and white points that use the photo's whole range. */
 export async function findLevels(): Promise<{ black: number; white: number }> {

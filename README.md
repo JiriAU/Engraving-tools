@@ -154,7 +154,7 @@ The preview keeps the place it is looked at from when you go to the flat view an
 
 ## Photo prep
 
-A coating is either burned away or left, with nothing in between, so a photo is engraved as dots: many where it is dark, few where it is light. This tool crops a photo, sets its tone and turns it into dots, for the tumbler tool or as a PNG for flat work.
+A coating is either burned away or left, with nothing in between, so a photo is engraved as dots: many where it is dark, few where it is light. This tool crops a photo, sets its tone and turns it into dots, for the tumbler tool or as a PNG for flat work. It can also draw the photo as line art: dots, lines or a spiral as shapes in an SVG.
 
 - **Crop and size**: the Crop view shows the whole photo with a frame around the part that is kept. Drag the frame to move it and its handles to change it, or hold it to a shape such as a square. Give the width the photo is engraved at; the height follows.
 - **Lines per cm**: the photo gets one row of pixels for each engraved line. The same number has to be set in the laser program, or it scales the picture and the dots smear into greys.
@@ -166,6 +166,22 @@ A coating is either burned away or left, with nothing in between, so a photo is 
 - **Save a PNG for flat work**: black and white pixels only, written exactly as they were made, with the size in millimetres stored in the file.
 
 In xTool Studio, set the same lines per cm, choose the bitmap mode Grayscale, and do not scale or turn the picture. Studio has no setting that leaves a picture alone (its bitmap modes are Grayscale and six kinds of dots of its own); in Grayscale a black pixel gets full power and a white one none, which is what a picture of dots needs. Whether it then burns the dots one for one has not been checked on the machine yet: engrave a small piece first.
+
+### Line art
+
+The same photo, with the same crop and tone, drawn as marks instead of pixels: choose "Line art" under "Dots or lines". The marks are shapes in an SVG, so they stay sharp at any size and the tumbler tool warps them as it does any drawing. Every mark is a filled shape, since a laser engraves filled shapes; a line whose thickness changes is one closed outline.
+
+- **Halftone dots**: round dots in rows, small where little is engraved and large where much is. The area of a dot follows the photo. Set the spacing, the angle of the rows and how much of the spacing the largest dot takes.
+- **Hatch lines**: lines side by side that swell where much is engraved and stop where nothing is.
+- **Crosshatch**: lines in one direction for the light greys, a second direction across them for darker ones, then a third and a fourth. Where lines cross they are joined into one shape, so nothing is engraved twice.
+- **Spiral**: one line that winds outwards from the middle and swells where much is engraved. It fills the circle that fits in the picture and is never broken; "Go on into the corners" fills the whole picture, with the outer turns cut by its edge.
+- **Stipple**: dots of one size, close together where much is engraved and far apart where little is, spread evenly without lining up. "Pattern number" scatters them another way.
+- **The laser's line**: no mark is thinner than a tenth over "Smallest line the laser draws" (in Settings, 0.1 mm to begin with). Dots that would be smaller are left out and lines stop, so the lightest parts stay clear; only the spiral stays whole, at that thinnest width.
+- **How much there is**: the tool counts the marks and the curves in the file, and says what share of the area is engraved. More than 30,000 dots are not made: halftone asks for a wider spacing, and stipple makes 30,000 and says the dark parts come out too light. A file with tens of thousands of curves is slow to warp and may be slow to open in a laser program.
+- **Use on the tumbler**: the line art becomes the artwork of the tumbler tool as a logo of the size it was made for, so its marks keep their thickness. Made smaller there, the thinnest marks get thinner than the laser draws, and the artwork check says so.
+- **Save as SVG**: at the size the photo is engraved at. Scaling it in another program changes how thick its marks are.
+
+How xTool Studio copes with a file of many thousands of small shapes has not been tried: open one of each kind there before relying on it.
 
 ## Pattern maker
 
@@ -334,6 +350,7 @@ src/renderer/src/core      calculations, no interface code
   settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
+  lineart/                 a photo as vector marks: halftone dots, hatch, crosshatch, a spiral, stipple
   preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
   patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
@@ -342,7 +359,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/preview/ the flat and 3D previews; stage.ts is the 3D tumbler apart from the window, shared with proof.ts
   tapered-tumbler/project* what a project file holds for this tool
-  photo-prep/              photos cropped, adjusted and turned into dots
+  photo-prep/              photos cropped, adjusted and turned into dots or into line art
   pattern-maker/           seamless patterns for a tumbler or a flat sheet
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf

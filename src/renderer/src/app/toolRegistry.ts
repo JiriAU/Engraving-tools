@@ -37,7 +37,7 @@ export const TOOLS: ToolDefinition[] = [
     id: 'photo-prep',
     name: 'Photo prep',
     short: 'Photo',
-    description: 'Crop a photo, set its tone and turn it into dots, for the tumbler or as a PNG for flat work.',
+    description: 'Crop a photo, set its tone and turn it into dots, or into line art of dots, lines or a spiral, for the tumbler or for flat work.',
     icon: Contrast,
     component: PhotoPrepTool
   },

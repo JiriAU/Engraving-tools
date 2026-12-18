@@ -13,7 +13,7 @@
  */
 
 import type { Pt, Subpath } from '../bezier/cubic'
-import { type Region, doubled, grow, overlap, piecesOf, regionArea, regionBounds, regionOf, subtract, unite } from '../shape/region'
+import { CURVE_TOLERANCE, type Region, doubled, grow, overlap, piecesOf, regionArea, regionBounds, regionOf, subtract, unite } from '../shape/region'
 import { applyMatrix } from '../svg/transform'
 import type { FlatGroup, FlatImage, FlatNode, FlatPath, Rect } from '../svg/types'
 
@@ -378,7 +378,9 @@ export function preflight(group: FlatGroup, options: PreflightOptions): Prefligh
   const fills = paths.filter(filled)
   const segments = fills.reduce((n, p) => n + p.subpaths.reduce((m, sp) => m + sp.segs.length, 0), 0)
   if (fills.length === 0 || segments > MAX_SEGMENTS) return { findings: ORDER.flatMap((k) => found.get(k) ?? []), partial: fills.length > 0 }
-  let regions = fills.map((n) => ({ node: n, region: regionOf(n.subpaths, n.style.fillRule) })).filter((r) => r.region.length > 0)
+  // Curves are followed closely enough to tell a line just over the laser's width from one just under it.
+  const closely = Math.min(CURVE_TOLERANCE, minLine / 25)
+  let regions = fills.map((n) => ({ node: n, region: regionOf(n.subpaths, n.style.fillRule, closely) })).filter((r) => r.region.length > 0)
 
   // 5. A filled rectangle behind the whole design would be engraved from edge to edge.
   if (all && regions.length + lines.length + images.length > 1) {

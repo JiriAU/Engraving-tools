@@ -28,6 +28,8 @@ export function FlatPreview(props: {
   legend?: ReactNode
   /** replaces the line about zooming in the bottom-left corner */
   hint?: string
+  /** the colour of the sheet the drawing lies on, where it is not the usual paper */
+  paper?: string
   /** a click on the drawing that was not a drag, at this place in the drawing's millimetres */
   onPick?: (p: { x: number; y: number }) => void
   /** asked where a drag starts: answer true to take the drag, and the view stays where it is */
@@ -126,7 +128,7 @@ export function FlatPreview(props: {
             {props.caption}
           </text>
         )}
-        <rect x={bounds.x - margin} y={bounds.y - margin} width={bounds.width + 2 * margin} height={bounds.height + 2 * margin} fill={PAPER} />
+        <rect x={bounds.x - margin} y={bounds.y - margin} width={bounds.width + 2 * margin} height={bounds.height + 2 * margin} fill={props.paper ?? PAPER} />
         <g dangerouslySetInnerHTML={{ __html: markup }} />
       </svg>
       <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">{props.hint ?? 'Scroll to zoom · drag to move · double-click to fit'}</div>

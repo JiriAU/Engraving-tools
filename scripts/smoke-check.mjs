@@ -1076,6 +1076,68 @@ try {
   )
   await shot('tool-proof')
 
+  // Line art: the same photo drawn as dots, lines and a spiral, saved as an SVG, and handed to the tumbler as a logo of its own size.
+  const ART_READY = `(() => { const t = document.querySelector('[data-photo-size]')?.textContent ?? 'working'; return !t.includes('working') && /dot|line|piece/.test(t) })()`
+  const lineArt = await evaluate(`(async () => {
+    ${TOOL('Photo')}
+    ${WAIT(500)}
+    ${RADIO('Engraved as', 'Line art')}.click()
+    ${WAIT(400)}
+    const seen = {}
+    for (const style of ['halftone', 'crosshatch', 'spiral', 'stipple', 'hatch']) {
+      const select = document.querySelector('select[aria-label="Style"]')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, style)
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      ${WAIT(500)}
+      ${UNTIL(ART_READY)}
+      ${WAIT(300)}
+      seen[style] = (document.querySelector('[data-photo-size]')?.textContent ?? '') + ' / ' + document.querySelectorAll('svg[aria-label="The photo as line art"] path').length
+    }
+    const curves = ${READOUT('Curves in the file')}
+    ${BUTTON('Save as SVG…')}.click()
+    ${UNTIL(`document.querySelector('[role="status"]')`)}
+    const saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    ${BUTTON('Use on the tumbler')}.click()
+    ${UNTIL(`document.querySelector('[title="sample photo hatch lines.svg"]')`)}
+    const artwork = !!document.querySelector('[title="sample photo hatch lines.svg"]')
+    ${UNTIL(`document.querySelector('section[data-section="tapered-tumbler.export"]').textContent.includes('Size after import')`)}
+    const design = document.querySelector('[role="radiogroup"][aria-label="Design type"] [aria-checked="true"]')?.textContent
+    const size = document.querySelector('section[data-section="tapered-tumbler.design"]').textContent.includes('80.0 × 60.0 mm')
+    // the artwork check has looked at it: every line is thick enough for the laser
+    ${WAIT(4000)}
+    const check = document.querySelector('section[data-section="tapered-tumbler.check"] button[aria-expanded]')?.textContent.trim()
+    // back to a picture of dots, as the photo tool starts
+    ${TOOL('Photo')}
+    ${WAIT(400)}
+    ${RADIO('Engraved as', 'A picture of dots')}.click()
+    ${WAIT(400)}
+    ${TOOL('Tumbler')}
+    ${WAIT(400)}
+    return JSON.stringify({ seen, curves, saved, artwork, design, size, check })
+  })()`).then(JSON.parse)
+  const artFile = existsSync(join(exportDir, 'sample photo hatch lines.svg')) ? readFileSync(join(exportDir, 'sample photo hatch lines.svg'), 'utf8') : ''
+  check(
+    'line art draws the photo as halftone dots, hatch, crosshatch, a spiral and stipple',
+    /^80\.0 × 60\.0 mm · [\d,]+ dots \/ 1$/.test(lineArt.seen.halftone) &&
+      /^80\.0 × 60\.0 mm · [\d,]+ lines \/ 1$/.test(lineArt.seen.hatch) &&
+      /^80\.0 × 60\.0 mm · [\d,]+ lines \/ 1$/.test(lineArt.seen.crosshatch) &&
+      lineArt.seen.spiral === '80.0 × 60.0 mm · one unbroken line / 1' &&
+      /^80\.0 × 60\.0 mm · [\d,]+ dots \/ 1$/.test(lineArt.seen.stipple) &&
+      /^[\d,]+$/.test(lineArt.curves),
+    JSON.stringify(lineArt.seen)
+  )
+  check(
+    'its file is a drawing of the size the photo is engraved at, all filled shapes',
+    lineArt.saved === 'Saved sample photo hatch lines.svg' && artFile.includes('width="80mm"') && artFile.includes('height="60mm"') && artFile.includes('fill="#000000"') && !artFile.includes('<image') && !/stroke="#/.test(artFile),
+    `${lineArt.saved}; ${artFile.slice(0, 240)}`
+  )
+  check(
+    'the tumbler takes line art as a logo of that size, and the artwork check finds nothing in it',
+    lineArt.artwork && lineArt.design === 'Logo' && lineArt.size && lineArt.check === 'Artwork check',
+    JSON.stringify({ ...lineArt, seen: undefined })
+  )
+  await shot('tool-line-art')
+
   // The pattern maker: a honeycomb that fits round a whole number of times, saved as a file and handed to the tumbler as a wrap right round.
   const pattern = await evaluate(`(async () => {
     ${TOOL('Pattern')}
