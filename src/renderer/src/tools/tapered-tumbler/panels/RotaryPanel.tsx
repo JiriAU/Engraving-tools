@@ -173,7 +173,7 @@ export function RotaryPanel(): ReactNode {
         <>
           <Note>
             On rollers the tumbler turns at the speed of the place where it sits on the driven wheels. A tapered tumbler
-            also slips a little, so measure it once with a test line for the best result.
+            also slips a little, so measure it once with a test band for the best result.
           </Note>
           <Field label="Diameter from">
             <Select

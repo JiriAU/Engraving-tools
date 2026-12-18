@@ -8,6 +8,7 @@
 // recent projects of the person using this computer are never read or changed.
 //
 // Run with: npm run smoke            (builds first, then checks the app in out/)
+//           on Linux without a screen: xvfb-run -a npm run smoke
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -18,13 +19,18 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const port = 9333
 const packaged = process.argv[2]
-const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dist/electron.exe')
+const windows = process.platform === 'win32'
+const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dist', windows ? 'electron.exe' : 'electron')
+// Elsewhere than Windows the check usually runs in a container: Chromium's sandbox cannot start
+// there and there is no graphics card, so the 3D preview is drawn in software.
+const container = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const work = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 const profile = join(work, 'profile')
 // A window that is covered or minimised has its timers slowed to one a second, which makes the
 // waits below take many times longer; the three switches keep it running at full speed.
 const args = [
   ...(packaged ? [] : ['.']),
+  ...(windows ? [] : container),
   `--user-data-dir=${profile}`,
   `--remote-debugging-port=${port}`,
   '--disable-background-timer-throttling',
@@ -120,6 +126,11 @@ async function connect() {
 
 /** Ask the window to close, as its X button and Alt+F4 do. window.close() from the page is not the same: it is not asked about. */
 function pressClose() {
+  if (!windows) {
+    // Electron answers this signal by asking every window to close, which the window may still refuse.
+    app.kill('SIGTERM')
+    return Promise.resolve()
+  }
   return new Promise((done) => {
     spawn('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`], { stdio: 'ignore' }).on('exit', done)
   })
@@ -226,6 +237,19 @@ try {
     return !!save && !save.disabled
   })()`)
   check('export is ready to save', ready)
+
+  const band = await evaluate(`(async () => {
+    const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+    ${RADIO('Rotary type', 'Roller')}.click()
+    ${WAIT(300)}
+    button('Check it with a test band…')?.click()
+    ${WAIT(300)}
+    const offered = !!button('Save test band') && document.body.textContent.includes('Pointer reads')
+    ${RADIO('Rotary type', 'Chuck')}.click()
+    ${WAIT(300)}
+    return offered
+  })()`)
+  check('roller rotary offers the seam test band', band)
 
   // Pattern wrap: the image loaded above becomes the shape that is repeated. The count the app
   // states is the reference. A copy cut at the seam is drawn as two groups, the second with

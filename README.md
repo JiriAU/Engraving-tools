@@ -12,6 +12,7 @@ npm run dev        start the app with live reload
 npm test           run the unit tests
 npm run typecheck  check types
 npm run smoke      build, start the app and check it end to end (in a profile of its own; your settings are not touched)
+                   (on Linux without a screen: xvfb-run -a npm run smoke)
 npm run dist       build the installer and portable exe into dist/
 ```
 
