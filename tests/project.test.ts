@@ -30,6 +30,7 @@ function worked(): Settings {
   s.machine = { ...s.machine, dRefMode: 'at', dRefAt: 35, tiltMode: 'none' }
   s.artworkFit = 'stretch'
   s.artworkBox = 'content'
+  s.names = { ...s.names, enabled: true, list: 'Anna\nBen | Best man', fontId: 'installed:Arial-BoldMT', fontLabel: 'Arial Bold', capHeight: 8, dy: 12, rule: 'wider', shown: 1 }
   s.view = { ...s.view, tab: '3d', bodyColor: '#aa0000', graphicColor: '#ffffff' }
   return s
 }
@@ -114,7 +115,7 @@ describe('tumbler project', () => {
     const data = writeProjectData(worked(), [])
     const saved = JSON.stringify(data)
     expect(Object.keys(data.settings).sort()).toEqual(
-      ['artworkBox', 'artworkFit', 'colours', 'continuous', 'logo', 'machine', 'pattern', 'profile', 'rotary', 'variant'].sort()
+      ['artworkBox', 'artworkFit', 'colours', 'continuous', 'logo', 'machine', 'names', 'pattern', 'profile', 'rotary', 'variant'].sort()
     )
     expect(data.settings.colours).toEqual({ body: '#aa0000', graphic: '#ffffff' })
     for (const appSetting of ['units', 'measure', 'shimSpan', 'pngDpi', 'designDpi', 'mirror', '"rim"', 'showFrame']) {
@@ -196,7 +197,22 @@ describe('tumbler project', () => {
       if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, nonsense(v)]))
       return value
     }
-    expect(readProjectSettings(nonsense(BLANK_PROJECT), SETTINGS_VERSION)).toEqual(BLANK_PROJECT)
+    // what is typed, and the font that was picked, is text of its own and is kept as it is
+    const typed = { list: 'no-such-word', fontId: 'no-such-word', fontLabel: 'no-such-word', second: 'no-such-word' }
+    expect(readProjectSettings(nonsense(BLANK_PROJECT), SETTINGS_VERSION)).toEqual({ ...BLANK_PROJECT, names: { ...BLANK_PROJECT.names, ...typed } })
+  })
+
+  it('holds the names in bulk with the job, but not which name the preview shows', () => {
+    const s = worked()
+    const data = JSON.parse(JSON.stringify(writeProjectData(s, [])))
+    expect(data.settings.names).toEqual({ ...DEFAULTS.names, enabled: true, list: 'Anna\nBen | Best man', fontId: 'installed:Arial-BoldMT', fontLabel: 'Arial Bold', capHeight: 8, dy: 12, rule: 'wider', shown: undefined })
+    expect('shown' in data.settings.names).toBe(false)
+    const back = settingsFromProject(readProjectData(data).settings, DEFAULTS.view)
+    expect(back.names).toEqual({ ...s.names, shown: 0 })
+    // a project from before there were names opens with them switched off
+    const { names: _names, ...older } = data.settings
+    expect(readProjectSettings(older, SETTINGS_VERSION).names).toEqual(BLANK_PROJECT.names)
+    expect(BLANK_PROJECT.names.enabled).toBe(false)
   })
 
   it('keeps a valid list of sections and replaces one that is too short', () => {

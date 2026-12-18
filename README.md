@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The others draw a cut line around artwork, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others draw a cut line around artwork, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
 
 ## Run it
 
@@ -66,6 +66,7 @@ Right panel:
 
 - **Artwork**: open an SVG, PNG or JPG. It is fitted to the artwork size given under Design. Convert text to outlines first. A pattern takes any number of files, one shape each.
   "Make a QR code" makes the artwork instead: a link, some text or Wi-Fi details as a QR code, placed like a logo. Touching squares are merged into single shapes. By default the background is engraved and the squares stay coated, which suits dark coatings that engrave light. The panel warns when the squares get too small to engrave cleanly or the code reaches too far round the tumbler to scan. What the code says is not kept in the settings; a project saved with a code holds the finished code as its artwork.
+- **Names in bulk** (folded away at first): the same job once per name from a list. See "Names in bulk" below.
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
 
@@ -90,6 +91,20 @@ Without artwork the app shows a test grid, or for a pattern a test shape. Engrav
 The envelope frame, under "Distort it in Illustrator instead" at the end of Export, is the distorted outline for Illustrator's Object > Envelope Distort > Make with Top Object, for when you would rather distort there.
 
 The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. They are saved with the project. Images keep their own colours.
+
+### Names in bulk
+
+Personalised cups are the same job repeated with one word changed. Under Names in bulk, in the right panel, switch on "Add a name from a list" and type, paste or load the names, one per line. Every name is set in the font you pick, placed on the artwork area, and distorted like any other artwork. Export then saves one file per name into a folder you choose, each file named after its name. Every file has the same size and the same tumbler and rotary settings.
+
+- **Artwork behind the name**: whatever is open under Artwork (a frame, a logo) is in every file, with the name on top. With no artwork, the files hold the name only.
+- **Fonts**: the fonts installed on the computer are listed, and "Add a font file" takes a .ttf, .otf, .ttc, .woff or .woff2 file. Added fonts are kept in `fonts.json` in the app's user data folder, so a job opens again later without the file. Kerning, ligatures and the joining forms of script fonts are applied.
+- **Welded letters**: the outlines of a name are merged into one clean shape. In script fonts each letter runs into the next, and without this some laser software leaves the overlaps unengraved.
+- **Size**: the letter height is the height of a capital letter on the tumbler. Names wider than the widest allowed are either shrunk to fit or keep their height and run wider; the section says which names are affected and how small the smallest letters get.
+- **Second line**: a line under every name (a date, a title), or one for a single name, written after a `|` or a tab on that name's line. Two spreadsheet columns paste in that way. A .csv file loads the same way: first column the name, second column its second line.
+- **Position**: the name sits in the middle of the artwork area; "Move right" and "Move down" shift it.
+- **Checks**: the preview shows any name from the list, with a shortcut to the longest. The section warns about letters the font has no shape for, and names that reach outside the artwork area.
+
+The list and the font choice are saved with the project; the outlines are made again from them. Text is straight for now, not on an arc. Names go on a logo or a continuous wrap, not on a pattern wrap.
 
 ## Cut outline
 
@@ -146,6 +161,7 @@ src/renderer/src/core      calculations, no interface code
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
   shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines
+  text/                    fonts and text as outlines (the only code that uses fontkit), lists of names, added fonts
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -159,7 +175,7 @@ src/renderer/src/tools     one folder per tool
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
-src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log)
+src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
 tests/                     unit tests for everything under core, and for project files
 ```
 

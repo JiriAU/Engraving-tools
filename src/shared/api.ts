@@ -56,7 +56,14 @@ export interface RecentProject {
   folder: string
 }
 /** Lists the app keeps in its user data folder, each in a file of its own. */
-export type DataFile = 'materials' | 'settings-log'
+export type DataFile = 'materials' | 'settings-log' | 'fonts'
+
+/** A folder the user chose to save a batch of files into. The id stands for it until the app closes. */
+export interface ChosenFolder {
+  id: string
+  /** the folder's name, for messages */
+  name: string
+}
 
 export interface DesktopApi {
   openFile(options: OpenFileOptions): Promise<OpenedFile | null>
@@ -86,6 +93,10 @@ export interface DesktopApi {
   /** Resolves to the file's text, or null when it does not exist yet. */
   loadData(file: DataFile): Promise<string | null>
   saveData(file: DataFile, json: string): Promise<void>
+  /** Ask where a batch of files should go. Resolves to null when the dialog was cancelled. */
+  chooseFolder(title: string): Promise<ChosenFolder | null>
+  /** Write one file of a batch into a chosen folder, replacing a file of the same name. */
+  writeToFolder(folderId: string, fileName: string, data: string | Uint8Array): Promise<void>
 }
 
 export const IPC = {
@@ -102,5 +113,7 @@ export const IPC = {
   setUnsaved: 'window:setUnsaved',
   closeRequest: 'window:closeRequest',
   loadData: 'data:load',
-  saveData: 'data:save'
+  saveData: 'data:save',
+  chooseFolder: 'folder:choose',
+  writeToFolder: 'folder:write'
 } as const

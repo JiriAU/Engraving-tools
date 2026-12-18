@@ -4,6 +4,7 @@ import { Segmented, Toggle } from '../../ui/controls'
 import { ArtworkPanel } from './panels/ArtworkPanel'
 import { DesignPanel } from './panels/DesignPanel'
 import { ExportPanel } from './panels/ExportPanel'
+import { NamesPanel } from './panels/NamesPanel'
 import { RotaryPanel } from './panels/RotaryPanel'
 import { TemplatePanel } from './panels/TemplatePanel'
 import { TumblerPanel } from './panels/TumblerPanel'
@@ -36,6 +37,9 @@ function FilesPanel(): ReactNode {
     <ToolPanel side="right" label="Artwork and export">
       <PanelSection id="tapered-tumbler.artwork" title="Artwork">
         <ArtworkPanel />
+      </PanelSection>
+      <PanelSection id="tapered-tumbler.names" title="Names in bulk" defaultOpen={false}>
+        <NamesPanel />
       </PanelSection>
       <PanelSection id="tapered-tumbler.template" title="Design template" defaultOpen={false}>
         <TemplatePanel />

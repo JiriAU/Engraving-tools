@@ -19,6 +19,7 @@ interface Actions {
   patchMachine(p: Partial<MachineInput>): void
   patchOutput(p: Partial<Settings['output']>): void
   patchQr(p: Partial<Settings['qr']>): void
+  patchNames(p: Partial<Settings['names']>): void
   patchView(p: Partial<Settings['view']>): void
   setRotary(r: Settings['rotary']): void
   reset(): void
@@ -37,6 +38,7 @@ export const useSettings = create<Settings & Actions>()(
       patchMachine: (p) => set((s) => ({ machine: { ...s.machine, ...p } })),
       patchOutput: (p) => set((s) => ({ output: { ...s.output, ...p } })),
       patchQr: (p) => set((s) => ({ qr: { ...s.qr, ...p } })),
+      patchNames: (p) => set((s) => ({ names: { ...s.names, ...p } })),
       patchView: (p) => set((s) => ({ view: { ...s.view, ...p } })),
       setRotary: (rotary) =>
         set((s) => {
@@ -69,6 +71,7 @@ export const useSettings = create<Settings & Actions>()(
           machine: { ...current.machine, ...s.machine },
           output: { ...current.output, ...s.output },
           qr: { ...current.qr, ...s.qr },
+          names: { ...current.names, ...s.names },
           view: { ...current.view, ...s.view }
         }
       }

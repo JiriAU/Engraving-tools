@@ -3,14 +3,16 @@
 import { boxIsEmpty } from '../../core/bezier/cubic'
 import type { Layout } from '../../core/geometry/layout'
 import { setPngDpi } from '../../core/raster/png'
-import { replaceImages } from '../../core/svg/document'
+import { replaceImages, warpGroup } from '../../core/svg/document'
 import { contentBox } from '../../core/svg/flatten'
 import { type Orientation, orient, serializeSvg } from '../../core/svg/serialize'
 import { type SeamBand, designTemplate, envelopeFrameGroup } from '../../core/svg/template'
 import { IDENTITY } from '../../core/svg/transform'
-import type { FlatImage } from '../../core/svg/types'
+import type { FlatGroup, FlatImage } from '../../core/svg/types'
 import { MM_PER_INCH } from '../../core/svg/units'
+import { fileNames, placeName } from '../../core/text/names'
 import { platform } from '../../platform'
+import { nameStyle } from './names'
 import type { Pipeline } from './pipeline'
 import { warpImage } from './rasterClient'
 import type { Settings } from './store'
@@ -22,6 +24,8 @@ const SVG_FILTER = [{ name: 'SVG', extensions: ['svg'] }]
 const PNG_FILTER = [{ name: 'PNG image', extensions: ['png'] }]
 
 function baseName(p: Pipeline): string {
+  // with names in bulk the file is the one for the name in the preview
+  if (p.names.placed) return fileNames(p.names.rows)[p.names.shown]
   const pattern = p.layout?.variant === 'pattern'
   const name = p.artwork?.name ?? (pattern ? 'test-shape' : 'test-grid')
   const base = name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '_') || 'artwork'
@@ -52,15 +56,21 @@ export interface BuiltOutput {
   heightMm: number
 }
 
-/** The laser file: warped paths plus images warped at the export resolution, turned for the canvas. */
-export async function buildOutput(p: Pipeline, s: Settings): Promise<BuiltOutput> {
-  if (!p.layout || !p.input || !p.warpedVectors) throw new Error('There is nothing to export yet.')
-  const o = orient(p.layout.bounds, s.output.rim, s.output.mirror)
+/** Warped paths with their images warped at the export resolution. */
+async function withImages(vectors: FlatGroup, p: Pipeline, s: Settings, o: Orientation): Promise<FlatGroup> {
+  if (!p.layout || !p.input) throw new Error('There is nothing to export yet.')
   const done = new Map<FlatImage, FlatImage | null>()
   for (const image of p.pending) {
     done.set(image.node, await warpImage(image, p.input, p.layout.clip, o, s.output.pngDpi, 2))
   }
-  const root = replaceImages(p.warpedVectors, (img) => done.get(img) ?? null)
+  return replaceImages(vectors, (img) => done.get(img) ?? null)
+}
+
+/** The laser file: warped paths plus images warped at the export resolution, turned for the canvas. */
+export async function buildOutput(p: Pipeline, s: Settings): Promise<BuiltOutput> {
+  if (!p.layout || !p.input || !p.warpedVectors) throw new Error('There is nothing to export yet.')
+  const o = orient(p.layout.bounds, s.output.rim, s.output.mirror)
+  const root = await withImages(p.warpedVectors, p, s, o)
   const svg = serializeSvg(root, {
     widthMm: o.width,
     heightMm: o.height,
@@ -70,6 +80,38 @@ export async function buildOutput(p: Pipeline, s: Settings): Promise<BuiltOutput
     comment: describe(p.layout, o)
   })
   return { svg, widthMm: o.width, heightMm: o.height }
+}
+
+/**
+ * Names in bulk: one laser file per name into a folder the user chooses, each
+ * named after its name. Every file has the same size and settings; only the
+ * name differs. Resolves to what was saved, or null when no folder was chosen.
+ */
+export async function exportNames(p: Pipeline, s: Settings, onProgress: (done: number, total: number) => void): Promise<string | null> {
+  const { layout } = p
+  const { rows, font } = p.names
+  if (!layout || !p.fixedWarped || !font || rows.length === 0) throw new Error('There are no names to export yet.')
+  const folder = await platform.chooseFolder('Choose a folder for the files')
+  if (!folder) return null
+  const o = orient(layout.bounds, s.output.rim, s.output.mirror)
+  // the artwork behind the names is the same in every file, so it is prepared once
+  const fixed = await withImages(p.fixedWarped, p, s, o)
+  const style = nameStyle(s.names)
+  const design = { width: layout.designW, height: layout.designH }
+  const files = fileNames(rows)
+  onProgress(0, rows.length)
+  for (let i = 0; i < rows.length; i++) {
+    const name = warpGroup(placeName(font, rows[i], style, design).group, layout).root
+    const svg = serializeSvg(
+      { type: 'group', children: [...fixed.children, ...name.children] },
+      { widthMm: o.width, heightMm: o.height, toCanvas: o.matrix, dpi: LASER_DPI, title: files[i], comment: describe(layout, o) }
+    )
+    await platform.writeToFolder(folder.id, `${files[i]}.svg`, svg)
+    onProgress(i + 1, rows.length)
+    // let the window draw the progress between files
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  return `${rows.length} ${rows.length === 1 ? 'file' : 'files'} in ${folder.name}`
 }
 
 export async function exportSvg(p: Pipeline, s: Settings): Promise<string | null> {

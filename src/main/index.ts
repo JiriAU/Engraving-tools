@@ -1,8 +1,10 @@
 import { BrowserWindow, Menu, app, dialog, ipcMain, shell } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
 import {
+  type ChosenFolder,
   type DataFile,
   type FileFilter,
   IPC,
@@ -177,7 +179,19 @@ async function writeProject(path: string, text: string): Promise<void> {
 /** Each list has a file of its own, so one build of the app cannot reset another's data through a shared store. */
 const DATA_FILES: Record<DataFile, string> = {
   materials: 'materials.json',
-  'settings-log': 'settings-log.json'
+  'settings-log': 'settings-log.json',
+  fonts: 'fonts.json'
+}
+
+/** Folders the user chose for a batch of files, by the id the window was given for each. */
+const chosenFolders = new Map<string, string>()
+
+/** A batch file's name: a plain name with no path in it, of a kind the app exports. */
+function batchFileName(name: unknown): string {
+  if (typeof name !== 'string' || name.length === 0 || name.length > 160) throw new Error('That file name cannot be used.')
+  if (basename(name) !== name || /[<>:"/\\|?*\u0000-\u001f]/.test(name) || /[. ]$/.test(name)) throw new Error('That file name cannot be used.')
+  if (!/\.(svg|png)$/i.test(name)) throw new Error('Only SVG and PNG files can be saved this way.')
+  return name
 }
 
 function dataPath(file: unknown): string {
@@ -327,6 +341,32 @@ function registerIpc(): void {
     JSON.parse(json)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, json, 'utf8')
+  })
+
+  ipcMain.handle(IPC.chooseFolder, async (event, title: unknown): Promise<ChosenFolder | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return null
+    // The automated check of the app names a folder here, since it cannot click through a dialog.
+    let path = process.env['ENGRAVING_TOOLS_EXPORT_DIR'] ?? ''
+    if (path === '') {
+      const result = await dialog.showOpenDialog(win, {
+        title: typeof title === 'string' ? title : 'Choose a folder',
+        buttonLabel: 'Save here',
+        properties: ['openDirectory', 'createDirectory']
+      })
+      if (result.canceled || result.filePaths.length === 0) return null
+      path = result.filePaths[0]
+    }
+    const id = randomUUID()
+    chosenFolders.set(id, path)
+    return { id, name: basename(path) || path }
+  })
+
+  ipcMain.handle(IPC.writeToFolder, async (_event, folderId: unknown, fileName: unknown, data: unknown): Promise<void> => {
+    const folder = typeof folderId === 'string' ? chosenFolders.get(folderId) : undefined
+    if (!folder) throw new Error('Choose the folder again.')
+    if (typeof data !== 'string' && !(data instanceof Uint8Array)) throw new Error('Nothing to save.')
+    await writeFile(join(folder, batchFileName(fileName)), data)
   })
 }
 

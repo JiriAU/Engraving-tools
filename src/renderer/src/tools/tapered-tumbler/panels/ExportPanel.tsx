@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { boxIsEmpty } from '../../../core/bezier/cubic'
 import { embraceTrapezoid } from '../../../core/geometry/embrace'
 import type { Layout } from '../../../core/geometry/layout'
@@ -8,7 +8,7 @@ import { contentBox } from '../../../core/svg/flatten'
 import { orient } from '../../../core/svg/serialize'
 import { envelopeFrame } from '../../../core/svg/template'
 import { Button, Note, Readout } from '../../../ui/controls'
-import { exportFrame, exportPng, exportSvg } from '../exports'
+import { exportFrame, exportNames, exportPng, exportSvg } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { type UnitInfo, degrees, useUnits } from '../units'
@@ -52,8 +52,10 @@ export function ExportPanel(): ReactNode {
   const u = useUnits()
   const pipeline = usePipeline()
   const saver = useSaver()
-  const { layout, usingTestPattern, warped, error } = pipeline
+  const { layout, usingTestPattern, warped, error, names } = pipeline
   const isPattern = layout?.variant === 'pattern'
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const shownName = names.on ? names.rows[names.shown]?.name : undefined
   // An envelope can only reproduce the level mapping, and only where each side is one smooth curve.
   // In a pattern every row would need its own.
   const hasFrame = layout ? !isPattern && layout.mapping === 'level' && envelopeFrame(layout.map) !== null : false
@@ -86,11 +88,32 @@ export function ExportPanel(): ReactNode {
       <MirrorToggle />
       <ImageResolution />
 
-      <Button variant="primary" full disabled={disabled} onClick={() => saver.run('svg', () => exportSvg(pipeline, s))}>
-        <Download size={14} /> {saver.busy === 'svg' ? 'Saving…' : 'Save distorted SVG'}
+      {names.on && (
+        <>
+          <Button
+            variant="primary"
+            full
+            disabled={disabled || !names.placed}
+            onClick={() => {
+              setProgress(null)
+              saver.run('names', () => exportNames(pipeline, s, (done, total) => setProgress({ done, total })))
+            }}
+          >
+            <Download size={14} />{' '}
+            {saver.busy === 'names' ? (progress ? `Saving ${progress.done} of ${progress.total}…` : 'Choosing a folder…') : `Save a file for every name (${names.rows.length})`}
+          </Button>
+          <p className="m-0 text-[12px] leading-snug text-faint">
+            You choose a folder, and each file is named after its name. Files of the same name already in the folder are
+            replaced.
+          </p>
+          {!names.placed && <Note tone="warn">{names.fontError ?? names.error ?? 'Choose a font under Names first.'}</Note>}
+        </>
+      )}
+      <Button variant={names.on ? undefined : 'primary'} full disabled={disabled} onClick={() => saver.run('svg', () => exportSvg(pipeline, s))}>
+        <Download size={14} /> {saver.busy === 'svg' ? 'Saving…' : shownName ? `Save only “${shownName}”` : 'Save distorted SVG'}
       </Button>
       <Button full disabled={disabled} onClick={() => saver.run('png', () => exportPng(pipeline, s))}>
-        <Download size={14} /> {saver.busy === 'png' ? 'Saving…' : 'Save as PNG'}
+        <Download size={14} /> {saver.busy === 'png' ? 'Saving…' : shownName ? `Save “${shownName}” as PNG` : 'Save as PNG'}
       </Button>
       <SaveStatus status={saver.status} />
 

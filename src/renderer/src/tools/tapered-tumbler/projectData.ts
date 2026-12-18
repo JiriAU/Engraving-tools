@@ -1,8 +1,8 @@
 /**
  * What a project file holds for the tapered tumbler tool, and reading it back.
  *
- * A project is one job: the tumbler, the design, the artwork and how the rotary
- * is set for it. How the app is used (units, drawing program) and how the laser
+ * A project is one job: the tumbler, the design, the artwork, the names for it
+ * and how the rotary is set for it. How the app is used (units, drawing program) and how the laser
  * is set up (rim direction, mirror, image resolution) stay with the app and are
  * the same for every project.
  */
@@ -21,6 +21,8 @@ export interface ProjectSettings {
   machine: Settings['machine']
   artworkFit: Settings['artworkFit']
   artworkBox: Settings['artworkBox']
+  /** names in bulk: the list and how a name is set. Which name the preview shows is not part of the job. */
+  names: Omit<Settings['names'], 'shown'>
   /** how the tumbler looks in the 3D preview */
   colours: { body: string; graphic: string }
 }
@@ -42,6 +44,7 @@ export interface TumblerProjectData {
 }
 
 export function projectSettings(s: Settings): ProjectSettings {
+  const { shown: _shown, ...names } = s.names
   return {
     profile: s.profile,
     variant: s.variant,
@@ -52,6 +55,7 @@ export function projectSettings(s: Settings): ProjectSettings {
     machine: s.machine,
     artworkFit: s.artworkFit,
     artworkBox: s.artworkBox,
+    names,
     colours: { body: s.view.bodyColor, graphic: s.view.graphicColor }
   }
 }
@@ -72,6 +76,7 @@ export function settingsFromProject(p: ProjectSettings, view: Settings['view']):
     machine: copy.machine,
     artworkFit: copy.artworkFit,
     artworkBox: copy.artworkBox,
+    names: { ...copy.names, shown: 0 },
     view: { ...view, bodyColor: copy.colours.body, graphicColor: copy.colours.graphic }
   }
 }
@@ -94,7 +99,8 @@ const CHOICES: Record<string, readonly string[]> = {
   'machine.dRefMode': ['centre', 'large', 'small', 'at', 'custom'],
   'machine.tiltMode': ['auto', 'none', 'custom'],
   artworkFit: ['contain', 'stretch'],
-  artworkBox: ['artboard', 'content']
+  artworkBox: ['artboard', 'content'],
+  'names.rule': ['shrink', 'wider']
 }
 
 const COLOUR = /^#[0-9a-f]{6}$/i

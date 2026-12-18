@@ -13,7 +13,10 @@ import { type PendingImage, shapeStrip, warpPattern } from '../../core/svg/patte
 import { orient } from '../../core/svg/serialize'
 import { testMotif, testPattern } from '../../core/svg/template'
 import type { Diagnostic, FlatDoc, FlatGroup, FlatImage } from '../../core/svg/types'
+import type { TextFont } from '../../core/text/font'
+import { type ListSummary, type NameRow, type PlacedName, parseNames, placeName, summarize } from '../../core/text/names'
 import { type LoadedArtwork, artworkAspect, artworkBoxFor, useArtwork } from './artwork'
+import { nameStyle, useChosenFont } from './names'
 import { warpImage } from './rasterClient'
 import { type Settings, toLayoutInput, useSettings } from './store'
 
@@ -48,7 +51,30 @@ export interface Pipeline {
   segments: number
   rasterBusy: boolean
   diagnostics: Diagnostic[]
+  /** the artwork alone, warped, without the name that changes from file to file */
+  fixedWarped: FlatGroup | null
+  names: NamesState
 }
+
+/** Names in bulk: what the list and the font come to for the current job. */
+export interface NamesState {
+  /** switched on, with at least one name in the list, for a design that takes a name */
+  on: boolean
+  rows: NameRow[]
+  font: TextFont | null
+  /** why the font cannot be used, if it cannot */
+  fontError: string | null
+  fontLoading: boolean
+  /** index of the name in the preview */
+  shown: number
+  /** the name in the preview, placed in the design rectangle */
+  placed: PlacedName | null
+  summary: ListSummary | null
+  /** why the name could not be set, such as a letter height of zero */
+  error: string | null
+}
+
+const NO_NAMES: NamesState = { on: false, rows: [], font: null, fontError: null, fontLoading: false, shown: 0, placed: null, summary: null, error: null }
 
 const EMPTY: Pipeline = {
   input: null,
@@ -66,7 +92,9 @@ const EMPTY: Pipeline = {
   shapeDocs: [],
   segments: 0,
   rasterBusy: false,
-  diagnostics: []
+  diagnostics: [],
+  fixedWarped: null,
+  names: NO_NAMES
 }
 
 const Context = createContext<Pipeline>(EMPTY)
@@ -127,7 +155,32 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  const vector = useMemo(() => {
+  // Names in bulk: the list, the font, and the one name the preview shows. A pattern takes no name.
+  // (Asked of the layout in use, which follows the settings a moment later.)
+  const n = settings.names
+  const takesName = !!base.layout && !base.layout.pattern
+  const rows = useMemo(() => (n.enabled && takesName ? parseNames(n.list) : []), [n.enabled, n.list, takesName])
+  const namesOn = rows.length > 0
+  const chosen = useChosenFont(namesOn ? n.fontId : '')
+  const shown = Math.min(Math.max(0, n.shown), Math.max(0, rows.length - 1))
+  const style = useMemo(() => nameStyle(n), [n])
+  const designW = base.layout?.designW ?? 0
+  const designH = base.layout?.designH ?? 0
+
+  const names = useMemo<NamesState>(() => {
+    if (!namesOn) return NO_NAMES
+    const state: NamesState = { ...NO_NAMES, on: true, rows, font: chosen.font, fontError: chosen.error, fontLoading: chosen.loading, shown }
+    if (!chosen.font || !(designW > 0)) return state
+    const design = { width: designW, height: designH }
+    try {
+      return { ...state, placed: placeName(chosen.font, rows[shown], style, design), summary: summarize(chosen.font, rows, style, design) }
+    } catch (e) {
+      return { ...state, error: e instanceof Error ? e.message : String(e) }
+    }
+  }, [namesOn, rows, chosen.font, chosen.error, chosen.loading, shown, style, designW, designH])
+
+  // What is the same in every file: the artwork, or the pattern. With names and no artwork there is nothing here, not the test grid.
+  const fixed = useMemo(() => {
     const layout = base.layout
     const input = base.input
     if (!layout || !input) return null
@@ -149,19 +202,31 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
         shapeDocs: docs
       }
     }
-    const doc = artwork ? artwork.doc : testPattern(layout.designW, layout.designH)
+    const placedSize = { width: layout.designW, height: layout.designH }
+    const doc = artwork ? artwork.doc : namesOn ? null : testPattern(layout.designW, layout.designH)
+    if (!doc) {
+      const none: FlatGroup = { type: 'group', children: [] }
+      return { placed: none, placedSize, warped: none, segments: 0, pending: [] as PendingImage[], shapeDocs: [] as FlatDoc[] }
+    }
     const placed = placeDocument(doc, layout.designW, layout.designH, oneFit, oneBox)
     const warped = warpGroup(placed.root, layout)
     const pending: PendingImage[] = collectImages(warped.root).map((node) => ({ node, map: layout.map, spec: null }))
+    return { placed: placed.root, placedSize, warped: warped.root, segments: warped.segments, pending, shapeDocs: [] as FlatDoc[] }
+  }, [base.layout, base.input, items, artwork, oneFit, oneBox, box, namesOn])
+
+  // The name goes on top of the artwork. The image nodes stay the same objects, so warped images still find their place.
+  const vector = useMemo(() => {
+    const layout = base.layout
+    if (!layout || !fixed) return null
+    if (!names.placed) return fixed
+    const name = warpGroup(names.placed.group, layout)
     return {
-      placed: placed.root,
-      placedSize: { width: layout.designW, height: layout.designH },
-      warped: warped.root,
-      segments: warped.segments,
-      pending,
-      shapeDocs: [] as FlatDoc[]
+      ...fixed,
+      placed: { type: 'group', children: [...fixed.placed.children, names.placed.group] } as FlatGroup,
+      warped: { type: 'group', children: [...fixed.warped.children, ...name.root.children] } as FlatGroup,
+      segments: fixed.segments + name.segments
     }
-  }, [base.layout, base.input, items, artwork, oneFit, oneBox, box])
+  }, [base.layout, fixed, names.placed])
 
   // Images are warped in a worker; the result arrives a moment after the paths.
   // Results are kept in drawing order. While a new set is being made the previous one stays on
@@ -178,8 +243,9 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
   useEffect(() => {
     const layout = base.layout
     const input = base.input
-    if (!vector || !layout || !input) return
-    const pending = vector.pending
+    // the images are in the artwork, which stays as it is while the name in the preview changes
+    if (!fixed || !layout || !input) return
+    const pending = fixed.pending
     if (pending.length === 0) {
       setRasterBusy(false)
       return
@@ -216,11 +282,12 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [vector, base.layout, base.input])
+  }, [fixed, base.layout, base.input])
 
   const value = useMemo<Pipeline>(() => {
-    if (!base.layout || !vector) {
-      return { ...EMPTY, error: base.error, errorStep: base.errorStep, artwork, items, usingTestPattern: items.length === 0 }
+    const usingTestPattern = items.length === 0 && !namesOn
+    if (!base.layout || !vector || !fixed) {
+      return { ...EMPTY, error: base.error, errorStep: base.errorStep, artwork, items, usingTestPattern, names }
     }
     const ready = new Map<FlatImage, FlatImage | null>()
     if (raster && raster.length === vector.pending.length) vector.pending.forEach((p, i) => ready.set(p.node, raster[i]))
@@ -232,7 +299,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       errorStep: null,
       artwork,
       items,
-      usingTestPattern: items.length === 0,
+      usingTestPattern,
       placed: vector.placed,
       placedSize: vector.placedSize,
       warped,
@@ -241,9 +308,11 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       shapeDocs: vector.shapeDocs,
       segments: vector.segments,
       rasterBusy,
-      diagnostics: base.layout.pattern ? mergeDiagnostics(items) : (artwork?.doc.diagnostics ?? [])
+      diagnostics: base.layout.pattern ? mergeDiagnostics(items) : (artwork?.doc.diagnostics ?? []),
+      fixedWarped: fixed.warped,
+      names
     }
-  }, [base, vector, raster, rasterBusy, artwork, items])
+  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names])
 
   return <Context.Provider value={value}>{props.children}</Context.Provider>
 }

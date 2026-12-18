@@ -5,6 +5,7 @@
  */
 
 import {
+  type ChosenFolder,
   type DataFile,
   type DesktopApi,
   type OpenFileOptions,
@@ -34,6 +35,14 @@ function pick(options: OpenFileOptions, multiple: boolean): Promise<OpenedFile[]
     input.click()
   })
 }
+
+/** The browser's folder picker, where there is one (Chromium). */
+interface DirectoryHandle {
+  name: string
+  getFileHandle(name: string, options: { create: boolean }): Promise<{ createWritable(): Promise<{ write(data: BlobPart): Promise<void>; close(): Promise<void> }> }>
+}
+const pickDirectory = (window as { showDirectoryPicker?: (options: { mode: 'readwrite' }) => Promise<DirectoryHandle> }).showDirectoryPicker
+const webFolders = new Map<string, DirectoryHandle | null>()
 
 function download(name: string, data: string | Uint8Array): void {
   const url = URL.createObjectURL(new Blob([data as BlobPart]))
@@ -87,6 +96,32 @@ const web: DesktopApi = {
   },
   async saveData(file: DataFile, json: string): Promise<void> {
     localStorage.setItem(DATA_PREFIX + file, json)
+  },
+  async chooseFolder(): Promise<ChosenFolder | null> {
+    const id = crypto.randomUUID()
+    if (!pickDirectory) {
+      // no folder picker in this browser: the files arrive as downloads
+      webFolders.set(id, null)
+      return { id, name: 'Downloads' }
+    }
+    try {
+      const handle = await pickDirectory.call(window, { mode: 'readwrite' })
+      webFolders.set(id, handle)
+      return { id, name: handle.name }
+    } catch {
+      return null
+    }
+  },
+  async writeToFolder(folderId: string, fileName: string, data: string | Uint8Array): Promise<void> {
+    const handle = webFolders.get(folderId)
+    if (handle === undefined) throw new Error('Choose the folder again.')
+    if (handle === null) {
+      download(fileName, data)
+      return
+    }
+    const file = await (await handle.getFileHandle(fileName, { create: true })).createWritable()
+    await file.write(data as BlobPart)
+    await file.close()
   }
 }
 

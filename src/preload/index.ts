@@ -22,7 +22,9 @@ const api: DesktopApi = {
     }
   },
   loadData: (file) => ipcRenderer.invoke('data:load', file),
-  saveData: (file, json) => ipcRenderer.invoke('data:save', file, json)
+  saveData: (file, json) => ipcRenderer.invoke('data:save', file, json),
+  chooseFolder: (title) => ipcRenderer.invoke('folder:choose', title),
+  writeToFolder: (folderId, fileName, data) => ipcRenderer.invoke('folder:write', folderId, fileName, data)
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

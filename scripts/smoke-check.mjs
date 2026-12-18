@@ -11,7 +11,7 @@
 //           on Linux without a screen: xvfb-run -a npm run smoke
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,6 +26,9 @@ const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dis
 const container = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const work = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 const profile = join(work, 'profile')
+// Saving a batch of files asks for a folder; the app takes this one instead of showing the dialog.
+const exportDir = join(work, 'names')
+mkdirSync(exportDir)
 // A window that is covered or minimised has its timers slowed to one a second, which makes the
 // waits below take many times longer; the three switches keep it running at full speed.
 const args = [
@@ -65,7 +68,7 @@ const check = (label, ok, detail = '') => {
 let app
 let exited
 function start() {
-  app = spawn(exe, args, { cwd: root, stdio: 'ignore' })
+  app = spawn(exe, args, { cwd: root, stdio: 'ignore', env: { ...process.env, ENGRAVING_TOOLS_EXPORT_DIR: exportDir } })
   exited = new Promise((done) => app.on('exit', done))
 }
 
@@ -187,14 +190,14 @@ try {
   const menus = await evaluate(`[...document.querySelectorAll('[role="menubar"] [data-menu]')].map((b) => b.textContent).join(',')`)
   check('menu bar rendered', menus === 'File,View,Help', menus)
   const layout = await evaluate(`${PANELS} + ' | ' + [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section.split('.')[1]).join(',')`)
-  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,template,export', layout)
+  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,names,template,export', layout)
   check('flat preview drawn', await evaluate(`!!document.querySelector('svg[role="img"] path')`))
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
   check(
     'desktop bridge present',
     bridge ===
-      'clearRecentProjects,loadData,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved',
+      'chooseFolder,clearRecentProjects,loadData,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,writeToFolder',
     bridge
   )
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
@@ -276,6 +279,59 @@ try {
     return !!save && !save.disabled
   })()`)
   check('export is ready to save', ready)
+
+  // Names in bulk: a list of names in an installed font, each saved as its own file with the artwork behind it.
+  const named = await evaluate(`(async () => {
+    const paths = () => document.querySelectorAll('svg[role="img"] path').length
+    const toggle = () => [...document.querySelectorAll('label')].find((l) => l.textContent.trim() === 'Add a name from a list')
+    ${RADIO('Preview', 'Flat')}.click()
+    // the section is folded away at first
+    const heading = document.querySelector('section[data-section="tapered-tumbler.names"] button[aria-expanded]')
+    const folded = heading.getAttribute('aria-expanded') === 'false'
+    if (folded) heading.click()
+    ${WAIT(400)}
+    const before = paths()
+    if (!toggle().querySelector('input').checked) toggle().click()
+    ${WAIT(300)}
+    ${TYPE('Names', 'Anna\nBen | Best man\nAnna')}
+    let font = ''
+    for (let i = 0; i < 40; i++) {
+      ${WAIT(250)}
+      font = document.querySelector('select[aria-label="Font"]')?.selectedOptions[0]?.textContent ?? ''
+      if (paths() > before && document.body.textContent.includes('3 names')) break
+    }
+    const drawn = paths() > before
+    const counted = document.body.textContent.includes('3 names')
+    const save = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Save a file for every name (3)'))
+    if (!save || save.disabled) return ['no save button', font, drawn, counted].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    return [folded, font !== '', drawn, counted, status.startsWith('Saved 3 files in ')].join('|')
+  })()`)
+  const savedNames = readdirSync(exportDir).sort()
+  const nameFiles = savedNames.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'names in bulk saves one file per name',
+    named === 'true|true|true|true|true' &&
+      savedNames.join(',') === 'Anna (2).svg,Anna.svg,Ben.svg' &&
+      nameFiles.every((f) => f.includes('<path')) &&
+      nameFiles[1] !== nameFiles[2] &&
+      nameFiles[0].replace('Anna (2)', 'Anna') === nameFiles[1],
+    `${named}; ${savedNames.join(', ')}`
+  )
+  await shot('3-names')
+  // put the job back as it was for the checks that follow
+  await evaluate(`(async () => {
+    Array.from(document.querySelectorAll('label')).find((l) => l.textContent.trim() === 'Add a name from a list').click()
+    ${WAIT(300)}
+    ${RADIO('Preview', 'On tumbler')}.click()
+    ${WAIT(300)}
+  })()`)
 
   const band = await evaluate(`(async () => {
     const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)

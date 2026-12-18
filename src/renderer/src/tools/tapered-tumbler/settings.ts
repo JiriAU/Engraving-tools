@@ -54,6 +54,29 @@ export interface Settings {
     /** warn when one square of a code is narrower than this */
     minSquare: number
   }
+  /** names in bulk: the list and how each name is set. The outlines are made again from these. */
+  names: {
+    enabled: boolean
+    /** one name per line */
+    list: string
+    /** the chosen font, as the font list knows it */
+    fontId: string
+    /** the font's name, to show when it cannot be found any more */
+    fontLabel: string
+    /** height of the name's capital letters */
+    capHeight: number
+    /** a second line under every name; empty for none */
+    second: string
+    secondHeight: number
+    /** where the middle of the name sits, from the middle of the artwork: right and down are positive */
+    dx: number
+    dy: number
+    /** the widest a name may be; 0 means the width of the artwork */
+    maxWidth: number
+    rule: 'shrink' | 'wider'
+    /** which name the preview shows */
+    shown: number
+  }
   view: {
     tab: '2d' | '3d'
     corrected: boolean
@@ -113,6 +136,7 @@ export const DEFAULTS: Settings = {
   artworkFit: 'contain',
   artworkBox: 'artboard',
   qr: { level: 'H', engrave: 'background', minSquare: 0.5 },
+  names: { enabled: false, list: '', fontId: '', fontLabel: '', capHeight: 10, second: '', secondHeight: 5, dx: 0, dy: 0, maxWidth: 0, rule: 'shrink', shown: 0 },
   // the graphics start as bare steel showing through the coating
   view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
 }
