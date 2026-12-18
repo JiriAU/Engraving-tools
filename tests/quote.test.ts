@@ -473,8 +473,8 @@ describe('the sheet for the customer', () => {
     materials: [{ id: 'a', materialId: 'slate', name: '', width: 0, height: 0, count: 1 }]
   })
   const sheet: SheetDetails = {
-    business: 'Jiri Engraving',
-    contact: 'Sydney\njiri@example.com',
+    business: 'Harbour Engraving',
+    contact: 'Sydney\nhello@example.com',
     validDays: 30,
     footer: 'To go ahead, reply to this quote.',
     date: new Date(2026, 11, 18),
@@ -528,7 +528,7 @@ describe('the sheet for the customer', () => {
     expect(text).toContain(`20 at ${formatMoney(quote.each, 'AUD', 'en-AU')} each: ${formatMoney(quote.total, 'AUD', 'en-AU')}`)
     expect(text).toContain(`The price includes GST 10 %: ${formatMoney(quote.tax, 'AUD', 'en-AU')}`)
     expect(text).toContain('This price holds until 17 January 2027.')
-    expect(text).toContain('Jiri Engraving')
+    expect(text).toContain('Harbour Engraving')
     expect(text).not.toMatch(/Machine time|Your time/)
   })
 })

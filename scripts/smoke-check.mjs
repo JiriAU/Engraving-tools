@@ -1101,7 +1101,10 @@ try {
     ${RADIO('Cut out', 'Rectangle')}.click()
     ${UNTIL(`document.querySelector('svg[aria-label="The star map"] #cut path[stroke="#ff0000"]')`)}
     ${WAIT(500)}
-    const cut = stat().includes('219.4 × 245.3 mm / 863 stars') && !!document.querySelector('svg[aria-label="The star map"] #cut path[stroke="#ff0000"]')
+    // the width follows the lines of text, set in a font installed on the computer, so it differs a little
+    // from one computer to the next (219.4 mm where this was written, 218.9 mm on Windows)
+    const wide = Number((stat().match(/([0-9.]+) × 245[.]3 mm [/] 863 stars/) ?? [])[1])
+    const cut = Math.abs(wide - 219.4) < 3 && !!document.querySelector('svg[aria-label="The star map"] #cut path[stroke="#ff0000"]')
     ${BUTTON('Save the star map…')}.click()
     let status = ''
     for (let i = 0; i < 40 && !status; i++) {
