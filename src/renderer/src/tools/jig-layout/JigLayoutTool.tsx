@@ -192,32 +192,28 @@ export function JigLayoutTool(): ReactNode {
                   </Field>
                 </>
               ) : (
-                <p className="m-0 text-[12px] leading-snug text-faint">Draw the outline of the pocket at full size and save it as an SVG.</p>
+                <p className="m-0 text-[12px] leading-snug text-faint">Draw the outline of the item at full size and save it as an SVG.</p>
               )}
             </>
           )}
-          {j.shape !== 'outline' && (
-            <>
-              <Field label="Clearance" hint="Room around the item in its pocket, on every side, so it drops in.">
-                <NumberInput value={j.clearance} onChange={(clearance) => j.patch({ clearance })} min={0} {...fine} />
-              </Field>
-              <Field
-                label="Jig material"
-                hint={
-                  material
-                    ? `Pockets are drawn ${u.fmt(kerf, u.unit === 'in' ? 4 : 2)} smaller to allow for the kerf.`
-                    : 'Pick a material measured with the kerf tool and the pockets allow for its kerf.'
-                }
-              >
-                <Select
-                  ariaLabel="Jig material"
-                  value={material ? material.id : ''}
-                  onChange={(materialId) => j.patch({ materialId })}
-                  options={[{ value: '', label: 'Not measured' }, ...materials.map((m) => ({ value: m.id, label: `${m.name}, ${mm(m.thickness)} mm` }))]}
-                />
-              </Field>
-            </>
-          )}
+          <Field label="Clearance" hint="Room around the item in its pocket, on every side, so it drops in.">
+            <NumberInput value={j.clearance} onChange={(clearance) => j.patch({ clearance })} min={0} {...fine} />
+          </Field>
+          <Field
+            label="Jig material"
+            hint={
+              material
+                ? `Pockets are drawn ${u.fmt(kerf, u.unit === 'in' ? 4 : 2)} smaller to allow for the kerf.`
+                : 'Pick a material measured with the kerf tool and the pockets allow for its kerf.'
+            }
+          >
+            <Select
+              ariaLabel="Jig material"
+              value={material ? material.id : ''}
+              onChange={(materialId) => j.patch({ materialId })}
+              options={[{ value: '', label: 'Not measured' }, ...materials.map((m) => ({ value: m.id, label: `${m.name}, ${mm(m.thickness)} mm` }))]}
+            />
+          </Field>
         </PanelSection>
 
         <PanelSection id="jig-layout.layout" title="3. Layout">

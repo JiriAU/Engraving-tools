@@ -9,6 +9,8 @@
  */
 
 import { type Subpath, emptyBox, extendBox, lineSeg, mapSubpath } from '../bezier/cubic'
+import { regionToCurves } from '../shape/fitCurves'
+import { grow as growRegion, regionOf, withoutHoles } from '../shape/region'
 import { digitText, textWidth } from '../svg/digits'
 import { cutStyle, guideStyle, scoreStyle } from '../svg/laser'
 import { ellipsePath, rectPath } from '../svg/shapes'
@@ -88,13 +90,9 @@ export function layoutJig(o: JigOptions): JigLayout {
   if (!(o.bed.width > 0) || !(o.bed.height > 0)) throw new Error('Enter the size of the bed.')
   if (o.spacing < 0 || o.margin < 0 || o.clearance < 0) throw new Error('Clearance, spacing and margin cannot be negative.')
   const warnings: string[] = []
-  // An outline is cut as it was drawn: growing a free shape needs the offsetting that the cut outline maker will bring.
-  const grow = o.item.kind === 'outline' ? 0 : o.clearance
-  const drawnGrow = o.item.kind === 'outline' ? 0 : o.clearance - o.kerf / 2
-  if (o.item.kind === 'outline' && (o.clearance > 0 || o.kerf > 0)) {
-    warnings.push('A drawn outline is cut exactly as drawn. Clearance and kerf are not added to it, so draw the pocket a little larger than the item.')
-  }
-  if (o.item.kind !== 'outline' && Math.min(itemW, itemH) + 2 * drawnGrow <= 0) throw new Error('The kerf is larger than the pocket. Check the item size and the jig material.')
+  const grow = o.clearance
+  const drawnGrow = o.clearance - o.kerf / 2
+  if (Math.min(itemW, itemH) + 2 * drawnGrow <= 0) throw new Error('The kerf is larger than the pocket. Check the item size and the jig material.')
   const pocketW = itemW + 2 * grow
   const pocketH = itemH + 2 * grow
   const fit = (bed: number, pocket: number): number => Math.floor((bed - 2 * o.margin + o.spacing + 1e-9) / (pocket + o.spacing))
@@ -131,18 +129,29 @@ export function layoutJig(o: JigOptions): JigLayout {
   return { cols, rows, positions, itemW, itemH, grow, drawnGrow, warnings }
 }
 
-/** The item's outline with its box at (x, y), grown outward by `grow` on every side. */
-function shapeAt(item: ItemShape, x: number, y: number, grow: number): Subpath[] {
+/**
+ * The item's outline with its box at (0, 0), grown outward by `grow` on every
+ * side. A drawn outline is grown as one solid shape: an island inside a pocket
+ * would fall out, so only its outside counts.
+ */
+function shapeOf(item: ItemShape, grow: number): Subpath[] {
   if (item.kind === 'circle') {
     const r = item.diameter / 2
-    return ellipsePath(x + r, y + r, r + grow, r + grow)
+    return ellipsePath(r, r, r + grow, r + grow)
   }
   if (item.kind === 'rect') {
     // a grown rounded corner keeps its centre, so its radius grows too; a square corner stays square
     const radius = item.radius > 0 ? Math.max(0, item.radius + grow) : 0
-    return rectPath(x - grow, y - grow, item.width + 2 * grow, item.height + 2 * grow, radius, radius)
+    return rectPath(-grow, -grow, item.width + 2 * grow, item.height + 2 * grow, radius, radius)
   }
-  return item.subpaths.map((sp) => mapSubpath(sp, (p) => ({ x: p.x + x, y: p.y + y })))
+  if (grow === 0) return item.subpaths
+  const grown = regionToCurves(growRegion(withoutHoles(regionOf(item.subpaths)), grow))
+  if (grown.length === 0) throw new Error('The kerf is larger than the pocket. Check the item size and the jig material.')
+  return grown
+}
+
+function moved(subpaths: Subpath[], x: number, y: number): Subpath[] {
+  return subpaths.map((sp) => mapSubpath(sp, (p) => ({ x: p.x + x, y: p.y + y })))
 }
 
 function cross(cx: number, cy: number, arm: number): Subpath[] {
@@ -178,9 +187,11 @@ export function jigFiles(o: JigOptions, layout: JigLayout, numbered: boolean): J
   // Scored numbers go in the strip above each pocket; they need the strip to be tall enough.
   const labelH = Math.min(3, o.spacing - 1.5, layout.positions.length > 0 ? layout.positions[0].y - layout.grow - 1.5 : 0)
   const canScore = numbered && labelH >= 1.5
+  const pocket = shapeOf(o.item, layout.drawnGrow)
+  const item = shapeOf(o.item, 0)
   for (const p of layout.positions) {
-    pockets.push(...shapeAt(o.item, p.x, p.y, layout.drawnGrow))
-    outlines.push(...shapeAt(o.item, p.x, p.y, 0))
+    pockets.push(...moved(pocket, p.x, p.y))
+    outlines.push(...moved(item, p.x, p.y))
     centres.push(...cross(p.cx, p.cy, arm))
     const label = String(p.n)
     if (canScore) scored.push(...digitText(label, p.cx, p.y - layout.grow - 0.75 - labelH, labelH, 'center'))

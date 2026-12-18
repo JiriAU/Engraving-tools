@@ -130,16 +130,43 @@ describe('drawn item outlines', () => {
     expect(outlineItem([], 1)).toBeNull()
   })
 
-  it('resizes keeping proportions, and is cut as drawn', () => {
+  it('resizes keeping proportions', () => {
     const item = outlineItem(drawn, 0.5)
     if (item?.kind !== 'outline') throw new Error('expected an outline')
     const bigger = resizeOutline(item, 150)
     expect(bigger).toMatchObject({ width: 150, height: 75 })
-    const o: JigOptions = { ...COASTERS, item: bigger, kerf: 0.2 }
+    // with no clearance and no kerf the pocket is the outline as drawn
+    const o: JigOptions = { ...COASTERS, item: bigger, clearance: 0, kerf: 0 }
     const l = layoutJig(o)
     expect(l.drawnGrow).toBe(0)
-    expect(l.warnings.join(' ')).toMatch(/exactly as drawn/)
     const pocket = boxOf([byId(jigFiles(o, l, false).jig, 'pockets').subpaths[0]])
     expect(pocket.maxX - pocket.minX).toBeCloseTo(150, 6)
+  })
+
+  it('grows a drawn pocket by the clearance and shrinks it by half the kerf, like the other shapes', () => {
+    const item = outlineItem(drawn, 0.5)
+    if (item?.kind !== 'outline') throw new Error('expected an outline')
+    const o: JigOptions = { ...COASTERS, item, clearance: 0.5, kerf: 0.2 }
+    const l = layoutJig(o)
+    expect(l.grow).toBe(0.5)
+    expect(l.drawnGrow).toBeCloseTo(0.4, 9)
+    expect(l.warnings.join(' ')).not.toMatch(/as drawn/)
+    const files = jigFiles(o, l, false)
+    const pocket = boxOf([byId(files.jig, 'pockets').subpaths[0]])
+    expect(pocket.maxX - pocket.minX).toBeCloseTo(100.8, 2)
+    expect(pocket.maxY - pocket.minY).toBeCloseTo(50.8, 2)
+    // the green guide still shows the item itself, centred in its pocket
+    const guide = boxOf([byId(files.template, 'item-outlines').subpaths[0]])
+    expect(guide.maxX - guide.minX).toBeCloseTo(100, 6)
+    expect(guide.minX - pocket.minX).toBeCloseTo(0.4, 2)
+    // pockets sit a full clearance apart from their neighbours' spacing, as for circles
+    const second = boxOf([byId(files.jig, 'pockets').subpaths[1]])
+    expect(second.minX - pocket.maxX).toBeCloseTo(o.spacing + 2 * (l.grow - l.drawnGrow), 2)
+  })
+
+  it('refuses a kerf that eats the whole pocket', () => {
+    const item = outlineItem(rectPath(0, 0, 4, 4), 1)
+    if (item?.kind !== 'outline') throw new Error('expected an outline')
+    expect(() => layoutJig({ ...COASTERS, item, clearance: 0, kerf: 5 })).toThrow(/kerf is larger/)
   })
 })

@@ -1,4 +1,5 @@
-import { CupSoda, LayoutGrid, NotebookPen, Ruler } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Ruler, Scissors } from 'lucide-react'
+import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
@@ -23,6 +24,14 @@ export const TOOLS: ToolDefinition[] = [
     component: TaperedTumblerTool,
     project: tumblerProject,
     settings: TumblerAppSettings
+  },
+  {
+    id: 'cut-outline',
+    name: 'Cut outline',
+    short: 'Outline',
+    description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
+    icon: Scissors,
+    component: CutOutlineTool
   },
   {
     id: 'jig-layout',

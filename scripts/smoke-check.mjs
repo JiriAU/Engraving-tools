@@ -417,6 +417,30 @@ try {
   check('jig tool lays pockets out on the bed', jig === 'true|true|true', jig)
   await shot('tool-jig')
 
+  // The cut outline tool: the sample artwork gets a cut line with a tab, and the piece is shorter without the tab.
+  const outline = await evaluate(`(async () => {
+    const size = () => [...document.querySelectorAll('aside .tabular')].map((e) => e.textContent).find((t) => t.includes('×'))
+    const height = () => Number(/× ([\\d.]+)/.exec(size() ?? '')?.[1])
+    ${TOOL('Outline')}
+    ${WAIT(500)}
+    document.querySelector('button[data-sample]').click()
+    ${WAIT(500)}
+    ${BUTTON('Tab with a hole')}.click()
+    ${WAIT(300)}
+    const svg = document.querySelector('svg[aria-label="Artwork with its cut line"]')
+    const red = svg ? svg.querySelectorAll('#cut path[stroke="#ff0000"]').length : 0
+    const closed = svg ? (svg.querySelector('#cut path').getAttribute('d').match(/Z/g) ?? []).length : 0
+    const withTab = height()
+    ${BUTTON('None')}.click()
+    ${WAIT(300)}
+    const plain = height()
+    ${BUTTON('Tab with a hole')}.click()
+    ${WAIT(300)}
+    return [red, closed, withTab > plain, plain > 30].join('|')
+  })()`)
+  check('cut outline tool draws a cut line with a hanging tab', outline === '1|2|true|true', outline)
+  await shot('tool-cut-outline')
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}

@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The others lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The others draw a cut line around artwork, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
 
 ## Run it
 
@@ -91,6 +91,22 @@ The envelope frame, under "Distort it in Illustrator instead" at the end of Expo
 
 The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. They are saved with the project. Images keep their own colours.
 
+## Cut outline
+
+Open artwork (an SVG) and get a cut line a set distance around it, with a place to hang it from. This is the basis of keyrings, ornaments, earrings and badges. One design at a time.
+
+- **Distance**: the gap between the artwork and the cut line. The line follows fills, and strokes at their drawn width.
+- **Smoothing**: bridges gaps and fills inside corners narrower than about twice the value, so the piece has no fragile slots. At 0 the line follows every detail.
+- **Openings inside the line**: leave the piece solid, or cut out the gaps inside it, such as the middle of an O.
+- **Hanging**: a tab with a hole, a hole only, or nothing. The tab is a round ear that merges into the outline as one shape; its hole just touches the old edge, so it takes no material from around the artwork. A hole only sits inside the outline, and the tool warns when it runs into the artwork. Position is in degrees clockwise from the top.
+- **Thin parts**: parts of the piece narrower than a width you set are marked in the preview, because they may not survive cutting.
+
+The saved file holds the artwork as it was, in its own colours, and the cut line in red. xTool Studio puts each colour of an imported file on its own layer, so set the red layer to cut. If the artwork itself uses that red, the tool says so.
+
+Pictures inside the SVG are outlined as their whole rectangle. To follow the shape of a picture, trace it to outlines first.
+
+The cut line is worked out on straight-sided shapes with the Clipper library (curves are cut into pieces within 0.02 mm), then turned back into smooth curves within another 0.02 mm, so the file has a few clean curves rather than thousands of tiny lines.
+
 ## Jig layout
 
 For flat items made in batches, such as coasters, tags and keyrings. Give the bed size and the item (a circle, a rectangle or a drawn SVG outline), and the tool fits a grid of pockets on the bed. The bed defaults to the xTool S1's working area: 498 × 319 mm with the 40 W module, 498 × 330 mm with the 20 W module (from xTool's S1 user guide).
@@ -101,7 +117,7 @@ It saves three files, each the size of the bed:
 - **The jig only**: the pockets, with their numbers scored between them.
 - **The artwork template**: the bed with every position marked, for drawing the artwork in a drawing program.
 
-Pockets are drawn larger than the item by the clearance. Pick the jig's material, measured with the kerf tool, and they are also drawn smaller by its kerf so they come out the intended size. A drawn outline is cut exactly as drawn.
+Pockets are drawn larger than the item by the clearance. Pick the jig's material, measured with the kerf tool, and they are also drawn smaller by its kerf so they come out the intended size. That holds for a drawn outline too: draw the item itself, and the pocket is grown around it.
 
 ## Kerf test and fit gauge
 
@@ -129,6 +145,7 @@ src/renderer/src/core      calculations, no interface code
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
+  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -137,6 +154,7 @@ src/renderer/src/core      calculations, no interface code
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
+  cut-outline/             a cut line and hanging hole around artwork
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log
