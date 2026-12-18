@@ -48,6 +48,8 @@ export interface Settings {
     pngDpi: number
     /** user units per inch for files meant for the drawing program */
     designDpi: 72 | 96
+    /** the narrowest line the laser draws, which is the width of its spot; the artwork check measures against it */
+    minLine: number
   }
   artworkFit: FitMode
   artworkBox: FitBox
@@ -96,6 +98,8 @@ export interface Settings {
     tab: '2d' | '3d'
     corrected: boolean
     showFrame: boolean
+    /** flat preview: mark what the artwork check found */
+    showChecks: boolean
     /** 3D preview: colour of the tumbler's coating */
     bodyColor: string
     /** 3D preview: colour of the engraved graphics */
@@ -148,12 +152,12 @@ export const DEFAULTS: Settings = {
   rotary: 'chuck',
   machine: { dRefMode: 'centre', dRefCustom: 80, dRefAt: 0, tiltMode: 'auto', tiltCustomDeg: 0 },
   shimSpan: 200,
-  output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72 },
+  output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72, minLine: 0.1 },
   artworkFit: 'contain',
   artworkBox: 'artboard',
   imageDots: { kind: 'none', spacing: 0.5, angle: 45 },
   qr: { level: 'H', engrave: 'background', minSquare: 0.5 },
   names: { enabled: false, list: '', fontId: '', fontLabel: '', capHeight: 10, second: '', secondHeight: 5, dx: 0, dy: 0, maxWidth: 0, rule: 'shrink', shown: 0 },
   // the graphics start as bare steel showing through the coating
-  view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
+  view: { tab: '2d', corrected: true, showFrame: true, showChecks: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
 }

@@ -59,6 +59,26 @@ export function overlap(a: Region, b: Region): Region {
   return booleanOpD(ClipType.Intersection, a, b, FillRule.NonZero, PRECISION)
 }
 
+/**
+ * What two or more of the regions cover. Each region has to be clean, as the
+ * functions here return them, so that it counts once wherever it lies.
+ */
+export function doubled(regions: Region[]): Region {
+  const all = regions.filter((r) => r.length > 0).flat()
+  const box = regionBounds(all)
+  if (!box || regions.length < 2) return []
+  // A frame around everything, running the way holes do, takes one from every count: what is still inside was covered twice.
+  const m = 1
+  const frame: Ring = [
+    { x: box.x - m, y: box.y - m },
+    { x: box.x + box.width + m, y: box.y - m },
+    { x: box.x + box.width + m, y: box.y + box.height + m },
+    { x: box.x - m, y: box.y + box.height + m }
+  ]
+  if (areaD(frame) > 0) frame.reverse()
+  return booleanOpD(ClipType.Union, [...all, frame], null, FillRule.Positive, PRECISION)
+}
+
 /** Grow a region outward by a distance, with round corners. A negative distance shrinks it. */
 export function grow(region: Region, distance: number, tolerance = CURVE_TOLERANCE): Region {
   if (distance === 0) return unite(region)

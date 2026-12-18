@@ -102,6 +102,32 @@ export function ImageResolution(): ReactNode {
   )
 }
 
+/** The width of the laser's spot: nothing narrower can be drawn. The artwork check measures against it. */
+export function SmallestLine(): ReactNode {
+  const minLine = useSettings((s) => s.output.minLine)
+  const patchOutput = useSettings((s) => s.patchOutput)
+  const u = useUnits()
+  const inch = u.unit === 'in'
+  return (
+    <Field
+      label="Smallest line the laser draws"
+      hint="The width of the laser's spot. xTool gives 0.06 to 0.10 mm for the modules of the S1. The artwork check marks parts thinner than this."
+    >
+      <NumberInput
+        ariaLabel="Smallest line the laser draws"
+        value={minLine}
+        onChange={(v) => patchOutput({ minLine: v })}
+        min={0.01}
+        max={2}
+        factor={u.factor}
+        unit={u.unit}
+        decimals={inch ? 4 : 2}
+        step={inch ? 0.0005 : 0.01}
+      />
+    </Field>
+  )
+}
+
 /** The length the lift of a tilted tumbler is worked out over. */
 export function SupportSpan(): ReactNode {
   const shimSpan = useSettings((s) => s.shimSpan)

@@ -20,7 +20,7 @@ function worked(): Settings {
   s.units = 'in'
   s.measure = 'circumference'
   s.shimSpan = 150
-  s.output = { rim: 'right', mirror: true, pngDpi: 508, designDpi: 96 }
+  s.output = { rim: 'right', mirror: true, pngDpi: 508, designDpi: 96, minLine: 0.06 }
   s.profile = { ...s.profile, mode: 'sections', rimD: 92, rows: [{ dist: 0, d: 92 }, { dist: 80, d: 92 }, { dist: 160, d: 71 }], rowsKind: 'slant' }
   s.variant = 'pattern'
   s.logo = { ...s.logo, width: 44, mapping: 'sticker', lockAspect: false }
@@ -119,7 +119,7 @@ describe('tumbler project', () => {
       ['artworkBox', 'artworkFit', 'colours', 'continuous', 'imageDots', 'logo', 'machine', 'names', 'pattern', 'profile', 'rotary', 'variant'].sort()
     )
     expect(data.settings.colours).toEqual({ body: '#aa0000', graphic: '#ffffff' })
-    for (const appSetting of ['units', 'measure', 'shimSpan', 'pngDpi', 'designDpi', 'mirror', '"rim"', 'showFrame']) {
+    for (const appSetting of ['units', 'measure', 'shimSpan', 'pngDpi', 'designDpi', 'mirror', '"rim"', 'showFrame', 'minLine', 'showChecks']) {
       expect(saved).not.toContain(appSetting)
     }
     expect(data.settingsVersion).toBe(SETTINGS_VERSION)

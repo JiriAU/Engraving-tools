@@ -208,7 +208,7 @@ try {
   const menus = await evaluate(`[...document.querySelectorAll('[role="menubar"] [data-menu]')].map((b) => b.textContent).join(',')`)
   check('menu bar rendered', menus === 'File,View,Help', menus)
   const layout = await evaluate(`${PANELS} + ' | ' + [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section.split('.')[1]).join(',')`)
-  check('side panels rendered', layout === 'left:true right:true | tumbler,zones,design,rotary,artwork,names,template,export,proof', layout)
+  check('side panels rendered', layout === 'left:true right:true | tumbler,zones,design,rotary,artwork,names,template,check,export,proof', layout)
   check('flat preview drawn', await evaluate(`!!document.querySelector('svg[role="img"] path')`))
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
@@ -263,6 +263,46 @@ try {
   })()`)
   check('a QR code becomes the artwork', qr === 'QR code.svg,true,true', qr)
   await shot('1-qr')
+
+  // The artwork check: a drawing with one of each fault it looks for. Two discs that cross, a star
+  // pasted twice, a rule thinner than the laser's line, a filled shape left open, and a line.
+  const FAULTY = `<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="60mm" viewBox="0 0 60 60">
+    <circle cx="22" cy="18" r="10"/><circle cx="34" cy="18" r="10"/>
+    <path d="M45 36 l2 5 5 0 -4 3 2 5 -5 -3 -5 3 2 -5 -4 -3 5 0z"/><path d="M45 36 l2 5 5 0 -4 3 2 5 -5 -3 -5 3 2 -5 -4 -3 5 0z"/>
+    <rect x="6" y="33" width="26" height="0.06"/>
+    <path d="M6 40 C 12 36, 20 44, 28 40 L 28 46 C 20 50, 12 44, 6 47"/>
+    <path d="M6 55 H 54" fill="none" stroke="#000" stroke-width="0.5"/></svg>`
+  const MARKS = `[...document.querySelectorAll('svg[role="img"] g[data-check-marks]')].map((g) => g.dataset.checkMarks + '=' + g.dataset.count).join(' ')`
+  const faulty = await evaluate(`(async () => {
+    const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(FAULTY)}], 'faulty.svg', { type: 'image/svg+xml' }))
+    document.querySelector('.border-dashed').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    ${UNTIL(`document.querySelector('[data-check-summary]')`)}
+    const summary = document.querySelector('[data-check-summary]')?.dataset.checkSummary
+    const heading = document.querySelector('section[data-section="tapered-tumbler.check"] button[aria-expanded]')
+    const title = heading.textContent.trim()
+    if (heading.getAttribute('aria-expanded') !== 'true') heading.click()
+    ${UNTIL(`document.querySelector('button[data-finding]')`)}
+    const found = [...document.querySelectorAll('button[data-finding]')].map((b) => b.dataset.finding).join(',')
+    return [summary, title, found, ${MARKS}].join('|')
+  })()`)
+  await shot('1b-artwork-check')
+  // a finding that is clicked is shown on its own, and a second click brings the warnings back
+  const picked = await evaluate(`(async () => {
+    document.querySelector('button[data-finding="stroke"]').click()
+    ${WAIT(300)}
+    const alone = ${MARKS}
+    document.querySelector('button[data-finding="stroke"]').click()
+    ${WAIT(300)}
+    const back = ${MARKS}
+    document.querySelector('section[data-section="tapered-tumbler.check"] button[aria-expanded]').click()
+    return alone + '|' + back
+  })()`)
+  check(
+    'the artwork check lists what will not engrave as drawn and marks it in the preview',
+    faulty === '4|Artwork check · 4|duplicate,overlap,open-fill,thin,stroke|duplicate=2 overlap=2 open-fill=4 thin=2' &&
+      picked === 'stroke=2|duplicate=2 overlap=2 open-fill=4 thin=2',
+    `${faulty} then ${picked}`
+  )
 
   const images = await evaluate(`(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600

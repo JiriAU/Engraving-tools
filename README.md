@@ -34,7 +34,7 @@ Opening or starting a project asks first when the current one has changes. So do
 
 ### Settings
 
-Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting and the rotary's support span. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults.
+Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults.
 
 ### Panels
 
@@ -69,6 +69,7 @@ Right panel:
   "Make a QR code" makes the artwork instead: a link, some text or Wi-Fi details as a QR code, placed like a logo. Touching squares are merged into single shapes. By default the background is engraved and the squares stay coated, which suits dark coatings that engrave light. The panel warns when the squares get too small to engrave cleanly or the code reaches too far round the tumbler to scan. What the code says is not kept in the settings; a project saved with a code holds the finished code as its artwork.
 - **Names in bulk** (folded away at first): the same job once per name from a list. See "Names in bulk" below.
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
+- **Artwork check** (folded away at first): looks through the artwork for what will not engrave the way it looks. Its heading shows how many warnings there are. See "Artwork check" below.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
   When the artwork holds a photo, "Photos" chooses between keeping its greys and saving it as dots. The dots are made when the file is saved, after the photo is warped, on the pixels of the file. See "Photo prep" below.
 - **Proof picture** (folded away at first): the tumbler as the preview shows it, saved as a picture, a sheet of four views or a short clip. See "Proof picture" below.
@@ -121,6 +122,24 @@ Personalised cups are the same job repeated with one word changed. Under Names i
 - **Checks**: the preview shows any name from the list, with a shortcut to the longest. The section warns about letters the font has no shape for, and names that reach outside the artwork area.
 
 The list and the font choice are saved with the project; the outlines are made again from them. Text is straight for now, not on an arc. Names go on a logo or a continuous wrap, not on a pattern wrap.
+
+### Artwork check
+
+A drawing program and a laser read a drawing differently. The check goes through the artwork that is open, at the size it is engraved, and lists what will not come out the way it looks. Each finding says why it matters and what to do in the drawing program. Nothing is changed in the artwork, and nothing stops you saving: the Export section only says how many warnings there are.
+
+- **The same shape twice**: a shape that lies exactly on another, filled on filled or line on line. It looks like one and burns twice.
+- **Filled shapes that overlap**: a laser engraves every filled shape, whatever its colour and whatever lies on top, so the crossing burns twice, or in some laser programs not at all. A white shape drawn on a black one to make a hole is found this way. Each crossing is marked.
+- **A filled rectangle behind everything**: many programs save a white page with the drawing. The laser would engrave all of it.
+- **Filled shapes that are not closed**: the gap between the two ends is marked.
+- **Parts thinner than the laser's line**: measured on the tumbler. A logo and the shapes of a pattern keep their size, but a continuous wrap is smaller toward the narrow end, and a pattern's shapes can be made smaller by its random size. A neck between two wider parts, a long thin tongue and a shape too small on its own count; the point of a sharp corner does not, as every corner thins to nothing.
+- **Pictures with too few pixels**: a picture under 150 pixels to the inch at its engraved size, or under half the image resolution of the file if that is lower.
+- **Lines**: a note, not a warning. A laser follows a line once along its middle, as a thin scored line; the width it is drawn at is not engraved. For a line of that width, turn it into an outline in the drawing program first.
+- **In the preview**: the warnings are marked in the flat preview, on the artwork and where it lands in the laser file. A place too small to see has a ring around it. Click a finding to see only its places.
+- **The laser's line**: "Smallest line the laser draws" is the width of the laser's spot, 0.1 mm to begin with. xTool gives 0.08 by 0.06 mm for the S1's 20 W module and 0.08 by 0.10 mm for the 40 W. It is a setting of the app, also in the Settings window.
+
+What the reader had to skip or change when it opened the file (live text, masks, gradients) is listed here too, under "From reading the file".
+
+How a laser program treats overlaps and lines is described as laser programs do in general. It was not checked against xTool Studio with a file.
 
 ### Proof picture
 
@@ -294,6 +313,7 @@ src/renderer/src/core      calculations, no interface code
   settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
+  preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
   video/                   writing MP4 and WebM files around encoded video
 src/renderer/src/tools     one folder per tool

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '../../ui/controls'
-import { DrawingProgram, ImageResolution, MeasureField, MirrorToggle, RimPoints, SupportSpan, UnitsField } from './panels/fields'
+import { DrawingProgram, ImageResolution, MeasureField, MirrorToggle, RimPoints, SmallestLine, SupportSpan, UnitsField } from './panels/fields'
 import { Group } from './panels/shared'
 import { DEFAULTS } from './settings'
 import { useSettings } from './store'
@@ -40,6 +40,7 @@ export function TumblerAppSettings(): ReactNode {
         <RimPoints />
         <MirrorToggle />
         <SupportSpan />
+        <SmallestLine />
       </Group>
       <div className="mt-1.5 flex justify-start border-t border-line pt-3">
         <Button small disabled={!changed} onClick={restore} title="Set everything in this window back to what the app started with">

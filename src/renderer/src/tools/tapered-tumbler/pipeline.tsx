@@ -7,6 +7,8 @@
 import { type ReactNode, createContext, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { type Layout, type LayoutInput, computeLayout } from '../../core/geometry/layout'
 import { type PatternShape, shapeSize } from '../../core/geometry/pattern'
+import { surfaceScale } from '../../core/geometry/surfaceScale'
+import { type Preflight, preflight } from '../../core/preflight/preflight'
 import { buildProfile } from '../../core/geometry/profile'
 import type { Pt } from '../../core/bezier/cubic'
 import { artworkOnZones, frameThrough } from '../../core/shape/keepOut'
@@ -18,6 +20,7 @@ import type { Diagnostic, FlatDoc, FlatGroup, FlatImage } from '../../core/svg/t
 import type { TextFont } from '../../core/text/font'
 import { type ListSummary, type NameRow, type PlacedName, parseNames, placeName, summarize } from '../../core/text/names'
 import { type LoadedArtwork, artworkAspect, artworkBoxFor, useArtwork } from './artwork'
+import { getDecoded } from './images'
 import { nameStyle, useChosenFont } from './names'
 import { warpImage } from './rasterClient'
 import { type Settings, toLayoutInput, useSettings } from './store'
@@ -58,6 +61,8 @@ export interface Pipeline {
   names: NamesState
   /** for every keep-out zone of the layout, whether the artwork runs into it */
   zoneHits: boolean[]
+  /** what the artwork check found in the loaded artwork; null while there is none to check */
+  check: Preflight | null
 }
 
 /** Names in bulk: what the list and the font come to for the current job. */
@@ -99,7 +104,8 @@ const EMPTY: Pipeline = {
   diagnostics: [],
   fixedWarped: null,
   names: NO_NAMES,
-  zoneHits: []
+  zoneHits: [],
+  check: null
 }
 
 const Context = createContext<Pipeline>(EMPTY)
@@ -307,6 +313,41 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
     return artworkOnZones(vector.warped, layout.zones.map((z) => z.rings), outlineOf)
   }, [base.layout, vector])
 
+  // The artwork check: what in the loaded artwork will not engrave the way it looks. It waits for a quiet moment.
+  const minLine = useSettings((s) => s.output.minLine)
+  const pngDpi = useSettings((s) => s.output.pngDpi)
+  const toCheck = useMemo(() => {
+    if (!fixed || !base.layout || !base.input || items.length === 0) return null
+    return { placed: fixed.placed, layout: base.layout, shapes: base.input.pattern.shapes, size: base.input.pattern.size }
+  }, [fixed, base.layout, base.input, items.length])
+  const checked = useDeferredValue(toCheck)
+  const check = useMemo(() => {
+    if (!checked) return null
+    const layout = checked.layout
+    let scaleAt: ((x: number, y: number) => number) | null = null
+    if (layout.pattern) {
+      // every copy is true to its shape; the smallest copy says how small the shapes get
+      let smallest = 1
+      for (const copy of layout.pattern.copies) {
+        const drawn = shapeSize(checked.shapes[copy.shape] ?? { aspect: 1, scale: 1 }, checked.size)
+        if (drawn.w > 0) smallest = Math.min(smallest, copy.width / drawn.w)
+      }
+      scaleAt = () => smallest
+    } else {
+      scaleAt = (x, y) => surfaceScale(layout.map, layout.profile, x, y)
+    }
+    const pixelsOf = (image: FlatImage): { width: number; height: number } | null => {
+      const decoded = getDecoded(image.href)
+      return decoded ? { width: decoded.width, height: decoded.height } : null
+    }
+    try {
+      return preflight(checked.placed, { minLine, dpi: pngDpi, scaleAt, pixelsOf })
+    } catch {
+      // artwork the check cannot read is not a reason to stop: it is saved as before
+      return null
+    }
+  }, [checked, minLine, pngDpi])
+
   const value = useMemo<Pipeline>(() => {
     const usingTestPattern = items.length === 0 && !namesOn
     if (!base.layout || !vector || !fixed) {
@@ -334,9 +375,10 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       diagnostics: base.layout.pattern ? mergeDiagnostics(items) : (artwork?.doc.diagnostics ?? []),
       fixedWarped: fixed.warped,
       names,
-      zoneHits
+      zoneHits,
+      check
     }
-  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names, zoneHits])
+  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names, zoneHits, check])
 
   return <Context.Provider value={value}>{props.children}</Context.Provider>
 }

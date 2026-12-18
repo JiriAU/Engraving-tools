@@ -8,8 +8,10 @@ import { NamesPanel } from './panels/NamesPanel'
 import { ProofPanel } from './panels/ProofPanel'
 import { RotaryPanel } from './panels/RotaryPanel'
 import { TemplatePanel } from './panels/TemplatePanel'
+import { PreflightPanel } from './panels/PreflightPanel'
 import { TumblerPanel } from './panels/TumblerPanel'
 import { ZonesPanel } from './panels/ZonesPanel'
+import { warningCount } from '../../core/preflight/preflight'
 import { PipelineProvider, usePipeline } from './pipeline'
 import { Preview2D } from './preview/Preview2D'
 import { Preview3D } from './preview/Preview3D'
@@ -38,6 +40,8 @@ function SetupPanel(): ReactNode {
 
 /** The files: the artwork that comes in and what is saved for the laser. */
 function FilesPanel(): ReactNode {
+  const { check } = usePipeline()
+  const warnings = warningCount(check)
   return (
     <ToolPanel side="right" label="Artwork and export">
       <PanelSection id="tapered-tumbler.artwork" title="Artwork">
@@ -48,6 +52,9 @@ function FilesPanel(): ReactNode {
       </PanelSection>
       <PanelSection id="tapered-tumbler.template" title="Design template" defaultOpen={false}>
         <TemplatePanel />
+      </PanelSection>
+      <PanelSection id="tapered-tumbler.check" title={warnings > 0 ? `Artwork check · ${warnings}` : 'Artwork check'} defaultOpen={false}>
+        <PreflightPanel />
       </PanelSection>
       <PanelSection id="tapered-tumbler.export" title="Export">
         <ExportPanel />

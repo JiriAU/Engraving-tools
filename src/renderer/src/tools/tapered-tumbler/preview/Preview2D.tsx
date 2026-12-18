@@ -1,6 +1,6 @@
 import { type PointerEvent, type ReactNode, type WheelEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { warpSubpath } from '../../../core/bezier/warpFit'
-import { mapSubpath } from '../../../core/bezier/cubic'
+import { type Pt, mapSubpath } from '../../../core/bezier/cubic'
 import { toPathData } from '../../../core/svg/pathData'
 import { copyOutlines } from '../../../core/svg/patternWarp'
 import { serializeGroupContent } from '../../../core/svg/serialize'
@@ -9,6 +9,8 @@ import { IDENTITY, type Matrix, applyMatrix, translate } from '../../../core/svg
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { CHECK_COLORS } from '../preflightText'
+import { usePreflightView } from '../preflightView'
 import { ZONE_COLOR } from './tumblerGeometry'
 
 interface View {
@@ -35,8 +37,10 @@ function hairline(viewWidth: number): number {
  * Wheel zooms, drag pans, double-click resets.
  */
 export function Preview2D(): ReactNode {
-  const { layout, placed, placedSize, warped, rasterBusy, error, zoneHits } = usePipeline()
+  const { layout, placed, placedSize, warped, rasterBusy, error, zoneHits, check } = usePipeline()
   const showFrame = useSettings((s) => s.view.showFrame)
+  const showChecks = useSettings((s) => s.view.showChecks)
+  const focus = usePreflightView((s) => s.focus)
   const u = useUnits()
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ px: number; py: number; view: View } | null>(null)
@@ -112,6 +116,35 @@ export function Preview2D(): ReactNode {
       return [{ name: z.name, hit: zoneHits[i] === true, d, labels }]
     })
   }, [layout, scene, zoneHits])
+
+  // What the artwork check found: on the artwork, and for a single design where that lands in the laser file.
+  const checkMarks = useMemo(() => {
+    if (!check || !layout || !scene) return []
+    const map = layout.map
+    const toFile = (ring: Pt[]): Pt[] => {
+      const out: Pt[] = []
+      ring.forEach((a, i) => {
+        const b = ring[(i + 1) % ring.length]
+        // a straight edge bends in the warp, so it is walked in short steps
+        const steps = Math.min(24, Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2)))
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps
+          const o = map.eval(Math.min(map.width, Math.max(0, a.x + (b.x - a.x) * t)), Math.min(map.height, Math.max(0, a.y + (b.y - a.y) * t)))
+          out.push(applyMatrix(scene.toRight, { x: o.u, y: o.v }))
+        }
+      })
+      return out
+    }
+    return check.findings
+      .filter((f) => (focus ? f.kind === focus : showChecks && f.level === 'warn'))
+      .map((f) => ({
+        kind: f.kind,
+        color: CHECK_COLORS[f.level],
+        // the place itself is filled in; a box around a shape is only tinted, and the box around everything not at all
+        tint: f.kind === 'overlap' || f.kind === 'thin' ? 0.45 : f.kind === 'background' ? 0 : 0.12,
+        rings: layout.pattern ? f.marks : [...f.marks, ...f.marks.map(toFile)]
+      }))
+  }, [check, layout, scene, focus, showChecks])
 
   if (!layout || !scene) {
     return (
@@ -211,6 +244,34 @@ export function Preview2D(): ReactNode {
         {scene.seam && (
           <rect x={scene.seam.x} y={scene.seam.y} width={scene.seam.w} height={scene.seam.h} {...guide} opacity={0.8} />
         )}
+
+        {checkMarks.map((found) => (
+          <g key={found.kind} data-check-marks={found.kind} data-count={found.rings.length} pointerEvents="none">
+            {found.rings.map((ring, i) => {
+              const xs = ring.map((p) => p.x)
+              const ys = ring.map((p) => p.y)
+              const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+              const d = `${ring.map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join('')}Z`
+              // a place too small to see at this zoom gets a ring around it
+              const lost = size < current.w * 0.012
+              return (
+                <g key={i}>
+                  <path d={d} fill={found.color} fillOpacity={found.tint} stroke={found.color} strokeWidth={minStroke * 1.6} strokeLinejoin="round" />
+                  {lost && (
+                    <circle
+                      cx={(Math.min(...xs) + Math.max(...xs)) / 2}
+                      cy={(Math.min(...ys) + Math.max(...ys)) / 2}
+                      r={current.w * 0.011}
+                      fill="none"
+                      stroke={found.color}
+                      strokeWidth={minStroke * 1.6}
+                    />
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        ))}
 
         {/* rim / base markers */}
         <text x={scene.rightX + scene.outW + label * 0.5} y={label} fontSize={label * 0.8} fill="#6b7480">

@@ -4,11 +4,13 @@ import { boxIsEmpty } from '../../../core/bezier/cubic'
 import { embraceTrapezoid } from '../../../core/geometry/embrace'
 import type { Layout } from '../../../core/geometry/layout'
 import { zAt } from '../../../core/geometry/profile'
+import { warningCount } from '../../../core/preflight/preflight'
 import { DITHERS } from '../../../core/raster/dither'
 import { contentBox } from '../../../core/svg/flatten'
 import { orient } from '../../../core/svg/serialize'
 import { envelopeFrame } from '../../../core/svg/template'
 import { Button, Field, Note, NumberInput, Readout, Select } from '../../../ui/controls'
+import { useApp } from '../../../app/appStore'
 import { exportFrame, exportNames, exportPng, exportSvg } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
@@ -45,6 +47,27 @@ function EmbraceComparison(props: { layout: Layout; u: UnitInfo }): ReactNode {
         <Readout label="Far edge: exact" value={u.fmt(far, d)} />
       </div>
     </details>
+  )
+}
+
+/** A line that says the artwork check found something, and takes you to it. Saving is never held back. */
+function CheckSummary(): ReactNode {
+  const { check } = usePipeline()
+  const open = useApp((s) => s.sections['tapered-tumbler.check'] ?? false)
+  const setSection = useApp((s) => s.setSection)
+  const warnings = warningCount(check)
+  if (warnings === 0) return null
+  return (
+    <Note tone="warn">
+      <span data-check-summary={warnings}>
+        The artwork check found {warnings === 1 ? 'one thing' : `${warnings} things`} that will not engrave the way {warnings === 1 ? 'it looks' : 'they look'}.{' '}
+      </span>
+      {!open && (
+        <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-inherit underline" onClick={() => setSection('tapered-tumbler.check', true)}>
+          Show the check
+        </button>
+      )}
+    </Note>
   )
 }
 
@@ -117,6 +140,7 @@ export function ExportPanel(): ReactNode {
         </Note>
       )}
       <LayoutWarnings />
+      <CheckSummary />
 
       <RimPoints />
       <MirrorToggle />
