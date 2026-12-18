@@ -1,8 +1,9 @@
-import { CupSoda, LayoutGrid, NotebookPen, Ruler, Scissors } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Ruler, Scissors, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
+import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { TaperedTumblerTool } from '../tools/tapered-tumbler/TaperedTumblerTool'
@@ -32,6 +33,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
     icon: Scissors,
     component: CutOutlineTool
+  },
+  {
+    id: 'tag-maker',
+    name: 'Signs, tags and patches',
+    short: 'Tags',
+    description: 'Shapes with text, a border and holes, made one at a time or in bulk from a list, laid out on a sheet.',
+    icon: Tags,
+    component: TagMakerTool
   },
   {
     id: 'jig-layout',

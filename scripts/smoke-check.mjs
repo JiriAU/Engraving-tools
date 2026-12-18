@@ -497,6 +497,52 @@ try {
   check('cut outline tool draws a cut line with a hanging tab', outline === '1|2|true|true', outline)
   await shot('tool-cut-outline')
 
+  // The tag maker: a list gives one tag per line, laid out on sheets and saved as one file a sheet.
+  const tagList = Array.from({ length: 26 }, (_, i) => `Guest ${i + 1} | Table ${(i % 6) + 1}`).join('\n')
+  const tags = await evaluate(`(async () => {
+    ${TOOL('Tags')}
+    ${WAIT(500)}
+    const panels = ${PANELS}
+    ${TYPE('List', tagList)}
+    let drawn = 0
+    for (let i = 0; i < 40; i++) {
+      ${WAIT(250)}
+      drawn = document.querySelectorAll('svg[aria-label="The tag"] path').length
+      if (drawn >= 2 && document.body.textContent.includes('26 tags on 2 sheets')) break
+    }
+    const laidOut = document.body.textContent.includes('26 tags on 2 sheets')
+    ${RADIO('Preview', 'Sheet')}.click()
+    ${WAIT(500)}
+    const sheet = document.querySelectorAll('svg[aria-label="The sheet of tags"] path').length
+    const save = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save 2 sheets')
+    if (!save || save.disabled) return ['no save button', panels, drawn, laidOut, sheet].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    return [panels, drawn >= 2, laidOut, sheet > drawn, status.startsWith('Saved 2 files in ')].join('|')
+  })()`)
+  const tagFiles = readdirSync(exportDir).filter((f) => f.startsWith('tags sheet')).sort()
+  const tagSheets = tagFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'tag maker lays a list out on sheets and saves one file a sheet',
+    tags === 'left:true right:true|true|true|true|true' &&
+      tagFiles.join(',') === 'tags sheet 1.svg,tags sheet 2.svg' &&
+      tagSheets.every((f) => f.includes('id="engrave"') && f.includes('id="cut"') && f.includes('#ff0000')) &&
+      tagSheets[0].length > tagSheets[1].length,
+    `${tags}; ${tagFiles.join(', ')}`
+  )
+  await shot('tool-tags')
+  // back to a single tag with no list, as the tool starts
+  await evaluate(`(async () => {
+    ${TYPE('List', '')}
+    ${RADIO('Preview', 'One tag')}.click()
+    ${WAIT(300)}
+  })()`)
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}

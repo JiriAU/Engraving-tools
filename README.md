@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others draw a cut line around artwork, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others draw a cut line around artwork, make signs, tags and patches from a list, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
 
 ## Run it
 
@@ -122,6 +122,20 @@ Pictures inside the SVG are outlined as their whole rectangle. To follow the sha
 
 The cut line is worked out on straight-sided shapes with the Clipper library (curves are cut into pieces within 0.02 mm), then turned back into smooth curves within another 0.02 mm, so the file has a few clean curves rather than thousands of tiny lines.
 
+## Signs, tags and patches
+
+A shape with text, a border and holes, made once or filled from a list: name tags, pet tags, numbered labels, signs and patches. The left panel holds the design, the right panel the list, the sheet and the save button. The preview shows one tag or a whole sheet.
+
+- **Shape**: rectangle, rounded rectangle, circle, oval, shield, bone, or your own outline from an SVG file. "Cut the tags out of a sheet" draws the edge and the holes in red for cutting; switched off, the edge is a green guide for blanks that are already cut.
+- **Border and holes**: a scored line or an engraved band a set distance in from the edge. Holes at the top, at both top corners, at the sides or in all four corners. Text keeps clear of them.
+- **Text**: up to three lines in a font you pick. `{name}`, `{second}` and `{number}` in a line are filled from the list. A line runs straight, or round the top or the bottom of the tag for round tags. A line that is too long for where it sits is shrunk to fit, and the check says how small the smallest letters get.
+- **QR code and logo**: a code on every tag, with the same placeholders in what it holds, so every item can link to its own page. A logo from an SVG file. Each has a size and a place, and the text keeps to the room that is left.
+- **List**: one tag per line, with a second line and a number after a `|` or a tab, as pasted from spreadsheet columns. A .csv file can have its columns mapped to the three fields. Without a list, "How many" makes that many tags alike with only the number counting up.
+- **Sheet**: a sheet of material of any size, or the whole bed. The tags are laid out in rows with a gap; more than fit become more sheets, one file each.
+- **Saved designs**: keep a design under a name and start from it later. Designs are kept in `tag-templates.json` in the app's user data folder; the list is not part of a design.
+
+Files use black for engraving, blue for a scored border and red for cutting, so xTool Studio puts each on a layer of its own.
+
 ## Jig layout
 
 For flat items made in batches, such as coasters, tags and keyrings. Give the bed size and the item (a circle, a rectangle or a drawn SVG outline), and the tool fits a grid of pockets on the bed. The bed defaults to the xTool S1's working area: 498 × 319 mm with the 40 W module, 498 × 330 mm with the 20 W module (from xTool's S1 user guide).
@@ -161,7 +175,8 @@ src/renderer/src/core      calculations, no interface code
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
   shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines
-  text/                    fonts and text as outlines (the only code that uses fontkit), lists of names, added fonts
+  text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
+  tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -171,6 +186,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
   cut-outline/             a cut line and hanging hole around artwork
+  tag-maker/               signs, tags and patches from a list
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log

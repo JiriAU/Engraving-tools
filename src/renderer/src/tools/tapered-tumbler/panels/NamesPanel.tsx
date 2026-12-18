@@ -1,15 +1,13 @@
-import { type ReactNode, useEffect, useState } from 'react'
-import { useFonts } from '../../../app/fonts'
-import { defaultFont } from '../../../core/text/library'
+import { type ReactNode, useState } from 'react'
 import { listFromCsv } from '../../../core/text/names'
 import { platform } from '../../../platform'
 import { Button, Field, Note, NumberInput, Segmented, Select, Stat, TextArea, TextInput, Toggle } from '../../../ui/controls'
+import { FontPicker } from '../../../ui/FontPicker'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
 import { Group, Lead } from './shared'
 
-const FONT_FILES = [{ name: 'Fonts', extensions: ['ttf', 'otf', 'ttc', 'woff', 'woff2'] }]
 const LIST_FILES = [{ name: 'Lists', extensions: ['txt', 'csv'] }]
 
 function listed(names: string[]): string {
@@ -23,33 +21,12 @@ export function NamesPanel(): ReactNode {
   const isPattern = useSettings((s) => s.variant === 'pattern')
   const u = useUnits()
   const { layout, names } = usePipeline()
-  const fonts = useFonts()
   const [problem, setProblem] = useState<string | null>(null)
-
-  const loadFonts = fonts.load
-  useEffect(() => {
-    if (n.enabled) void loadFonts()
-  }, [n.enabled, loadFonts])
-
-  // Start with a plain font, so the first name shows as soon as it is typed.
-  useEffect(() => {
-    if (!n.enabled || !fonts.loaded || n.fontId !== '') return
-    const first = defaultFont(fonts.fonts)
-    if (first) patch({ fontId: first.id, fontLabel: `${first.family} ${first.style}` })
-  }, [n.enabled, n.fontId, fonts.loaded, fonts.fonts, patch])
 
   const run = (job: () => Promise<void>): void => {
     setProblem(null)
     job().catch((e: unknown) => setProblem(e instanceof Error ? e.message : String(e)))
   }
-
-  const addFont = (): void =>
-    run(async () => {
-      const file = await platform.openFile({ title: 'Add a font file', filters: FONT_FILES })
-      if (!file) return
-      const font = await fonts.add(file.name, file.bytes)
-      patch({ fontId: font.id, fontLabel: `${font.family} ${font.style}` })
-    })
 
   const loadList = (): void =>
     run(async () => {
@@ -59,11 +36,6 @@ export function NamesPanel(): ReactNode {
       patch({ list: /\.csv$/i.test(file.name) ? listFromCsv(text) : text, shown: 0 })
     })
 
-  const chosen = fonts.fonts.find((f) => f.id === n.fontId)
-  const fontOptions = [
-    ...(n.fontId !== '' && fonts.loaded && !chosen ? [{ value: n.fontId, label: `${n.fontLabel || 'Font'} (not found)` }] : []),
-    ...fonts.fonts.map((f) => ({ value: f.id, label: `${f.family} ${f.style}${f.source === 'added' ? ' (added)' : ''}` }))
-  ]
   const num = { factor: u.factor, unit: u.unit, decimals: u.decimals, step: u.step }
   const d = u.unit === 'in' ? 3 : 1
   const sum = names.summary
@@ -93,29 +65,7 @@ export function NamesPanel(): ReactNode {
           </Button>
 
           <Group title="Lettering">
-            <Field label="Font">
-              <Select
-                ariaLabel="Font"
-                width={220}
-                value={n.fontId}
-                onChange={(fontId) => {
-                  const f = fonts.fonts.find((x) => x.id === fontId)
-                  if (f) patch({ fontId, fontLabel: `${f.family} ${f.style}` })
-                }}
-                options={fontOptions.length > 0 ? fontOptions : [{ value: '', label: fonts.loaded ? 'No fonts found' : 'Looking for fonts…' }]}
-              />
-            </Field>
-            <div className="flex gap-2">
-              <Button small onClick={addFont}>
-                Add a font file…
-              </Button>
-              {chosen?.source === 'added' && (
-                <Button small onClick={() => run(() => fonts.remove(chosen.id).then(() => patch({ fontId: '', fontLabel: '' })))}>
-                  Remove this font
-                </Button>
-              )}
-            </div>
-            {fonts.installedError && <p className="m-0 text-[12px] leading-snug text-faint">{fonts.installedError}</p>}
+            <FontPicker fontId={n.fontId} fontLabel={n.fontLabel} onChange={(fontId, fontLabel) => patch({ fontId, fontLabel })} onProblem={setProblem} />
             <Field label="Letter height" hint="The height of a capital letter on the tumbler.">
               <NumberInput value={n.capHeight} onChange={(capHeight) => patch({ capHeight })} min={0.5} {...num} />
             </Field>

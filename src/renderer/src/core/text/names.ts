@@ -4,11 +4,11 @@
  */
 
 import { type Subpath, emptyBox, extendBox, mapSubpath } from '../bezier/cubic'
-import { regionToCurves } from '../shape/fitCurves'
-import { regionOf } from '../shape/region'
 import { engraveStyle } from '../svg/laser'
 import type { FlatGroup } from '../svg/types'
 import type { TextFont } from './font'
+import { type SetLine, setLine, weld } from './line'
+import { parseTable } from './table'
 
 export interface NameRow {
   name: string
@@ -37,33 +37,7 @@ export function parseNames(text: string): NameRow[] {
  * parseNames reads.
  */
 export function listFromCsv(text: string): string {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
-  // the separator is whichever of these the file uses most
-  const count = (ch: string): number => lines.reduce((n, l) => n + l.split(ch).length - 1, 0)
-  const sep = [';', '\t', ','].reduce((best, ch) => (count(ch) > count(best) ? ch : best), ',')
-  const cells = (line: string): string[] => {
-    const out: string[] = []
-    let cell = ''
-    let quoted = false
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i]
-      if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') {
-          cell += '"'
-          i++
-        } else if (ch === '"') quoted = false
-        else cell += ch
-      } else if (ch === '"' && cell === '') quoted = true
-      else if (ch === sep) {
-        out.push(cell)
-        cell = ''
-      } else cell += ch
-    }
-    out.push(cell)
-    return out.map((c) => c.replace(/[\t|]/g, ' ').trim())
-  }
-  return lines
-    .map(cells)
+  return parseTable(text)
     .filter((c) => c[0] !== '')
     .map((c) => (c[1] ? `${c[0]}\t${c[1]}` : c[0]))
     .join('\n')
@@ -133,28 +107,14 @@ interface Block {
   fit: NameFit
 }
 
-interface Line {
-  subpaths: Subpath[]
-  minX: number
-  maxX: number
-}
-
-/** A line of text at a capital height, its baseline at y = 0, with the extent of its ink. */
-function line(font: TextFont, text: string, capHeight: number): Line {
-  const k = capHeight / font.capHeight
-  const subpaths = font.run(text).subpaths.map((sp) => mapSubpath(sp, (p) => ({ x: p.x * k, y: p.y * k })))
-  const box = extendBox(emptyBox(), subpaths)
-  return subpaths.length > 0 ? { subpaths, minX: box.minX, maxX: box.maxX } : { subpaths, minX: 0, maxX: 0 }
-}
-
 /** Room between the first line's baseline and the top of the second line's capitals, as a share of the first line's height. */
 const LINE_GAP = 0.5
 
 function block(font: TextFont, row: NameRow, style: NameStyle, design: { width: number; height: number }): Block {
   if (!(style.capHeight > 0)) throw new Error('Enter the letter height.')
   const secondText = row.second !== '' ? row.second : style.second.trim()
-  const first = line(font, row.name, style.capHeight)
-  const second = secondText !== '' && style.secondHeight > 0 ? line(font, secondText, style.secondHeight) : null
+  const first = setLine(font, row.name, style.capHeight)
+  const second = secondText !== '' && style.secondHeight > 0 ? setLine(font, secondText, style.secondHeight) : null
   const missing = font.missing(row.name + secondText)
 
   // The block runs from the top of the first line's capitals to the last baseline.
@@ -169,7 +129,7 @@ function block(font: TextFont, row: NameRow, style: NameStyle, design: { width: 
   const cy = design.height / 2 + style.dy
   const top = cy - (height * scale) / 2
   // each line is centred on its own ink, so a swash on one side does not push the name off centre
-  const place = (l: Line, baseline: number): Subpath[] => {
+  const place = (l: SetLine, baseline: number): Subpath[] => {
     const mid = (l.minX + l.maxX) / 2
     return l.subpaths.map((sp) => mapSubpath(sp, (p) => ({ x: cx + (p.x - mid) * scale, y: top + (baseline + p.y) * scale })))
   }
@@ -192,7 +152,7 @@ export function fitName(font: TextFont, row: NameRow, style: NameStyle, design: 
  */
 export function placeName(font: TextFont, row: NameRow, style: NameStyle, design: { width: number; height: number }): PlacedName {
   const b = block(font, row, style, design)
-  const welded = regionToCurves(regionOf(b.subpaths, 'nonzero'))
+  const welded = weld(b.subpaths)
   return {
     ...b.fit,
     group: { type: 'group', id: 'name', label: 'Name', children: welded.length > 0 ? [{ type: 'path', subpaths: welded, style: engraveStyle() }] : [] }

@@ -180,7 +180,8 @@ async function writeProject(path: string, text: string): Promise<void> {
 const DATA_FILES: Record<DataFile, string> = {
   materials: 'materials.json',
   'settings-log': 'settings-log.json',
-  fonts: 'fonts.json'
+  fonts: 'fonts.json',
+  'tag-templates': 'tag-templates.json'
 }
 
 /** Folders the user chose for a batch of files, by the id the window was given for each. */

@@ -5,12 +5,21 @@
  */
 
 import { type Font, type FontCollection, create } from 'fontkit'
-import { type Pt, type Subpath, lineSeg, quadSeg } from '../bezier/cubic'
+import { type Pt, type Subpath, lineSeg, mapSubpath, quadSeg } from '../bezier/cubic'
 
 /** A line of text as outlines, in ems: x runs right from 0, y runs down, the baseline is at y = 0. */
 export interface TextRun {
   subpaths: Subpath[]
   /** how far the line moves the pen, in ems */
+  advance: number
+}
+
+/** One shape of a line of text, in ems, drawn from its own origin on the baseline. */
+export interface TextGlyph {
+  subpaths: Subpath[]
+  /** where its origin sits along the line */
+  x: number
+  /** how far it moves the pen */
   advance: number
 }
 
@@ -23,6 +32,8 @@ export interface TextFont {
   /** height of a capital letter, as a fraction of the em */
   capHeight: number
   run(text: string): TextRun
+  /** the same line shape by shape, for text that does not run straight */
+  glyphs(text: string): TextGlyph[]
   /** the characters of a text that the font has no shape for */
   missing(text: string): string[]
 }
@@ -92,13 +103,22 @@ export function openFont(bytes: Uint8Array, pick: FontPick = {}): TextFont {
     postscriptName: face.postscriptName,
     capHeight: capHeightOf(face),
     run(text) {
+      const glyphs = this.glyphs(text)
+      const last = glyphs[glyphs.length - 1]
+      return {
+        subpaths: glyphs.flatMap((g) => g.subpaths.map((sp) => mapSubpath(sp, (p) => ({ x: p.x + g.x, y: p.y })))),
+        advance: last ? last.x + last.advance : 0
+      }
+    },
+    glyphs(text) {
       const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ')
       const laid = face.layout(clean)
-      const subpaths: Subpath[] = []
+      const out: TextGlyph[] = []
       let pen = 0
       laid.glyphs.forEach((glyph, i) => {
         const pos = laid.positions[i]
-        const at = (x: number, y: number): Pt => ({ x: (pen + pos.xOffset + x) * k, y: -(pos.yOffset + y) * k })
+        const at = (x: number, y: number): Pt => ({ x: x * k, y: -(pos.yOffset + y) * k })
+        const subpaths: Subpath[] = []
         let current: Subpath | null = null
         let cur: Pt = { x: 0, y: 0 }
         for (const c of glyph.path.commands) {
@@ -125,9 +145,10 @@ export function openFont(bytes: Uint8Array, pick: FontPick = {}): TextFont {
             current = null
           }
         }
+        out.push({ subpaths: subpaths.filter((sp) => sp.segs.length > 0), x: (pen + pos.xOffset) * k, advance: pos.xAdvance * k })
         pen += pos.xAdvance
       })
-      return { subpaths: subpaths.filter((sp) => sp.segs.length > 0), advance: pen * k }
+      return out
     },
     missing(text) {
       const out: string[] = []

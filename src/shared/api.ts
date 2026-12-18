@@ -56,7 +56,7 @@ export interface RecentProject {
   folder: string
 }
 /** Lists the app keeps in its user data folder, each in a file of its own. */
-export type DataFile = 'materials' | 'settings-log' | 'fonts'
+export type DataFile = 'materials' | 'settings-log' | 'fonts' | 'tag-templates'
 
 /** A folder the user chose to save a batch of files into. The id stands for it until the app closes. */
 export interface ChosenFolder {

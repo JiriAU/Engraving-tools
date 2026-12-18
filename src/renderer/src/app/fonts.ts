@@ -4,6 +4,7 @@
  * folder. Shared by every tool that turns text into outlines.
  */
 
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { type TextFont, openFont } from '../core/text/font'
 import { type AddedFont, type FontChoice, base64ToBytes, bytesToBase64, parseFontLibrary, serializeFontLibrary, sortFonts } from '../core/text/library'
@@ -114,3 +115,29 @@ export const useFonts = create<FontStore>((set, get) => ({
     return job
   }
 }))
+
+export interface ChosenFont {
+  font: TextFont | null
+  /** why there is no font, once that is known */
+  error: string | null
+  loading: boolean
+}
+
+/** The font with this id, opened in the background. An empty id means none is wanted. */
+export function useChosenFont(id: string): ChosenFont {
+  const open = useFonts((s) => s.open)
+  const [state, setState] = useState<ChosenFont & { id: string }>({ id: '', font: null, error: null, loading: false })
+  useEffect(() => {
+    if (id === '') return
+    let cancelled = false
+    setState((s) => (s.id === id && s.font ? s : { id, font: null, error: null, loading: true }))
+    open(id)
+      .then((font) => !cancelled && setState({ id, font, error: null, loading: false }))
+      .catch((e: unknown) => !cancelled && setState({ id, font: null, error: e instanceof Error ? e.message : String(e), loading: false }))
+    return () => {
+      cancelled = true
+    }
+  }, [id, open])
+  if (id === '' || state.id !== id) return { font: null, error: null, loading: id !== '' }
+  return { font: state.font, error: state.error, loading: state.loading }
+}
