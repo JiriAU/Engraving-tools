@@ -32,6 +32,8 @@ A project is one job, saved as a single `.etproj` file: the tumbler, the design,
 
 Opening or starting a project asks first when the current one has changes. So does closing the window, once the project has a file. A project that was never saved to a file is not asked about when closing: as before, the app remembers its settings for the next start, but not its artwork.
 
+Projects belong to the tumbler tool. While another tool is on screen the project stays open and is still watched for changes, so closing the window from there asks about it too; the project commands of the File menu wait until the tumbler tool is back.
+
 ### Settings
 
 Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults.
@@ -396,4 +398,4 @@ src/renderer/src/app       menu bar, projects, settings window, panel layout, th
 tests/                     unit tests for everything under core, and for project files
 ```
 
-To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window.
+To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.

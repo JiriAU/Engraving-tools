@@ -1355,6 +1355,12 @@ try {
   check('New project asks, then starts a blank one', fresh === 'Save this project first?,Logo' && !state.changed, `${fresh} ${JSON.stringify(state)}`)
   check('no errors in the console', problems.length === 0, problems.slice(0, 3).join(' | '))
 
+  // The app is closed with a tool on screen that keeps no projects, and opens there the next time:
+  // the project of the tumbler tool has to be followed all the same.
+  await evaluate(`(async () => {
+    ${TOOL('Log')}
+    ${WAIT(400)}
+  })()`)
   await pressClose()
   check('a project without a file closes without asking', await closedWithin(15000))
 
@@ -1365,6 +1371,13 @@ try {
   start()
   ;({ evaluate, shot, click, drag, problems } = await connect())
 
+  const reopened = await evaluate(`(async () => {
+    const tool = document.querySelector('nav[aria-label="Tools"] [aria-current="page"]')?.textContent.trim()
+    ${TOOL('Tumbler')}
+    ${WAIT(600)}
+    return tool
+  })()`)
+  check('the app opens in the tool it was closed in', reopened === 'Log', reopened)
   const opened = await evaluate(`(async () => {
     const found = await ${MENU_ITEM('file', 'Smoke badge.etproj')}
     ${WAIT(1200)}
@@ -1398,6 +1411,9 @@ try {
 
   await evaluate(`(async () => {
     ${RADIO('Rotary type', 'Roller')}.click()
+    ${WAIT(400)}
+    // the question has to come from whichever tool is on screen
+    ${TOOL('Log')}
     ${WAIT(400)}
   })()`)
   await pressClose()

@@ -52,8 +52,18 @@ export function activeTool(): ToolDefinition {
 let clean: string | null = null
 let answer: ((a: Answer) => void) | null = null
 
+/**
+ * The tool the open project belongs to: the tool in use when it keeps projects, otherwise the one
+ * that does. A tool without projects of its own leaves the open project as it is, so the project
+ * is still followed, and can still be saved on the way out, while such a tool is on screen.
+ */
+function projectTool(): ToolDefinition | undefined {
+  const active = activeTool()
+  return active.project ? active : TOOLS.find((t) => t.project)
+}
+
 function refreshDirty(): void {
-  const project = activeTool().project
+  const project = projectTool()?.project
   if (!project) return
   clean ??= project.blankKey()
   const dirty = project.key() !== clean
@@ -103,7 +113,8 @@ async function mayDiscard(): Promise<boolean> {
   if (!useProject.getState().dirty) return true
   const a = await ask()
   if (a === 'cancel') return false
-  if (a === 'save') return saveProject()
+  // on the way out the open project is saved whichever tool is on screen
+  if (a === 'save') return saveWith(projectTool(), false)
   return true
 }
 
@@ -166,10 +177,9 @@ export async function clearRecentProjects(): Promise<void> {
 }
 
 /** Resolves to true when the project is on disk afterwards. */
-export async function saveProject(saveAs = false): Promise<boolean> {
-  const tool = activeTool()
-  const project = tool.project
-  if (!project || useProject.getState().busy !== null) return false
+async function saveWith(tool: ToolDefinition | undefined, saveAs: boolean): Promise<boolean> {
+  const project = tool?.project
+  if (!tool || !project || useProject.getState().busy !== null) return false
   commitEdits()
   useProject.setState({ busy: 'save', notice: null })
   try {
@@ -196,6 +206,11 @@ export async function saveProject(saveAs = false): Promise<boolean> {
   }
 }
 
+/** The Save commands of the menu. They do nothing in a tool that keeps no projects. Resolves to true when the project is on disk afterwards. */
+export function saveProject(saveAs = false): Promise<boolean> {
+  return saveWith(activeTool(), saveAs)
+}
+
 export function dismissNotice(): void {
   useProject.setState({ notice: null })
 }
@@ -212,10 +227,10 @@ export async function closeWindow(): Promise<void> {
 
 /** Start following the project. Returns the function that stops it. */
 export function startProjects(): () => void {
-  const project = activeTool().project
-  if (!project) return () => {}
   refreshDirty()
-  const stopWatching = project.watch(refreshDirty)
+  // every tool that keeps projects is followed from the start, whichever tool the app opens in
+  const watching = TOOLS.flatMap((t) => (t.project ? [t.project.watch(refreshDirty)] : []))
+  const stopWatching = (): void => watching.forEach((stop) => stop())
   // the shell holds the window open while a saved project has changes
   const guarded = (s: ProjectStore): boolean => s.dirty && s.path !== null
   const stopGuard = useProject.subscribe((s, before) => {
