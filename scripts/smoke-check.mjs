@@ -608,6 +608,50 @@ try {
     ${WAIT(300)}
   })()`)
 
+  // The monogram maker: the three styles are drawn from a font on the computer, with a frame around.
+  const SIZE = `(document.querySelector('svg[aria-label="The monogram"] text')?.textContent ?? '')`
+  const monogram = await evaluate(`(async () => {
+    ${TOOL('Monogram')}
+    let drawn = 0
+    for (let i = 0; i < 40 && !drawn; i++) {
+      ${WAIT(250)}
+      drawn = document.querySelectorAll('svg[aria-label="The monogram"] path').length
+    }
+    const circle = ${SIZE}
+    ${TYPE('Letters', 'ABCDE')}
+    ${WAIT(400)}
+    const tooMany = document.body.textContent.includes('holds up to 4 letters')
+    ${TYPE('Letters', 'ABC')}
+    ${WAIT(400)}
+    ${CHOOSE('Frame', 'none')}
+    ${WAIT(400)}
+    const bare = ${SIZE}
+    ${CHOOSE('Frame', 'wreath')}
+    ${WAIT(600)}
+    const wreath = parseFloat(${SIZE}) > 70
+    ${RADIO('Style', 'Interlocking')}.click()
+    ${WAIT(600)}
+    const lock = ${SIZE}
+    ${RADIO('Where letters cross', 'Joined')}.click()
+    ${WAIT(600)}
+    const joined = ${SIZE} === lock && !document.querySelector('input[aria-label="Clear line"]')
+    ${RADIO('Where letters cross', 'Woven')}.click()
+    ${RADIO('Style', 'Split')}.click()
+    ${WAIT(600)}
+    const split = ${SIZE}
+    ${TYPE('Name', '')}
+    ${WAIT(400)}
+    const noName = document.body.textContent.includes('Type the name that goes across the middle.')
+    ${TYPE('Name', 'ANDERSON')}
+    // back to how the tool starts
+    ${CHOOSE('Frame', 'ring')}
+    ${RADIO('Style', 'Circle')}.click()
+    ${WAIT(400)}
+    return [drawn > 0, circle, tooMany, bare, wreath, lock !== '' && lock !== circle, joined, split !== '' && split !== lock, noName, ${SIZE}].join('|')
+  })()`)
+  check('monogram maker draws a circle, interlocking and split monogram, with a frame', monogram === 'true|66.4 × 66.4 mm|true|60.0 × 60.0 mm|true|true|true|true|true|66.4 × 66.4 mm', monogram)
+  await shot('tool-monogram')
+
   // The tag maker: a list gives one tag per line, laid out on sheets and saved as one file a sheet.
   const tagList = Array.from({ length: 26 }, (_, i) => `Guest ${i + 1} | Table ${(i % 6) + 1}`).join('\n')
   const tags = await evaluate(`(async () => {

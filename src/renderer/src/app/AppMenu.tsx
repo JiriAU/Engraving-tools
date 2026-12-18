@@ -85,7 +85,7 @@ export function AppMenu(props: { onSettings: () => void; onAbout: () => void }):
 
   return (
     <header className="relative z-30 flex h-8 shrink-0 items-center border-b border-line bg-panel pr-1.5">
-      <div className="flex w-[68px] shrink-0 justify-center" title="Engraving Tools">
+      <div className="flex w-[76px] shrink-0 justify-center" title="Engraving Tools">
         <div className="flex h-5 w-5 items-center justify-center rounded bg-accent text-accent-ink">
           <Zap size={12} strokeWidth={2.75} />
         </div>

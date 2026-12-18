@@ -151,6 +151,18 @@ Type lettering or open artwork (an SVG) and get a stencil: everything drawn is c
 
 The saved file holds red cut lines only. It serves as well as a mask for paint, sandblasting or etching cream.
 
+## Monogram maker
+
+Type initials or a name and get a monogram as artwork to engrave, in one of three styles, with a frame around it if you like.
+
+- **Circle**: one to four letters stretched to fill a circle: evenly from left to right, and up and down so that the top and bottom of every letter lie on the circle. By custom the surname goes in the middle of three, and the middle letter can be made wider. Any font works; bold capitals bend best, thin and script fonts least well.
+- **Interlocking**: two to four letters, each laid over part of the one before and standing a step lower or higher. Where letters cross they are woven (they take turns to pass over each other, with a clear line beside the one on top), stacked (each in front of the one before) or joined into one shape.
+- **Split**: a large letter cut in two with a name across the gap, between two lines or without. The name can have a font of its own and sit above or below the middle.
+- **Frame**: a ring, a double ring, a ring of dots or a wreath, drawn to fit around the monogram, or a frame of your own from an SVG file, which keeps its colours.
+- **Fonts**: the app brings none of its own. It uses the fonts on the computer and font files you add, as the other lettering tools do. For things you sell, check that the font's licence allows it.
+
+The saved file holds filled black shapes, with the letters as outlines, so the font is not needed to open it. It can be opened as artwork in the other tools.
+
 ## Signs, tags and patches
 
 A shape with text, a border and holes, made once or filled from a list: name tags, pet tags, numbered labels, signs and patches. The left panel holds the design, the right panel the list, the sheet and the save button. The preview shows one tag or a whole sheet.
@@ -231,6 +243,7 @@ src/renderer/src/core      calculations, no interface code
   kerf/                    the kerf test piece
   shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
+  monogram/                circle, interlocking and split monograms, and frames for them
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   stands/                  bases, feet and easels for flat signs, with slots for the kerf
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
@@ -245,6 +258,7 @@ src/renderer/src/tools     one folder per tool
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   stencil-maker/           stencils with bridges for the islands
+  monogram-maker/          monograms from initials or a name
   tag-maker/               signs, tags and patches from a list
   stand-maker/             slotted bases, feet and easels for signs
   puzzle-maker/            jigsaw puzzles over a picture

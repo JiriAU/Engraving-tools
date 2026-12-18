@@ -56,7 +56,7 @@ export function Shell(): ReactNode {
     <div className="flex h-full flex-col">
       <AppMenu onSettings={openSettings} onAbout={() => setDialog('about')} />
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Tools" className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-2">
+        <nav aria-label="Tools" className="flex w-[76px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-panel py-2 [scrollbar-width:none]">
           {TOOLS.map((tool) => {
             const Icon = tool.icon
             const current = tool.id === active.id
@@ -67,7 +67,7 @@ export function Shell(): ReactNode {
                 title={`${tool.name}: ${tool.description}`}
                 aria-current={current ? 'page' : undefined}
                 onClick={() => setTool(tool.id)}
-                className={`flex w-[58px] flex-col items-center gap-1 rounded-md py-2 text-[10.5px] leading-tight transition-colors ${
+                className={`flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-md py-2 text-[10.5px] leading-tight transition-colors ${
                   current ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-text'
                 }`}
               >

@@ -18,6 +18,8 @@ export function FontPicker(props: {
   onChange: (fontId: string, fontLabel: string) => void
   /** told about anything that goes wrong, and null when a new attempt starts */
   onProblem: (problem: string | null) => void
+  /** what the font is for, when a tool has more than one: "Font" otherwise */
+  label?: string
 }): ReactNode {
   const fonts = useFonts()
   const { fontId, onChange } = props
@@ -56,9 +58,9 @@ export function FontPicker(props: {
 
   return (
     <>
-      <Field label="Font">
+      <Field label={props.label ?? 'Font'}>
         <Select
-          ariaLabel="Font"
+          ariaLabel={props.label ?? 'Font'}
           width={220}
           value={fontId}
           onChange={(id) => {

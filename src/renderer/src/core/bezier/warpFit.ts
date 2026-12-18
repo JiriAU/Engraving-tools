@@ -21,6 +21,9 @@ import {
   splitCubicAt
 } from './cubic'
 
+/** What a warp needs of a map: where a point goes, how the map stretches there, and where it has kinks. */
+export type WarpSource = Pick<WarpMap, 'eval' | 'breaksY' | 'bandOf'>
+
 export interface WarpOptions {
   /** largest allowed distance between the fitted and the true curve, in mm */
   tolerance: number
@@ -31,7 +34,7 @@ export const DEFAULT_WARP: WarpOptions = { tolerance: 0.01, maxDepth: 12 }
 
 const CHECKS = [0.25, 0.5, 0.75]
 
-function fit(map: WarpMap, c: CubicPts, band: number, depth: number, opts: WarpOptions, out: CubicPts[]): void {
+function fit(map: WarpSource, c: CubicPts, band: number, depth: number, opts: WarpOptions, out: CubicPts[]): void {
   const e0 = map.eval(c[0].x, c[0].y, band)
   const e3 = map.eval(c[3].x, c[3].y, band)
   const d0x = c[1].x - c[0].x
@@ -61,7 +64,7 @@ function fit(map: WarpMap, c: CubicPts, band: number, depth: number, opts: WarpO
 }
 
 /** Warp one cubic. It is first cut where it crosses a kink line of the map. */
-export function warpCubic(map: WarpMap, c: CubicPts, opts: WarpOptions = DEFAULT_WARP, out: CubicPts[] = []): CubicPts[] {
+export function warpCubic(map: WarpSource, c: CubicPts, opts: WarpOptions = DEFAULT_WARP, out: CubicPts[] = []): CubicPts[] {
   let pieces: CubicPts[] = [c]
   if (map.breaksY.length > 0) {
     const ts: number[] = []
@@ -83,7 +86,7 @@ export function warpCubic(map: WarpMap, c: CubicPts, opts: WarpOptions = DEFAULT
   return out
 }
 
-export function warpSubpath(map: WarpMap, sp: Subpath, opts: WarpOptions = DEFAULT_WARP): Subpath {
+export function warpSubpath(map: WarpSource, sp: Subpath, opts: WarpOptions = DEFAULT_WARP): Subpath {
   const cubics = cubicsOf(sp)
   const end: Pt = cubics.length > 0 ? cubics[cubics.length - 1][3] : sp.start
   // A closed path's last edge back to the start is a straight line that must be warped too.
@@ -100,6 +103,6 @@ export function warpSubpath(map: WarpMap, sp: Subpath, opts: WarpOptions = DEFAU
   return { start, segs, closed: sp.closed }
 }
 
-export function warpSubpaths(map: WarpMap, subpaths: Subpath[], opts: WarpOptions = DEFAULT_WARP): Subpath[] {
+export function warpSubpaths(map: WarpSource, subpaths: Subpath[], opts: WarpOptions = DEFAULT_WARP): Subpath[] {
   return subpaths.map((sp) => warpSubpath(map, sp, opts))
 }

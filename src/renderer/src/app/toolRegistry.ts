@@ -1,8 +1,9 @@
-import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Tags } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
+import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
 import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
@@ -53,6 +54,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A stencil of lettering or artwork, with bridges that keep the middles of letters from falling out.',
     icon: SprayCan,
     component: StencilMakerTool
+  },
+  {
+    id: 'monogram-maker',
+    name: 'Monogram maker',
+    short: 'Monogram',
+    description: 'Initials shaped into a circle, interlocking letters, or a large letter split by a name, with a ring or wreath around.',
+    icon: Stamp,
+    component: MonogramMakerTool
   },
   {
     id: 'tag-maker',
