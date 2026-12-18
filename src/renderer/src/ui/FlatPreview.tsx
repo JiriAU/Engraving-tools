@@ -30,10 +30,17 @@ export function FlatPreview(props: {
   hint?: string
   /** the colour of the sheet the drawing lies on, where it is not the usual paper */
   paper?: string
+  /** a picture under the drawing, such as a photo the drawing is laid on, in the drawing's millimetres */
+  backdrop?: { href: string; x: number; y: number; width: number; height: number }
+  /**
+   * Drawn over the drawing by the tool itself, such as handles to drag. `scale` is how many of the
+   * drawing's millimetres one pixel of the screen takes, so that they can keep their size on the screen.
+   */
+  overlay?: (scale: number) => ReactNode
   /** a click on the drawing that was not a drag, at this place in the drawing's millimetres */
   onPick?: (p: { x: number; y: number }) => void
-  /** asked where a drag starts: answer true to take the drag, and the view stays where it is */
-  onGrab?: (p: { x: number; y: number }) => boolean
+  /** asked where a drag starts: answer true to take the drag, and the view stays where it is. `scale` is as for `overlay`. */
+  onGrab?: (p: { x: number; y: number; scale: number }) => boolean
   /** where a drag that was taken has got to */
   onDragTo?: (p: { x: number; y: number }) => void
   /** a drag that was taken has ended */
@@ -53,6 +60,21 @@ export function FlatPreview(props: {
   useEffect(() => {
     setView(null)
   }, [fit])
+  /** the size of the view on the screen, for what is drawn over it at a size in pixels */
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  const wantsSize = !!props.overlay
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg || !wantsSize) return
+    const measure = (): void => {
+      const rect = svg.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) setSize({ w: rect.width, h: rect.height })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [wantsSize])
 
   const current = view ?? fit
   const minStroke = current.w / 600
@@ -81,7 +103,7 @@ export function FlatPreview(props: {
   const onPointerDown = (e: PointerEvent<SVGSVGElement>): void => {
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = toDrawing(e.clientX, e.clientY)
-    drag.current = { px: e.clientX, py: e.clientY, view: current, taken: props.onGrab?.({ x: p.x, y: p.y }) ?? false, moved: false }
+    drag.current = { px: e.clientX, py: e.clientY, view: current, taken: props.onGrab?.({ x: p.x, y: p.y, scale: p.scale }) ?? false, moved: false }
   }
   const onPointerMove = (e: PointerEvent<SVGSVGElement>): void => {
     const d = drag.current
@@ -129,7 +151,9 @@ export function FlatPreview(props: {
           </text>
         )}
         <rect x={bounds.x - margin} y={bounds.y - margin} width={bounds.width + 2 * margin} height={bounds.height + 2 * margin} fill={props.paper ?? PAPER} />
+        {props.backdrop && <image href={props.backdrop.href} x={props.backdrop.x} y={props.backdrop.y} width={props.backdrop.width} height={props.backdrop.height} preserveAspectRatio="none" />}
         <g dangerouslySetInnerHTML={{ __html: markup }} />
+        {props.overlay && size && props.overlay(Math.max(current.w / size.w, current.h / size.h))}
       </svg>
       <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">{props.hint ?? 'Scroll to zoom · drag to move · double-click to fit'}</div>
       {props.legend && <div className="pointer-events-none absolute right-3 bottom-2 flex items-center gap-3 text-[11px] text-muted">{props.legend}</div>}

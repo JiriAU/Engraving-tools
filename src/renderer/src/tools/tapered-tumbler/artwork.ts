@@ -62,7 +62,8 @@ function looksLikeSvg(bytes: Uint8Array): boolean {
   return /<svg[\s>]/i.test(head) || /^\s*<\?xml/i.test(head) || /^\s*<!DOCTYPE svg/i.test(head)
 }
 
-async function read(name: string, bytes: Uint8Array): Promise<LoadedArtwork> {
+/** Reads an SVG or a picture as artwork. Throws, in words for the user, when it is neither or holds nothing to engrave. */
+export async function readArtworkFile(name: string, bytes: Uint8Array): Promise<LoadedArtwork> {
   const id = `art-${nextId++}`
   const imageType = sniffImageType(bytes)
   if (imageType) {
@@ -132,7 +133,7 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
     async load(name, bytes) {
       set({ busy: true, error: null })
       try {
-        const artwork = await read(name, bytes)
+        const artwork = await readArtworkFile(name, bytes)
         setItems([artwork])
         set({ busy: false })
         matchLogoShape(artwork)
@@ -155,7 +156,7 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
       const failed: string[] = []
       for (const file of files) {
         try {
-          added.push(await read(file.name, file.bytes))
+          added.push(await readArtworkFile(file.name, file.bytes))
         } catch (e) {
           failed.push(`${file.name}: ${message(e)}`)
         }
@@ -183,7 +184,7 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
       const failed: string[] = []
       for (const file of files) {
         try {
-          loaded.push({ ...(await read(file.name, file.bytes)), scale: file.scale })
+          loaded.push({ ...(await readArtworkFile(file.name, file.bytes)), scale: file.scale })
         } catch (e) {
           failed.push(`${file.name} could not be opened: ${message(e)}`)
         }

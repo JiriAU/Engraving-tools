@@ -1,10 +1,11 @@
-import { Contrast, CupSoda, Hexagon, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
 import { PatternMakerTool } from '../tools/pattern-maker/PatternMakerTool'
+import { PhotoPlacementTool } from '../tools/photo-placement/PhotoPlacementTool'
 import { PhotoPrepTool } from '../tools/photo-prep/PhotoPrepTool'
 import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
@@ -104,6 +105,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
     icon: Puzzle,
     component: PuzzleMakerTool
+  },
+  {
+    id: 'photo-placement',
+    name: 'Photo placement',
+    short: 'Place',
+    description: 'Place artwork on an item of any shape from a phone photo of it, straightened and set to true size by a marker.',
+    icon: LocateFixed,
+    component: PhotoPlacementTool
   },
   {
     id: 'jig-layout',
