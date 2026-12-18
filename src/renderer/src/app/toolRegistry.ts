@@ -1,5 +1,6 @@
-import { CupSoda, LayoutGrid, NotebookPen, Ruler, Scissors, Tags } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Puzzle, Ruler, Scissors, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
+import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
@@ -33,6 +34,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
     icon: Scissors,
     component: CutOutlineTool
+  },
+  {
+    id: 'inlay-maker',
+    name: 'Inlay maker',
+    short: 'Inlay',
+    description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
+    icon: Puzzle,
+    component: InlayMakerTool
   },
   {
     id: 'tag-maker',

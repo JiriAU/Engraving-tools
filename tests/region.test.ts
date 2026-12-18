@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { circle, flattenSubpath, grow, holesOf, overlap, regionArea, regionBounds, regionOf, regionOfArtwork, regionToSubpaths, strokeRegion, subtract, unite, withoutHoles } from '../src/renderer/src/core/shape/region'
+import { circle, flattenSubpath, grow, holesOf, mirrorRegion, overlap, piecesOf, regionArea, regionBounds, regionOf, regionOfArtwork, regionToSubpaths, ringContains, roomyPoint, strokeRegion, subtract, unite, withoutHoles } from '../src/renderer/src/core/shape/region'
 import { ellipsePath, rectPath } from '../src/renderer/src/core/svg/shapes'
 import type { FlatGroup, PathStyle } from '../src/renderer/src/core/svg/types'
 
@@ -86,5 +86,43 @@ describe('regions', () => {
     expect(subs).toHaveLength(1)
     expect(subs[0].closed).toBe(true)
     expect(subs[0].segs.length).toBeGreaterThan(8)
+  })
+
+  it('sorts a region into its pieces, each with its own holes', () => {
+    // a frame, a small square inside its opening, and a square beside it
+    const frame = regionOf([...rectPath(0, 0, 30, 30), ...rectPath(5, 5, 20, 20)], 'evenodd')
+    const pieces = piecesOf(unite(frame, square(12, 12, 6), square(40, 0, 10)))
+    expect(pieces).toHaveLength(3)
+    const areas = pieces.map((p) => Math.round(regionArea(p))).sort((a, b) => a - b)
+    expect(areas).toEqual([36, 100, 500])
+    // the frame keeps its opening; the square inside it has none
+    expect(pieces.find((p) => Math.round(regionArea(p)) === 500)).toHaveLength(2)
+    expect(pieces.find((p) => Math.round(regionArea(p)) === 36)).toHaveLength(1)
+  })
+
+  it('finds a point with room around it, in the roomiest piece', () => {
+    const two = unite(square(0, 0, 4), square(10, 0, 20))
+    const at = roomyPoint(two, 3)
+    expect(at).not.toBeNull()
+    expect(at!.x).toBeGreaterThanOrEqual(13)
+    expect(at!.x).toBeLessThanOrEqual(27)
+    expect(at!.y).toBeGreaterThanOrEqual(3)
+    expect(at!.y).toBeLessThanOrEqual(17)
+    // nowhere has 11 mm of room in a 20 mm square
+    expect(roomyPoint(two, 11)).toBeNull()
+    // in a frame the point lies in the material, not in the opening
+    const frame = regionOf([...rectPath(0, 0, 30, 30), ...rectPath(5, 5, 20, 20)], 'evenodd')
+    const inFrame = roomyPoint(frame, 1.5)!
+    expect(ringContains(frame[0], inFrame) && !ringContains(holesOf(frame)[0], inFrame)).toBe(true)
+  })
+
+  it('turns a region over without turning its holes into shapes', () => {
+    const frame = regionOf([...rectPath(0, 0, 30, 20), ...rectPath(2, 5, 10, 10)], 'evenodd')
+    const over = mirrorRegion(frame, 15)
+    expect(regionArea(over)).toBeCloseTo(regionArea(frame), 6)
+    expect(holesOf(over)).toHaveLength(1)
+    // the opening that was near the left edge is now near the right one
+    expect(regionBounds(holesOf(over))).toMatchObject({ x: 18, width: 10 })
+    expect(regionArea(grow(over, 1))).toBeGreaterThan(regionArea(over))
   })
 })

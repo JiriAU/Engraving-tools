@@ -122,6 +122,21 @@ Pictures inside the SVG are outlined as their whole rectangle. To follow the sha
 
 The cut line is worked out on straight-sided shapes with the Clipper library (curves are cut into pieces within 0.02 mm), then turned back into smooth curves within another 0.02 mm, so the file has a few clean curves rather than thousands of tiny lines.
 
+## Inlay maker
+
+Open a design (an SVG) and get the files for a wood inlay: a pocket in the base, and a plug for every colour of the design, each drawn for the kerf of the material it is cut from, so that the cut parts press together.
+
+- **Colours**: every colour of the design is a material of its own. A colour is taken as it is seen from above, so a shape drawn on top of another takes its place out of the one below. A plain rectangle behind everything is taken as the board and left to the base; any colour can be left to the base the same way. Up to 12 colours.
+- **Kerf**: pick a material measured with the kerf tool for the base and for each colour, or type a kerf in. The laser's line runs half a kerf outside a plug and half a kerf inside the pocket, so both come out at the size of the design.
+- **Corners**: the beam is round, so it cannot cut a sharp inside corner, and a sharp corner on one part would meet a round one on the other. Every corner is rounded to at least half the widest kerf, on both parts. A larger radius can be asked for. Detail finer than that is smoothed away or closed up, and the tool says in which colour.
+- **Fit**: 0 makes the parts size for size. A little more makes them tighter for a press fit; less than 0 leaves a gap for glue.
+- **Pocket**: cut right through the base, with base and plugs of the same thickness, or engraved to a depth, with the plugs glued in. How deep an engraving goes can only be found by trial.
+- **Plugs turned over**: a cut is a little wider at the top than at the bottom. Plugs cut turned over and put in face down slope the same way as the pocket. It is off to begin with; try it on scrap.
+- **Piece numbers**: the pieces are numbered through the whole design. The numbers are green guides, or scored onto the plugs. A piece too small for a number gets none.
+- **Checks**: plugs and strips of base narrower than a width you set are marked on the finished piece. Pieces of the base that come loose when the pocket is cut, like the middle of an O, are counted so that they are kept and glued back in.
+
+"Save" writes one file for the base and one for each colour into a folder. All are on the same page, so a piece sits where its pocket is; move the pieces closer together in xTool Studio to save material. In every file red is cut. The base's file also holds a green map of where each piece goes, which is not lasered: set the green layer to be ignored.
+
 ## Signs, tags and patches
 
 A shape with text, a border and holes, made once or filled from a list: name tags, pet tags, numbered labels, signs and patches. The left panel holds the design, the right panel the list, the sheet and the save button. The preview shows one tag or a whole sheet.
@@ -174,7 +189,7 @@ src/renderer/src/core      calculations, no interface code
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
-  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines
+  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   jig/                     pocket grids for batches of flat items
@@ -186,6 +201,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
   cut-outline/             a cut line and hanging hole around artwork
+  inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   tag-maker/               signs, tags and patches from a list
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge

@@ -90,6 +90,79 @@ export function ringArea(ring: Ring): number {
   return Math.abs(areaD(ring))
 }
 
+/** Whether a point lies inside a ring, whichever way the ring runs. */
+export function ringContains(ring: Ring, p: Pt): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]
+    const b = ring[j]
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+
+/**
+ * The separate pieces of a region: each outer ring with the holes that lie in
+ * it. A shape inside a hole of another is a piece of its own.
+ */
+export function piecesOf(region: Region): Region[] {
+  const outers = region.filter((ring) => ring.length >= 3 && areaD(ring) > 0).sort((a, b) => areaD(a) - areaD(b))
+  const pieces = outers.map((ring) => [ring])
+  for (const hole of region) {
+    if (hole.length < 3 || areaD(hole) >= 0) continue
+    // the smallest outer ring around the hole is the one it belongs to
+    const at = outers.findIndex((ring) => ringContains(ring, hole[0]))
+    if (at >= 0) pieces[at].push(hole)
+  }
+  return pieces
+}
+
+/**
+ * A point inside the region with at least `clearance` of room to every edge,
+ * in the roomiest piece. Null when no place has that much room.
+ */
+export function roomyPoint(region: Region, clearance: number, tolerance = CURVE_TOLERANCE): Pt | null {
+  const inner = clearance > 0 ? grow(region, -clearance, tolerance) : unite(region)
+  let best: Region | null = null
+  let bestArea = 0
+  for (const piece of piecesOf(inner)) {
+    const area = regionArea(piece)
+    if (area > bestArea) {
+      best = piece
+      bestArea = area
+    }
+  }
+  const box = best ? regionBounds([best[0]]) : null
+  if (!best || !box) return null
+  // Along a level line through the piece, the middle of the widest stretch inside it. The line is
+  // put a little off the middle so that it does not run exactly through corner points.
+  const y = box.y + box.height * 0.5173
+  const xs: number[] = []
+  for (const ring of best) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i]
+      const b = ring[j]
+      if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x))
+    }
+  }
+  xs.sort((a, b) => a - b)
+  let from = NaN
+  let width = -1
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    if (xs[i + 1] - xs[i] > width) {
+      width = xs[i + 1] - xs[i]
+      from = xs[i]
+    }
+  }
+  return width >= 0 ? { x: from + width / 2, y } : null
+}
+
+/** A region turned over left to right about the upright line at `axisX`. */
+export function mirrorRegion(region: Region, axisX: number): Region {
+  // turning a ring over reverses the way it runs, so its points are taken in the other order
+  return region.map((ring) => ring.map((p) => ({ x: 2 * axisX - p.x, y: p.y })).reverse())
+}
+
 /** A circle as a ring fine enough to stay within the tolerance. */
 export function circle(cx: number, cy: number, r: number, tolerance = CURVE_TOLERANCE): Ring {
   const n = Math.max(12, Math.ceil(Math.PI / Math.acos(Math.max(0, 1 - tolerance / r))))

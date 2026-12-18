@@ -497,6 +497,52 @@ try {
   check('cut outline tool draws a cut line with a hanging tab', outline === '1|2|true|true', outline)
   await shot('tool-cut-outline')
 
+  // The inlay maker: the sample design becomes a pocket and a plug a colour, saved as one file for the base and one a colour.
+  const inlaid = await evaluate(`(async () => {
+    const pieces = () => [...document.querySelectorAll('aside .tabular')].map((e) => e.textContent).find((t) => / in \\d+ colours?$/.test(t)) ?? ''
+    ${TOOL('Inlay')}
+    ${WAIT(500)}
+    document.querySelector('button[data-sample]').click()
+    ${WAIT(800)}
+    const whole = document.querySelectorAll('svg[aria-label="The finished inlay"] path').length
+    const all = pieces()
+    ${CHOOSE('Show', 'base')}
+    ${WAIT(400)}
+    const base = document.querySelectorAll('svg[aria-label="The file for the base"] #cut path[stroke="#ff0000"]').length
+    const map = document.querySelectorAll('svg[aria-label="The file for the base"] #guide path[stroke="#00a651"]').length
+    ${CHOOSE('Material for colour 3', 'base')}
+    ${WAIT(500)}
+    const fewer = pieces()
+    ${CHOOSE('Material for colour 3', '')}
+    ${WAIT(500)}
+    ${CHOOSE('Show', 'part:1')}
+    ${WAIT(400)}
+    const plug = document.querySelectorAll('svg[aria-label="The file for colour 2"] #cut path[stroke="#ff0000"]').length
+    const save = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save 4 files…')
+    if (!save || save.disabled) return ['no save button', whole, all, base, map, fewer, plug].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    ${CHOOSE('Show', 'whole')}
+    ${WAIT(300)}
+    return [whole >= 3, all, base, map, fewer, plug, status.startsWith('Saved 4 files in ')].join('|')
+  })()`)
+  const inlayFiles = readdirSync(exportDir).filter((f) => f.includes(' inlay ')).sort()
+  const inlayTexts = inlayFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'inlay maker makes a pocket and a plug a colour, and saves a file for each',
+    inlaid === 'true|3 in 3 colours|1|2|2 in 2 colours|1|true' &&
+      inlayFiles.join(',') === 'sample-medallion inlay base.svg,sample-medallion inlay colour 1.svg,sample-medallion inlay colour 2.svg,sample-medallion inlay colour 3.svg' &&
+      inlayTexts.every((f) => f.includes('id="cut"') && f.includes('#ff0000')) &&
+      inlayTexts[0].includes('id="guide"'),
+    `${inlaid}; ${inlayFiles.join(', ')}`
+  )
+  await shot('tool-inlay')
+
   // The tag maker: a list gives one tag per line, laid out on sheets and saved as one file a sheet.
   const tagList = Array.from({ length: 26 }, (_, i) => `Guest ${i + 1} | Table ${(i % 6) + 1}`).join('\n')
   const tags = await evaluate(`(async () => {
