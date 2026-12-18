@@ -165,6 +165,19 @@ A shape with text, a border and holes, made once or filled from a list: name tag
 
 Files use black for engraving, blue for a scored border and red for cutting, so xTool Studio puts each on a layer of its own.
 
+## Slot and stand maker
+
+A stand for a flat sign, plaque or photo, drawn for the sign you measured: give its width, height and thickness, and the thickness and kerf of what the stand is cut from. A slot is drawn narrower than the sign by the kerf, so that it comes out as wide as the sign is thick. Fit makes every slot a little looser or tighter.
+
+- **Base**: a flat base with a slot down the middle, for a sign that stands upright. The whole foot of the sign goes in, or only a tongue, which lets the base be shorter than the sign; the sign is then saved as a blank with its tongue. Two or three bases glued on top of each other make the slot deeper.
+- **Feet**: two feet that the sign drops into crosswise. The slots can lean back by up to 30°, and sit where the weight of the sign comes down over the middle of the foot.
+- **Easel**: two sides joined by a bar with half-lap joints, so nothing is glued. The sign stands on a shelf behind a lip and leans against the back rests, by 5° to 35°. A toe reaches forward far enough that it takes a tilt of 20° to tip the sign over the front.
+- **Bought base**: for a base that was bought, such as a lit one for acrylic. Give the length, width and depth of its slot, and the sign is drawn as a blank with a tongue that fits it, shorter than the slot by the play you ask for. A slot that is too narrow or much too wide for the sign is pointed out.
+- **From the side**: a picture of the stand with the sign in it, and where the weight of the sign comes down. The check says how far the stand can be tilted forward and backward before it falls, and warns under 15°.
+- **Material**: a material measured with the kerf tool brings its thickness and kerf; otherwise type them in.
+
+The saved files hold red cut lines only: the parts of the stand side by side in one file, and the sign with its tongue in a second one, to put the artwork on.
+
 ## Jig layout
 
 For flat items made in batches, such as coasters, tags and keyrings. Give the bed size and the item (a circle, a rectangle or a drawn SVG outline), and the tool fits a grid of pockets on the bed. The bed defaults to the xTool S1's working area: 498 × 319 mm with the 40 W module, 498 × 330 mm with the 20 W module (from xTool's S1 user guide).
@@ -206,6 +219,7 @@ src/renderer/src/core      calculations, no interface code
   shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
+  stands/                  bases, feet and easels for flat signs, with slots for the kerf
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -218,6 +232,7 @@ src/renderer/src/tools     one folder per tool
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   stencil-maker/           stencils with bridges for the islands
   tag-maker/               signs, tags and patches from a list
+  stand-maker/             slotted bases, feet and easels for signs
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log

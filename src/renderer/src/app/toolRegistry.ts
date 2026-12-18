@@ -1,9 +1,10 @@
-import { CupSoda, LayoutGrid, NotebookPen, Puzzle, Ruler, Scissors, SprayCan, Tags } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
+import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
 import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
 import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
@@ -59,6 +60,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Shapes with text, a border and holes, made one at a time or in bulk from a list, laid out on a sheet.',
     icon: Tags,
     component: TagMakerTool
+  },
+  {
+    id: 'stand-maker',
+    name: 'Slot and stand maker',
+    short: 'Stand',
+    description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
+    icon: Presentation,
+    component: StandMakerTool
   },
   {
     id: 'jig-layout',

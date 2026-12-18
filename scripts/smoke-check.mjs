@@ -654,6 +654,51 @@ try {
     ${WAIT(300)}
   })()`)
 
+  // The stand maker: slots are drawn for the thickness and the kerf, and a base for a sign with a tongue saves the sign too.
+  const SLOT = `document.querySelector('aside').textContent.match(/Slots drawn([\\d.]+ mm) wide/)?.[1]`
+  const stand = await evaluate(`(async () => {
+    ${TOOL('Stand')}
+    ${WAIT(500)}
+    const side = document.querySelectorAll('svg[aria-label="The stand from the side"] path').length
+    const feet = document.body.textContent.includes('2 × foot') + ' ' + ${SLOT}
+    ${RADIO('Show', 'Parts')}.click()
+    ${WAIT(300)}
+    const parts = document.querySelectorAll('svg[aria-label="The parts to cut"] path').length
+    ${RADIO('Stand', 'Easel')}.click()
+    ${WAIT(300)}
+    const easel = document.body.textContent.includes('2 × side') && document.body.textContent.includes('1 × bar')
+    ${RADIO('Stand', 'Base')}.click()
+    ${WAIT(300)}
+    const tongue = Array.from(document.querySelectorAll('aside label')).find((l) => l.textContent.trim() === 'The sign has a tongue')
+    tongue.click()
+    ${WAIT(300)}
+    const save = ${BUTTON('Save 2 files…')}
+    if (!save || save.disabled) return ['no save button', side, feet, parts, easel].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    // back to how the tool starts
+    tongue.click()
+    ${RADIO('Stand', 'Feet')}.click()
+    ${WAIT(300)}
+    return [side > 0, feet, parts > 0, easel, status.startsWith('Saved 2 files in ')].join('|')
+  })()`)
+  const standFiles = readdirSync(exportDir).filter((f) => f === 'stand slotted base.svg' || f === 'sign with tongue.svg').sort()
+  const standTexts = standFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'stand maker draws slots for the kerf, and saves a base and the sign with its tongue',
+    stand === 'true|true 2.85 mm|true|true|true' &&
+      standFiles.join(',') === 'sign with tongue.svg,stand slotted base.svg' &&
+      standTexts.every((f) => f.includes('id="cut"') && f.includes('#ff0000')) &&
+      standTexts[1].includes('Slots are drawn 2.85 mm wide'),
+    `${stand}; ${standFiles.join(', ')}`
+  )
+  await shot('tool-stand')
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}
