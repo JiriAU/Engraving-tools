@@ -1,4 +1,4 @@
-import { Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { Calculator, Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
@@ -8,6 +8,8 @@ import { PatternMakerTool } from '../tools/pattern-maker/PatternMakerTool'
 import { PhotoPlacementTool } from '../tools/photo-placement/PhotoPlacementTool'
 import { PhotoPrepTool } from '../tools/photo-prep/PhotoPrepTool'
 import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
+import { QuoteAppSettings } from '../tools/quote-calculator/AppSettings'
+import { QuoteCalculatorTool } from '../tools/quote-calculator/QuoteCalculatorTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
 import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
@@ -137,5 +139,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A notebook of laser settings you have tried, on what, and how they came out.',
     icon: NotebookPen,
     component: SettingsLogTool
+  },
+  {
+    id: 'quote-calculator',
+    name: 'Quote calculator',
+    short: 'Quote',
+    description: 'What to ask for a job: material, machine time, your own time, markup and tax, for one item and for the batch.',
+    icon: Calculator,
+    component: QuoteCalculatorTool,
+    settings: QuoteAppSettings
   }
 ]

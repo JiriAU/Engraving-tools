@@ -36,7 +36,7 @@ Projects belong to the tumbler tool. While another tool is on screen the project
 
 ### Settings
 
-Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults.
+Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults. Below them are the quote calculator's settings: the currency, the tax, and who quotes are from.
 
 ### Panels
 
@@ -349,10 +349,36 @@ The log is kept in `settings-log.json` in the app's user data folder. Photos are
 
 The kerf tool can tie a material's kerf to a cut entry in the log.
 
+## Quote calculator
+
+Works out what to ask for a job, for one item and for the whole batch: material, machine time, your own time, anything else the job takes, a markup and tax.
+
+1. **Job**: what is made, for whom, a quote number and the quantity. "Also price for" takes other quantities ("10, 25, 50") to price beside it, since the set-up is shared out over more items.
+2. **Material**: one line for each material from the price list. For a sheet, type the piece of it one item uses up, with the gap to the next one; the tool says how many fit a sheet. It charges the share of the sheet that is used, or every sheet that is started if you tick that. A blank bought by the piece is counted per item. "Items that go wrong" pays for the material of the ones that are spoiled.
+3. **Machine time**, either typed in or estimated:
+   - *Typed in*: the time laser software shows once the job is prepared. `12:30`, `1:02:30`, `12.5` (minutes) and `1h 5m` are all understood.
+   - *From the artwork*: open or drop the SVG of one run, at its real size. Each colour is listed with what it is for (engrave, score, cut or left out; red lines are taken as cuts, blue as scoring, green guides are left out, as in files made by this app). Speeds, lines per cm and passes can be typed or taken from an entry of the settings log. Engraving time is the area the head sweeps (every row from its first shape to its last, gaps included) times the lines per cm, divided by the speed; lines take their length divided by the speed, once per pass.
+   - "Items made in one run" shares the time of a run out over the items it makes.
+4. **Your time**: minutes once for the job (drawing, files, setting up) and minutes for every item (loading, cleaning, packing).
+5. **Other costs**: anything else, for each item or once for the job.
+6. **Price**: a markup on the cost, or the margin of the price that is yours, and notes for the customer.
+
+The **Costs** view shows every cost for one item and for the batch, what is left for you, the tax and the price. The price of one item is rounded with the tax in it, because that is the number the customer is told, so an item's price times the quantity is exactly the total. The **Customer sheet** view shows the quote as the customer gets it, without the costs: Save as a PDF writes it as one page (A4, or Letter when the app works in inches), and Copy as text puts the same on the clipboard for an email or a message.
+
+The right panel holds what stays the same from quote to quote:
+
+- **Saved quotes**: a saved quote keeps the job and the price it came to. Opening one prices it again with the price list as it is now, and says so when the price has moved. Copy starts a new quote from it.
+- **Rates**: what an hour of the laser and an hour of your time are charged at, the least a job is priced at, the markup a new quote starts with, and what an item's price is rounded to.
+- **Materials**: the price list. A sheet has a price and a size; a blank has a price for one.
+
+The currency, the tax and its name, who quotes are from, how long a quoted price holds and the lines at the foot of every quote are in Settings. The price list and what was learned about times are kept in `prices.json`, the saved quotes in `quotes.json`, both in the app's user data folder. A quote is not part of a tumbler project file.
+
+The estimate from artwork leaves out speeding up, slowing down and the moves between shapes, so it comes out short. After a job has run, type what it really took into "It really took" and press Learn: later estimates are multiplied by how much longer the last eight timed jobs took than estimated. How close the estimate comes to xTool Studio's own time has not been tried on a machine; until a few jobs have been timed, the typed-in time is the one to trust.
+
 ## Code layout
 
 ```
-src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files
+src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files, PDFs
 src/shared                 the bridge between the two, as types
 src/renderer/src/core      calculations, no interface code
   geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones
@@ -374,6 +400,7 @@ src/renderer/src/core      calculations, no interface code
   preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
   patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
   placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
+  quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
   video/                   writing MP4 and WebM files around encoded video
 src/renderer/src/tools     one folder per tool
@@ -393,6 +420,7 @@ src/renderer/src/tools     one folder per tool
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log
+  quote-calculator/        quotes: what a job costs and what to ask for it
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
 src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
 tests/                     unit tests for everything under core, and for project files

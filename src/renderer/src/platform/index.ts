@@ -122,6 +122,10 @@ const web: DesktopApi = {
     const file = await (await handle.getFileHandle(fileName, { create: true })).createWritable()
     await file.write(data as BlobPart)
     await file.close()
+  },
+  // a web page cannot print into a file by itself
+  async makePdf(): Promise<Uint8Array | null> {
+    return null
   }
 }
 

@@ -190,6 +190,15 @@ const CHOOSE = (label, value) => `;(() => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(value)})
     select.dispatchEvent(new Event('change', { bubbles: true }))
   })()`
+// Type into a field that takes what was typed on Enter, as number fields do.
+const ENTER = (label, value) => `;(() => {
+    const input = document.querySelector('input[aria-label=${JSON.stringify(label)}]')
+    input.focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(String(value))})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    input.blur()
+  })()`
 const PANELS = `[...document.querySelectorAll('aside[data-panel]')].map((p) => p.dataset.panel + ':' + p.dataset.open).join(' ')`
 const PROJECT = `({
     name: document.querySelector('[data-project-name]')?.textContent,
@@ -215,7 +224,7 @@ try {
   check(
     'desktop bridge present',
     bridge ===
-      'chooseFolder,clearRecentProjects,loadData,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,writeToFolder',
+      'chooseFolder,clearRecentProjects,loadData,loadPresets,makePdf,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,writeToFolder',
     bridge
   )
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
@@ -1333,6 +1342,164 @@ try {
     return !stored.some((e) => e.item === 'Smoke check entry')
   })()`)
   check('settings log deletes an entry', cleared)
+
+  // The quote calculator: a price list, a job priced for one item and for the batch, the machine
+  // time estimated from a drawing, and the quote saved for the customer.
+  const DIGITS = (sel) => `(document.querySelector(${JSON.stringify(sel)})?.textContent ?? '').replace(/[^0-9.]/g, '')`
+  const priced = await evaluate(`(async () => {
+    ${TOOL('Quote')}
+    ${UNTIL(`document.querySelector('section[data-section="quote-calculator.materials"]')`)}
+    ${WAIT(300)}
+    Array.from(document.querySelectorAll('button')).filter((b) => b.textContent.trim() === 'Add a material')[1].click()
+    ${WAIT(150)}
+    ${TYPE('Material name', 'Slate coaster')}
+    ${RADIO('Bought as', 'By the piece')}.click()
+    ${WAIT(100)}
+    ${ENTER('Material price', 2.5)}
+    ${WAIT(150)}
+    ${BUTTON('Add to the list')}.click()
+    ${WAIT(300)}
+    ${ENTER('The laser, an hour', 30)}
+    ${ENTER('Your time, an hour', 40)}
+    ${TYPE('What is made', 'Smoke check coasters')}
+    ${TYPE('Customer', 'Anna Novotná')}
+    ${ENTER('Quantity', 20)}
+    ${TYPE('Also price for', '50')}
+    ${BUTTON('Add a material')}.click()
+    ${WAIT(150)}
+    ${ENTER('One run takes', '20:00')}
+    ${ENTER('Items made in one run', 4)}
+    ${ENTER('Once for the job', 30)}
+    ${ENTER('For every item', 3)}
+    ${BUTTON('Add a cost')}.click()
+    ${WAIT(150)}
+    ${TYPE('What the cost is for', 'Gift box')}
+    ${ENTER('Cost', 1.2)}
+    ${WAIT(300)}
+    const list = JSON.parse((await window.desktop.loadData('prices')) ?? '{}')
+    const rows = [...document.querySelectorAll('[data-quote-costs] tbody tr')].map((tr) => tr.children[0].textContent.split(' · ')[0].trim() + ' ' + tr.children[2].textContent.replace(/[^0-9.]/g, ''))
+    return {
+      material: document.querySelector('select[aria-label="Material"]').selectedOptions[0].textContent,
+      listed: (list.materials ?? []).map((m) => m.name + ' ' + m.kind + ' ' + m.price).join(),
+      rates: list.rates?.machine + ',' + list.rates?.labour,
+      rows: rows.join('; '),
+      each: ${DIGITS('[data-quote-each]')},
+      total: ${DIGITS('[data-quote-total]')},
+      other: [...document.querySelectorAll('[data-quote-ladder] tbody tr')].map((tr) => tr.children[0].textContent + ' at ' + tr.children[1].textContent.replace(/[^0-9.]/g, '')).join()
+    }
+  })()`)
+  check(
+    // 20 blanks at 2.50, 100 minutes of the laser at 30, 90 minutes of work at 40 and 20 boxes at 1.20 cost 184.00;
+    // with 30 % on top and 10 % tax that is 13.156 an item, 13.16 to the cent
+    'quote calculator prices a job for one item and for the batch',
+    priced.material === 'Slate coaster' &&
+      priced.listed === 'Slate coaster piece 2.5' &&
+      priced.rates === '30,40' &&
+      priced.rows === 'Slate coaster 50.00; Machine time 50.00; Your time 60.00; Gift box 24.00; Cost 184.00; Left for you 55.27; Price before GST 239.27; GST 23.93; Price 263.20' &&
+      priced.each === '13.16' &&
+      priced.total === '263.20' &&
+      priced.other === '50 at 12.30',
+    JSON.stringify(priced)
+  )
+  await shot('tool-quote')
+
+  const QUOTE_ART =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="none" stroke="#ff0000" stroke-width="0.1"/>' +
+    '<circle cx="50" cy="50" r="44" fill="none" stroke="#0000ff" stroke-width="0.1"/><rect x="20" y="30" width="60" height="40" fill="#000000"/></svg>'
+  const timed = await evaluate(`(async () => {
+    const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(QUOTE_ART)}], 'coaster.svg', { type: 'image/svg+xml' }))
+    document.querySelector('main').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    ${UNTIL(`document.querySelector('[data-quote-estimate]')`)}
+    const source = document.querySelector('[role="radiogroup"][aria-label="Machine time"] [aria-checked="true"]')?.textContent
+    const layers = [...document.querySelectorAll('[data-quote-layer]')].map((l) => l.dataset.quoteLayer + ' ' + l.children[1].textContent).join('; ')
+    const before = ${READOUT('One run, about')}
+    ${ENTER('It really took', '3:20')}
+    ${WAIT(150)}
+    ${BUTTON('Learn')}.click()
+    ${UNTIL(`${READOUT('Learned from real jobs')}.startsWith('×')`)}
+    const learned = JSON.parse((await window.desktop.loadData('prices')) ?? '{}').timing ?? []
+    return {
+      source,
+      artwork: document.querySelector('[data-quote-artwork]')?.textContent,
+      layers,
+      before,
+      factor: ${READOUT('Learned from real jobs')},
+      after: ${READOUT('One run, about')},
+      each: ${READOUT('Machine time for each item')},
+      learned: learned.map((t) => Math.round(t.raw) + ' ' + t.actual).join()
+    }
+  })()`)
+  check(
+    // 2400 square millimetres at 100 lines per cm and 200 mm/s is two minutes; the cut circle takes 38 s at 8 mm/s, the scored one 3 s
+    'quote calculator estimates the machine time from a drawing and learns from the real time',
+    timed.source === 'From the artwork' &&
+      timed.artwork === 'coaster.svg · 96 × 96 mm' &&
+      timed.layers === 'engrave Filled, 24 cm² swept; cut Lines, 301 mm; score Lines, 276 mm' &&
+      timed.before === '2 min 40 s' &&
+      timed.factor === '× 1.25' &&
+      timed.after === '3 min 20 s' &&
+      timed.each === '50 s' &&
+      timed.learned === '160 200',
+    JSON.stringify(timed)
+  )
+
+  const quoted = await evaluate(`(async () => {
+    const state = () => document.querySelector('[data-quote-state]')?.textContent ?? ''
+    const before = state()
+    ${BUTTON('Save the quote')}.click()
+    ${UNTIL(`state().startsWith('Saved')`)}
+    const stored = JSON.parse((await window.desktop.loadData('quotes')) ?? '{}').quotes ?? []
+    const total = ${DIGITS('[data-quote-total]')}
+    ${RADIO('Show', 'Customer sheet')}.click()
+    ${UNTIL(`document.querySelector('iframe[title="The quote as the customer gets it"]')`)}
+    const page = document.querySelector('iframe').srcdoc
+    ${BUTTON('Save as a PDF…')}.click()
+    ${UNTIL(`document.querySelector('main [role="status"]').textContent.startsWith('Saved')`)}
+    return {
+      before,
+      after: state().replace(/\\d{4}-\\d\\d-\\d\\d/, 'today'),
+      listed: [...document.querySelectorAll('[data-saved-quote]')].map((b) => b.textContent.replace(/\\d{4}-\\d\\d-\\d\\d/, 'today')).join(),
+      stored: stored.map((q) => q.draft.title + ' ' + q.draft.quantity + ' ' + q.total.toFixed(2) + ' ' + q.currency).join(),
+      total,
+      page: ['Smoke check coasters', 'Anna Novotná', 'GST 10 %', 'Other quantities'].filter((t) => page.includes(t)).length + ',' + /Machine time|Your time|Left for you|<script/.test(page),
+      status: document.querySelector('main [role="status"]').textContent
+    }
+  })()`)
+  const quotePdf = existsSync(join(exportDir, 'Quote Smoke check coasters.pdf')) ? readFileSync(join(exportDir, 'Quote Smoke check coasters.pdf')) : null
+  check(
+    'quote calculator saves the quote and a PDF for the customer that keeps the costs to itself',
+    quoted.before === 'Not saved' &&
+      quoted.after === 'Saved today' &&
+      quoted.stored === `Smoke check coasters 20 ${quoted.total} AUD` &&
+      quoted.listed.startsWith('Smoke check coasters · Anna Novotnátoday · 20 items') &&
+      quoted.page === '4,false' &&
+      quoted.status === 'Saved Quote Smoke check coasters.pdf' &&
+      !!quotePdf &&
+      quotePdf.subarray(0, 5).toString() === '%PDF-' &&
+      quotePdf.length > 3000,
+    `${JSON.stringify(quoted)} ${quotePdf ? quotePdf.length : 'no pdf'}`
+  )
+  const unquoted = await evaluate(`(async () => {
+    ${ENTER('Quantity', 25)}
+    ${WAIT(200)}
+    const changed = document.querySelector('[data-quote-state]')?.textContent
+    ${BUTTON('New quote')}.click()
+    ${WAIT(200)}
+    const asked = !!${BUTTON('Save them first')}
+    ${BUTTON('Leave them')}.click()
+    ${WAIT(200)}
+    const blank = document.querySelector('input[aria-label="What is made"]').value + '|' + document.querySelector('[data-quote-state]')?.textContent
+    document.querySelector('[data-saved-quote]').click()
+    ${WAIT(200)}
+    const back = document.querySelector('input[aria-label="Quantity"]').value
+    ${BUTTON('Delete this quote…')}.click()
+    ${WAIT(150)}
+    ${BUTTON('Yes, delete it')}.click()
+    ${WAIT(400)}
+    const stored = JSON.parse((await window.desktop.loadData('quotes')) ?? '{}').quotes ?? []
+    return [changed, asked, blank, back, stored.length, document.querySelectorAll('[data-saved-quote]').length].join(',')
+  })()`)
+  check('quote calculator asks before leaving changes, opens a saved quote and deletes it', unquoted === 'Changes not saved,true,|Not saved,20,0,0', unquoted)
 
   await evaluate(`(async () => {
     ${TOOL('Tumbler')}

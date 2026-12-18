@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { AppMenu } from './AppMenu'
 import { useApp } from './appStore'
 import { AboutDialog, NoticeToast, SaveFirstDialog, SettingsDialog } from './dialogs'
@@ -31,6 +31,40 @@ function useShortcuts(openSettings: () => void): void {
   }, [openSettings])
 }
 
+/**
+ * The rail of tools scrolls when it holds more than fit. It fades out at an end that
+ * has more, and the tool in use is brought into view.
+ */
+function useRail(toolId: string): { rail: RefObject<HTMLElement | null>; fade: string | undefined } {
+  const rail = useRef<HTMLElement>(null)
+  const [more, setMore] = useState({ above: false, below: false })
+  useEffect(() => {
+    const el = rail.current
+    if (!el) return
+    const update = (): void => {
+      const above = el.scrollTop > 2
+      const below = el.scrollTop + el.clientHeight < el.scrollHeight - 2
+      setMore((m) => (m.above === above && m.below === below ? m : { above, below }))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [])
+  useEffect(() => {
+    rail.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+  }, [toolId])
+  const fade =
+    more.above || more.below
+      ? `linear-gradient(to bottom, ${more.above ? 'transparent' : 'black'}, black 32px, black calc(100% - 32px), ${more.below ? 'transparent' : 'black'})`
+      : undefined
+  return { rail, fade }
+}
+
 /** The window's title says which project is open and whether it has changes. */
 function useWindowTitle(): void {
   const name = useProject((s) => s.name)
@@ -47,6 +81,7 @@ export function Shell(): ReactNode {
   const Active = active.component
   const [dialog, setDialog] = useState<'settings' | 'about' | null>(null)
   const [openSettings] = useState(() => () => setDialog('settings'))
+  const { rail, fade } = useRail(active.id)
 
   useEffect(() => startProjects(), [])
   useShortcuts(openSettings)
@@ -56,7 +91,12 @@ export function Shell(): ReactNode {
     <div className="flex h-full flex-col">
       <AppMenu onSettings={openSettings} onAbout={() => setDialog('about')} />
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Tools" className="flex w-[76px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-panel py-2 [scrollbar-width:none]">
+        <nav
+          ref={rail}
+          aria-label="Tools"
+          className="flex w-[76px] shrink-0 flex-col items-center gap-1 scroll-py-9 overflow-y-auto border-r border-line bg-panel py-2 [scrollbar-width:none]"
+          style={{ maskImage: fade }}
+        >
           {TOOLS.map((tool) => {
             const Icon = tool.icon
             const current = tool.id === active.id
