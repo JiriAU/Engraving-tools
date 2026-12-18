@@ -204,6 +204,30 @@ try {
   })()`)
   check('design type can be chosen', designBefore === 'Logo', designBefore)
 
+  const qr = await evaluate(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    // the code is made first; the image dropped in the next check takes its place
+    const click = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)?.click()
+    click('Make a QR code…')
+    await wait(300)
+    const input = document.querySelector('input[aria-label="Link or text"]')
+    if (!input) return 'no text field'
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'https://example.com/smoke')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await wait(300)
+    click('Use this code')
+    for (let i = 0; i < 20; i++) {
+      await wait(250)
+      if (document.querySelector('.border-dashed span[title="QR code.svg"]')) break
+    }
+    const name = document.querySelector('.border-dashed span[title]')?.title
+    const drawn = document.querySelectorAll('svg[role="img"] path').length > 0
+    const follows = document.body.textContent.includes('The code is the artwork')
+    return [name, drawn, follows].join(',')
+  })()`)
+  check('a QR code becomes the artwork', qr === 'QR code.svg,true,true', qr)
+  await shot('1-qr')
+
   const images = await evaluate(`(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 600
     const g = c.getContext('2d')

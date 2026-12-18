@@ -6,6 +6,7 @@ import { useArtwork } from '../artwork'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { QrPanel } from './QrPanel'
 import { ShapeList } from './ShapeList'
 import { Lead } from './shared'
 
@@ -74,13 +75,15 @@ export function ArtworkPanel(): ReactNode {
             <p className="tabular m-0 w-full text-left text-[12px] text-faint">
               {artwork.kind === 'image'
                 ? `Image, ${artwork.doc.artboard.width} × ${artwork.doc.artboard.height} px`
-                : `${artwork.stats.paths} path${artwork.stats.paths === 1 ? '' : 's'}` +
-                  (artwork.stats.images > 0 ? `, ${artwork.stats.images} image${artwork.stats.images === 1 ? '' : 's'}` : '') +
-                  `, ${segments} curve segments after distortion`}
+                : artwork.generated
+                  ? `${artwork.generated.squares} × ${artwork.generated.squares} squares, ${segments} curve segments after distortion`
+                  : `${artwork.stats.paths} path${artwork.stats.paths === 1 ? '' : 's'}` +
+                    (artwork.stats.images > 0 ? `, ${artwork.stats.images} image${artwork.stats.images === 1 ? '' : 's'}` : '') +
+                    `, ${segments} curve segments after distortion`}
               {rasterBusy && ' · warping image…'}
             </p>
             <Button small onClick={() => void open()}>
-              Replace…
+              {artwork.generated ? 'Open a file instead…' : 'Replace…'}
             </Button>
           </>
         ) : (
@@ -98,6 +101,8 @@ export function ArtworkPanel(): ReactNode {
         )}
       </div>
 
+      <QrPanel />
+
       {error && <Note tone="bad">{error}</Note>}
       {diagnostics.map((d) => (
         <Note key={d.code} tone="warn">
@@ -106,25 +111,27 @@ export function ArtworkPanel(): ReactNode {
         </Note>
       ))}
 
-      <Field
-        label="Fit to artwork size"
-        hint={
-          s.artworkFit === 'contain'
-            ? 'Scaled evenly to fit the artwork rectangle and centred.'
-            : 'Stretched to fill the artwork rectangle exactly.'
-        }
-      >
-        <Segmented
-          ariaLabel="Fit"
-          value={s.artworkFit}
-          onChange={(artworkFit) => s.patch({ artworkFit })}
-          options={[
-            { value: 'contain', label: 'Keep shape' },
-            { value: 'stretch', label: 'Stretch' }
-          ]}
-        />
-      </Field>
-      {artwork?.kind === 'svg' && (
+      {!artwork?.generated && (
+        <Field
+          label="Fit to artwork size"
+          hint={
+            s.artworkFit === 'contain'
+              ? 'Scaled evenly to fit the artwork rectangle and centred.'
+              : 'Stretched to fill the artwork rectangle exactly.'
+          }
+        >
+          <Segmented
+            ariaLabel="Fit"
+            value={s.artworkFit}
+            onChange={(artworkFit) => s.patch({ artworkFit })}
+            options={[
+              { value: 'contain', label: 'Keep shape' },
+              { value: 'stretch', label: 'Stretch' }
+            ]}
+          />
+        </Field>
+      )}
+      {artwork?.kind === 'svg' && !artwork.generated && (
         <Field
           label="Use"
           hint={

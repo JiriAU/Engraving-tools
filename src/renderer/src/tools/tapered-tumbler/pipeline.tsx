@@ -13,7 +13,7 @@ import { type PendingImage, shapeStrip, warpPattern } from '../../core/svg/patte
 import { orient } from '../../core/svg/serialize'
 import { testMotif, testPattern } from '../../core/svg/template'
 import type { Diagnostic, FlatDoc, FlatGroup, FlatImage } from '../../core/svg/types'
-import { type LoadedArtwork, artworkAspect, useArtwork } from './artwork'
+import { type LoadedArtwork, artworkAspect, artworkBoxFor, useArtwork } from './artwork'
 import { warpImage } from './rasterClient'
 import { type Settings, toLayoutInput, useSettings } from './store'
 
@@ -101,8 +101,10 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
   const settings = useSettings()
   const items = useArtwork((s) => s.items)
   const artwork = items[0] ?? null
-  const fit = settings.artworkFit
   const box = settings.artworkBox
+  // One artwork made in the app, such as a QR code, is never stretched or cropped, whatever was last chosen for a file.
+  const oneFit = artwork?.generated ? 'contain' : settings.artworkFit
+  const oneBox = artworkBoxFor(artwork, box)
   const isPattern = settings.variant === 'pattern'
   // only a pattern's layout depends on what is loaded
   const shapesKey = isPattern ? JSON.stringify(patternShapes(items, box)) : ''
@@ -148,7 +150,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       }
     }
     const doc = artwork ? artwork.doc : testPattern(layout.designW, layout.designH)
-    const placed = placeDocument(doc, layout.designW, layout.designH, fit, box)
+    const placed = placeDocument(doc, layout.designW, layout.designH, oneFit, oneBox)
     const warped = warpGroup(placed.root, layout)
     const pending: PendingImage[] = collectImages(warped.root).map((node) => ({ node, map: layout.map, spec: null }))
     return {
@@ -159,7 +161,7 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       pending,
       shapeDocs: [] as FlatDoc[]
     }
-  }, [base.layout, base.input, items, artwork, fit, box])
+  }, [base.layout, base.input, items, artwork, oneFit, oneBox, box])
 
   // Images are warped in a worker; the result arrives a moment after the paths.
   // Results are kept in drawing order. While a new set is being made the previous one stays on

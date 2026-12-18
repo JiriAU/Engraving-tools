@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { collectImages, sourceRect } from '../../core/svg/document'
+import { type FitBox, collectImages, sourceRect } from '../../core/svg/document'
 import { countPaths, flattenSvg } from '../../core/svg/flatten'
 import { parseSvg } from '../../core/svg/parse'
 import type { FlatDoc } from '../../core/svg/types'
@@ -18,7 +18,12 @@ export interface LoadedArtwork {
   stats: { paths: number; images: number; segments: number }
   /** pattern: size of this shape relative to the others */
   scale: number
+  /** set when the artwork was made inside the app and not opened from a file */
+  generated?: { kind: 'qr'; key: string; squares: number }
 }
+
+/** Artwork made inside the app, before the store gives it its place among the loaded files. */
+export type MadeArtwork = Omit<LoadedArtwork, 'id' | 'scale'>
 
 export interface ArtworkFile {
   name: string
@@ -34,6 +39,8 @@ interface ArtworkStore {
   busy: boolean
   /** Load one file in place of everything loaded so far. */
   load(name: string, bytes: Uint8Array): Promise<void>
+  /** Take artwork made inside the app, in place of everything loaded so far. */
+  use(artwork: MadeArtwork): void
   /** Add files to the ones already loaded. */
   add(files: ArtworkFile[]): Promise<void>
   remove(id: string): void
@@ -97,6 +104,21 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** Generated artwork is always placed whole and unstretched; files follow the Fit and Use settings. */
+export function artworkBoxFor(artwork: LoadedArtwork | null, box: FitBox): FitBox {
+  return artwork?.generated ? 'artboard' : box
+}
+
+/** Keep a logo's proportions the same as the artwork's. */
+function matchLogoShape(artwork: LoadedArtwork): void {
+  const s = useSettings.getState()
+  if (!s.logo.lockAspect) return
+  const src = sourceRect(artwork.doc, artworkBoxFor(artwork, s.artworkBox))
+  if (src.width > 0 && src.height > 0) {
+    s.patchLogo({ height: +((s.logo.width * src.height) / src.width).toFixed(3) })
+  }
+}
+
 export const useArtwork = create<ArtworkStore>((set, get) => {
   const setItems = (items: LoadedArtwork[]): void => {
     releaseUnused(items)
@@ -113,19 +135,18 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
         const artwork = await read(name, bytes)
         setItems([artwork])
         set({ busy: false })
-        // Keep a logo's proportions the same as the artwork's.
-        const s = useSettings.getState()
-        if (s.logo.lockAspect) {
-          const src = sourceRect(artwork.doc, s.artworkBox)
-          if (src.width > 0 && src.height > 0) {
-            s.patchLogo({ height: +((s.logo.width * src.height) / src.width).toFixed(3) })
-          }
-        }
+        matchLogoShape(artwork)
       } catch (e) {
         // what was loaded before stays
         releaseUnused(get().items)
         set({ busy: false, error: message(e) })
       }
+    },
+    use(made) {
+      const artwork: LoadedArtwork = { ...made, id: `art-${nextId++}`, scale: 1 }
+      setItems([artwork])
+      set({ busy: false, error: null })
+      matchLogoShape(artwork)
     },
     async add(files) {
       if (files.length === 0) return
@@ -176,8 +197,8 @@ export const useArtwork = create<ArtworkStore>((set, get) => {
 })
 
 /** Width divided by height of the loaded artwork, or null when nothing is loaded. */
-export function artworkAspect(artwork: LoadedArtwork | null, box: 'artboard' | 'content'): number | null {
+export function artworkAspect(artwork: LoadedArtwork | null, box: FitBox): number | null {
   if (!artwork) return null
-  const src = sourceRect(artwork.doc, box)
+  const src = sourceRect(artwork.doc, artworkBoxFor(artwork, box))
   return src.width > 0 && src.height > 0 ? src.width / src.height : null
 }

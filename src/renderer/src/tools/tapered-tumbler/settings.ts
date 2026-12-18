@@ -2,6 +2,8 @@
 
 import type { LayoutInput, MachineInput, Variant } from '../../core/geometry/layout'
 import type { PatternInput } from '../../core/geometry/pattern'
+import type { ErrorLevel } from '../../core/qr/encode'
+import type { QrEngrave } from '../../core/qr/outline'
 import type { FitBox, FitMode } from '../../core/svg/document'
 import type { RimDirection } from '../../core/svg/serialize'
 
@@ -45,6 +47,13 @@ export interface Settings {
   }
   artworkFit: FitMode
   artworkBox: FitBox
+  /** how QR codes are made. What a code says is not saved, since it may be a password. */
+  qr: {
+    level: ErrorLevel
+    engrave: QrEngrave
+    /** warn when one square of a code is narrower than this */
+    minSquare: number
+  }
   view: {
     tab: '2d' | '3d'
     corrected: boolean
@@ -103,6 +112,7 @@ export const DEFAULTS: Settings = {
   output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72 },
   artworkFit: 'contain',
   artworkBox: 'artboard',
+  qr: { level: 'H', engrave: 'background', minSquare: 0.5 },
   // the graphics start as bare steel showing through the coating
   view: { tab: '2d', corrected: true, showFrame: true, bodyColor: '#1f3a5f', graphicColor: '#dfe3e8' }
 }

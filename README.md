@@ -65,6 +65,7 @@ Left panel:
 Right panel:
 
 - **Artwork**: open an SVG, PNG or JPG. It is fitted to the artwork size given under Design. Convert text to outlines first. A pattern takes any number of files, one shape each.
+  "Make a QR code" makes the artwork instead: a link, some text or Wi-Fi details as a QR code, placed like a logo. Touching squares are merged into single shapes. By default the background is engraved and the squares stay coated, which suits dark coatings that engrave light. The panel warns when the squares get too small to engrave cleanly or the code reaches too far round the tumbler to scan. What the code says is not kept in the settings; a project saved with a code holds the finished code as its artwork.
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
 
@@ -98,6 +99,7 @@ src/shared                 the bridge between the two, as types
 src/renderer/src/core      calculations, no interface code
   geometry/                tumbler profile, machine model, the four mappings, pattern layouts
   bezier/                  curve warping and the seam clipper
+  qr/                      QR codes: encoding and merged vector outlines
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping and PNG resolution
 src/renderer/src/tools     one folder per tool
