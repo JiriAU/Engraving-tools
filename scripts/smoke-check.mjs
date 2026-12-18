@@ -239,6 +239,11 @@ try {
       : updater === `dev:idle:${appVersion}`,
     updater
   )
+  if (packaged) {
+    // the licence and the notices of the libraries travel with the app
+    const beside = ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'LICENSE.electron.txt'].filter((f) => !existsSync(join(dirname(exe), f)))
+    check('the licence and the third-party notices are next to the app', beside.length === 0, beside.length ? `missing: ${beside.join(', ')}` : '')
+  }
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
 
   const presets = await evaluate(`(async () => {

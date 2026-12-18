@@ -432,7 +432,7 @@ The estimate from artwork leaves out speeding up, slowing down and the moves bet
 
 ## Licence
 
-Engraving Tools is free software under the [GNU General Public License, version 3](LICENSE). You may use it, also for paid work, change it and share it. A changed version that is shared must stay under the same licence, with its source. The star data has licences of its own, listed under Star map.
+Engraving Tools is free software under the [GNU General Public License, version 3](LICENSE). You may use it, also for paid work, change it and share it. A changed version that is shared must stay under the same licence, with its source. The star data has licences of its own, listed under Star map, and the licences of the libraries the app is built on come with it in THIRD-PARTY-NOTICES.txt.
 
 ## For developers
 

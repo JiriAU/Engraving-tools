@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "electron-vite build && node scripts/smoke-check.mjs",
-    "dist": "electron-vite build && electron-builder --win --publish never && node scripts/release.mjs --stamp",
+    "dist": "node scripts/make-notices.mjs --check && electron-vite build && electron-builder --win --publish never && node scripts/release.mjs --stamp",
+    "notices": "node scripts/make-notices.mjs",
     "release": "node scripts/release.mjs",
     "icon": "node scripts/make-icon.mjs"
   },
@@ -33,6 +34,10 @@
       {
         "from": "LICENSE",
         "to": "LICENSE.txt"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
       }
     ],
     "publish": {

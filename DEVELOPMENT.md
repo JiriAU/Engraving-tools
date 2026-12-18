@@ -15,6 +15,7 @@ npm run smoke      build, start the app and check it end to end (in a profile of
                    (on Linux without a screen: xvfb-run -a npm run smoke)
 npm run dist       build the installer and portable exe into dist/
 npm run release    publish what is in dist/ as a GitHub Release (see below)
+npm run notices    write THIRD-PARTY-NOTICES.txt again, after adding, removing or updating a library
 ```
 
 If `npm run dev` reports "Electron uninstall", the Electron runtime was not downloaded during install. Run `node node_modules/electron/install.js` once.
@@ -35,7 +36,7 @@ Installed copies update themselves from the Releases of this repository. A versi
 
 Things to know:
 
-- `npm run dist` never uploads anything.
+- `npm run dist` never uploads anything. It refuses to build while `THIRD-PARTY-NOTICES.txt` does not match the libraries installed: run `npm run notices` and commit the file. The installed app carries it next to `LICENSE.txt`.
 - The installer is not code signed. The app trusts an update because it comes from this repository over HTTPS with the checksum in `latest.yml`.
 - The portable exe cannot update itself; it offers the download page.
 - Versions before 0.5.0 have no updater and must be replaced by hand once.
@@ -99,7 +100,7 @@ src/renderer/src/tools     one folder per tool
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
 src/renderer/src/app       menu bar, projects, settings window, updates window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
 tests/                     unit tests for everything under core, for project files and for updates
-scripts/                   the smoke check, the release command, the update trial, and scripts that make the app icon, the test font and the star map's star list
+scripts/                   the smoke check, the release command, the update trial, and scripts that make the app icon, the test font, the star map's star list and the third-party notices
 ```
 
 To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.
