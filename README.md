@@ -430,6 +430,10 @@ The currency, the tax and its name, who quotes are from, how long a quoted price
 
 The estimate from artwork leaves out speeding up, slowing down and the moves between shapes, so it comes out short. After a job has run, type what it really took into "It really took" and press Learn: later estimates are multiplied by how much longer the last eight timed jobs took than estimated. How close the estimate comes to xTool Studio's own time has not been tried on a machine; until a few jobs have been timed, the typed-in time is the one to trust.
 
+## Licence
+
+Engraving Tools is free software under the [GNU General Public License, version 3](LICENSE). You may use it, also for paid work, change it and share it. A changed version that is shared must stay under the same licence, with its source. The star data has licences of its own, listed under Star map.
+
 ## For developers
 
 How to run the app from the source code, how the code is laid out and how a version is released: see [DEVELOPMENT.md](DEVELOPMENT.md).
