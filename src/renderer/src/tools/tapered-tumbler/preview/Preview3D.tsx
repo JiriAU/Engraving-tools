@@ -1,57 +1,26 @@
-import { type ReactNode, useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { Layout } from '../../../core/geometry/layout'
-import { replaceImages, transformGroup } from '../../../core/svg/document'
-import { flatPattern } from '../../../core/svg/patternWarp'
-import type { Matrix } from '../../../core/svg/transform'
-import type { FlatGroup } from '../../../core/svg/types'
-import { previewHref } from '../images'
+import { viewAngles, viewDirection } from '../../../core/proof/view'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
-import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
+import { type TumblerScene, createTumblerScene, drawTexture, shapeTumbler, useTumblerTexture, useView, wearTexture } from './stage'
 
 const TEXTURE_WIDTH = 4096
 
-interface Stage {
+interface Stage extends TumblerScene {
   renderer: THREE.WebGLRenderer
-  scene: THREE.Scene
-  camera: THREE.PerspectiveCamera
   controls: OrbitControls
-  /** the coated outside, which carries the engraving */
-  outer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-  /** bare steel: lip, inside and underside */
-  body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
   render(): void
-}
-
-/**
- * What the laser would engrave without any correction: the flat artwork sent
- * straight to the machine. A logo keeps its drawn size; a wrap is scaled to
- * one turn and the band height.
- */
-function uncorrected(placed: FlatGroup, layout: Layout): FlatGroup {
-  let m: Matrix
-  if (layout.clip) {
-    const sx = (layout.clip.uMax - layout.clip.uMin) / layout.designW
-    const sy = (layout.clip.vMax - layout.clip.vMin) / layout.designH
-    m = [sx, 0, 0, sy, layout.clip.uMin, layout.clip.vMin]
-  } else {
-    m = [1, 0, 0, 1, -layout.designW / 2, 0]
-  }
-  return transformGroup(placed, m)
 }
 
 export function Preview3D(): ReactNode {
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const framedRadius = useRef(0)
-  const { layout, placed, warped, shapeDocs, error } = usePipeline()
+  const { layout, error } = usePipeline()
   const corrected = useSettings((s) => s.view.corrected)
-  const box = useSettings((s) => s.artworkBox)
   const bodyColor = useSettings((s) => s.view.bodyColor)
-  /** the engraved areas; drawn shapes take this colour, images keep their own */
-  const graphicColor = useSettings((s) => s.view.graphicColor)
 
   // Set up the scene once.
   useEffect(() => {
@@ -62,31 +31,11 @@ export function Preview3D(): ReactNode {
     host.appendChild(renderer.domElement)
     renderer.domElement.style.display = 'block'
 
-    const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(32, 1, 1, 5000)
-    // from a little above, so the opening and the wall of the tumbler show
-    camera.position.set(0, 165, 500)
-
-    // The lights ride on the camera, so the side facing the viewer is always lit.
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4048, 1.3))
-    const key = new THREE.DirectionalLight(0xffffff, 2.2)
-    key.position.set(180, 260, 120)
-    const fill = new THREE.DirectionalLight(0xffffff, 0.9)
-    fill.position.set(-260, 20, 80)
-    camera.add(key, key.target, fill, fill.target)
-    key.target.position.set(0, 0, -400)
-    fill.target.position.set(0, 0, -400)
-    scene.add(camera)
-
-    const outer = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.15 })
-    )
-    const body = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0xc3c8cf, roughness: 0.38, metalness: 0.5, vertexColors: true })
-    )
-    scene.add(outer, body)
+    const tumbler = createTumblerScene()
+    const { scene, camera } = tumbler
+    // look from where the preview was left
+    const left = useView.getState()
+    camera.position.fromArray(viewDirection(left.turn, left.height)).multiplyScalar(camera.position.length())
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
@@ -102,7 +51,11 @@ export function Preview3D(): ReactNode {
         renderer.render(scene, camera)
       })
     }
-    controls.addEventListener('change', render)
+    controls.addEventListener('change', () => {
+      const { x, y, z } = camera.position
+      useView.getState().set({ ...viewAngles(x, y, z), distance: camera.position.length() })
+      render()
+    })
 
     const resize = (): void => {
       const w = host.clientWidth
@@ -119,16 +72,12 @@ export function Preview3D(): ReactNode {
     observer.observe(host)
     resize()
 
-    stageRef.current = { renderer, scene, camera, controls, outer, body, render }
+    stageRef.current = { ...tumbler, renderer, controls, render }
 
     return () => {
       observer.disconnect()
       controls.dispose()
-      outer.geometry.dispose()
-      outer.material.map?.dispose()
-      outer.material.dispose()
-      body.geometry.dispose()
-      body.material.dispose()
+      tumbler.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       stageRef.current = null
@@ -139,13 +88,8 @@ export function Preview3D(): ReactNode {
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || !layout) return
-    const geometry = buildTumblerGeometry(layout)
-    stage.outer.geometry.dispose()
-    stage.outer.geometry = geometry
-    stage.body.geometry.dispose()
-    stage.body.geometry = buildTumblerBodyGeometry(layout.profile)
+    const radius = shapeTumbler(stage, layout)
     // Bring the whole tumbler into view when its size changes, but leave the user's zoom alone otherwise.
-    const radius = geometry.boundingSphere?.radius ?? 150
     if (Math.abs(radius - framedRadius.current) > radius * 0.02) {
       framedRadius.current = radius
       const distance = (radius / Math.sin((stage.camera.fov * Math.PI) / 360)) * 1.15
@@ -154,58 +98,30 @@ export function Preview3D(): ReactNode {
       stage.controls.minDistance = radius * 0.9
       stage.controls.maxDistance = distance * 3
       stage.controls.update()
+      const { x, y, z } = stage.camera.position
+      useView.getState().set({ ...viewAngles(x, y, z), distance })
     }
     stage.render()
   }, [layout])
 
   // The texture: the machine canvas with the output drawn on it.
-  const textureSvg = useMemo(() => {
-    if (!layout || !placed || !warped) return null
-    // A pattern has no single flat artwork: its copies are laid out flat, each at its place.
-    // An image shape is drawn once per copy, so each copy gets a small stand-in for it.
-    const flat = (): FlatGroup =>
-      layout.pattern
-        ? replaceImages(flatPattern(shapeDocs, layout, box), (image) => ({ ...image, href: previewHref(image.href) }))
-        : uncorrected(placed, layout)
-    const group = corrected ? warped : flat()
-    const frame = textureFrame(layout)
-    // corrected output that was cut at the seam has nothing beyond one turn to repeat
-    const repeat = !(corrected && layout.clip)
-    return { svg: buildTextureSvg(group, frame, graphicColor, repeat), aspect: (frame.vMax - frame.vMin) / frame.turn }
-  }, [layout, placed, warped, corrected, shapeDocs, box, graphicColor])
+  const texture = useTumblerTexture()
 
   useEffect(() => {
-    const stage = stageRef.current
-    if (!stage || !textureSvg) return
+    if (!stageRef.current || !texture) return
     let cancelled = false
-    const url = URL.createObjectURL(new Blob([textureSvg.svg], { type: 'image/svg+xml' }))
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      if (cancelled || !stageRef.current) return
-      const canvas = document.createElement('canvas')
-      canvas.width = TEXTURE_WIDTH
-      canvas.height = Math.max(64, Math.min(4096, Math.round(TEXTURE_WIDTH * textureSvg.aspect)))
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.fillStyle = bodyColor
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      const texture = new THREE.CanvasTexture(canvas)
-      texture.colorSpace = THREE.SRGBColorSpace
-      texture.wrapS = THREE.RepeatWrapping
-      texture.anisotropy = stage.renderer.capabilities.getMaxAnisotropy()
-      stage.outer.material.map?.dispose()
-      stage.outer.material.map = texture
-      stage.outer.material.needsUpdate = true
-      stage.render()
-    }
-    img.onerror = () => URL.revokeObjectURL(url)
-    img.src = url
+    drawTexture(texture, bodyColor, TEXTURE_WIDTH)
+      .then((canvas) => {
+        const stage = stageRef.current
+        if (cancelled || !stage) return
+        wearTexture(stage, canvas, stage.renderer.capabilities.getMaxAnisotropy())
+        stage.render()
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [textureSvg, bodyColor])
+  }, [texture, bodyColor])
 
   return (
     <div

@@ -23,7 +23,8 @@ const LASER_DPI = 96
 const SVG_FILTER = [{ name: 'SVG', extensions: ['svg'] }]
 const PNG_FILTER = [{ name: 'PNG image', extensions: ['png'] }]
 
-function baseName(p: Pipeline): string {
+/** The name the job's files start with: the artwork's, or the name in the preview with names in bulk. */
+export function baseName(p: Pipeline): string {
   // with names in bulk the file is the one for the name in the preview
   if (p.names.placed) return fileNames(p.names.rows)[p.names.shown]
   const pattern = p.layout?.variant === 'pattern'

@@ -70,6 +70,7 @@ Right panel:
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
   When the artwork holds a photo, "Photos" chooses between keeping its greys and saving it as dots. The dots are made when the file is saved, after the photo is warped, on the pixels of the file. See "Photo prep" below.
+- **Proof picture** (folded away at first): the tumbler as the preview shows it, saved as a picture, a sheet of four views or a short clip. See "Proof picture" below.
 
 A dimension that cannot be right is reported in the section it was entered in, in that section's heading, and in the preview.
 
@@ -106,6 +107,17 @@ Personalised cups are the same job repeated with one word changed. Under Names i
 - **Checks**: the preview shows any name from the list, with a shortcut to the longest. The section warns about letters the font has no shape for, and names that reach outside the artwork area.
 
 The list and the font choice are saved with the project; the outlines are made again from them. Text is straight for now, not on an arc. Names go on a logo or a continuous wrap, not on a pattern wrap.
+
+### Proof picture
+
+A picture of the tumbler with the design on it, to send to a customer before engraving or to use in a listing. It is drawn from the same model as the "On tumbler" preview, in the colours chosen there, at the size asked for; the size of the window plays no part.
+
+- **Picture**: a PNG from where you turned the tumbler to in the preview, up to 4000 pixels on its longer side, square, upright, wide or tall. The whole tumbler is brought in with a little room around it. Switch that off to keep the zoom of the preview, for a close look at one part.
+- **Four views**: front, right, back and left side by side on one sheet, seen from the height the preview is looked at from. A customer's name and a note can stand under them, with the sizes of the tumbler and the design and the flat design itself.
+- **Clip**: the tumbler turning once, in 4 to 12 seconds, as an MP4 (plays anywhere) or a WebM. Every frame is drawn in its turn and given its time in the clip, so the turn is even on a slow computer too, and the last frame leads back into the first, so the clip can loop.
+- **Background**: white, dark, a colour of your own, or see-through, to put the tumbler on a photo or a coloured page. A clip cannot be see-through.
+
+The preview keeps the place it is looked at from when you go to the flat view and back. The picture is a drawing of the tumbler, not a photo: it has no lid, no table and no shadows.
 
 ## Photo prep
 
@@ -268,8 +280,11 @@ src/renderer/src/core      calculations, no interface code
   settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
+  proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
+  video/                   writing MP4 and WebM files around encoded video
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
+  tapered-tumbler/preview/ the flat and 3D previews; stage.ts is the 3D tumbler apart from the window, shared with proof.ts
   tapered-tumbler/project* what a project file holds for this tool
   photo-prep/              photos cropped, adjusted and turned into dots
   cut-outline/             a cut line and hanging hole around artwork

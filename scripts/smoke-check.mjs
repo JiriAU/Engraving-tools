@@ -206,7 +206,7 @@ try {
   const menus = await evaluate(`[...document.querySelectorAll('[role="menubar"] [data-menu]')].map((b) => b.textContent).join(',')`)
   check('menu bar rendered', menus === 'File,View,Help', menus)
   const layout = await evaluate(`${PANELS} + ' | ' + [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section.split('.')[1]).join(',')`)
-  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,names,template,export', layout)
+  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,names,template,export,proof', layout)
   check('flat preview drawn', await evaluate(`!!document.querySelector('svg[role="img"] path')`))
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
@@ -859,6 +859,8 @@ try {
     // an earlier check left the design as a pattern; one photo is what is checked here
     ${RADIO('Design type', 'Logo')}.click()
     ${UNTIL(`document.querySelector('[title="sample photo.png"]')`)}
+    // the export section stops giving a pattern's drawn size once the logo is laid out
+    ${UNTIL(`!document.querySelector('section[data-section="tapered-tumbler.export"]').textContent.includes('SVG size after import')`)}
     ${WAIT(600)}
     const artwork = !!document.querySelector('[title="sample photo.png"]')
     ${BUTTON('Save as PNG')}.click()
@@ -915,6 +917,92 @@ try {
     `${JSON.stringify(photoUse)}; ${warped}`
   )
   await shot('tool-photo')
+
+  // Proof pictures: the 3D tumbler saved as a picture with nothing behind it, as a sheet of four views, and as a clip of one turn.
+  const proof = await evaluate(`(async () => {
+    ${RADIO('Preview', 'On tumbler')}.click()
+    ${WAIT(900)}
+    const section = document.querySelector('section[data-section="tapered-tumbler.proof"]')
+    const heading = section.querySelector('button[aria-expanded]')
+    // the section is folded away at first
+    const folded = heading.getAttribute('aria-expanded') === 'false'
+    if (folded) heading.click()
+    ${WAIT(300)}
+    const status = () => section.querySelector('[role="status"]')?.textContent ?? ''
+    const saved = async (ending, tries) => { for (let i = 0; i < tries && !status().endsWith(ending); i++) { ${WAIT(250)} } return status() }
+    ${CHOOSE('Picture size', '1080')}
+    ${CHOOSE('Picture shape', 'upright')}
+    ${CHOOSE('Background', 'clear')}
+    ${WAIT(200)}
+    ${BUTTON('Save picture')}.click()
+    const picture = await saved('-proof.png', 80)
+    ${RADIO('Proof', 'Four views')}.click()
+    ${WAIT(200)}
+    ${CHOOSE('Sheet width', '2000')}
+    ${CHOOSE('Background', 'dark')}
+    ${TYPE('Customer', 'Smoke Check')}
+    ${WAIT(200)}
+    ${BUTTON('Save four views')}.click()
+    const sheet = await saved('-four-views.png', 80)
+    ${RADIO('Proof', 'Clip')}.click()
+    ${WAIT(400)}
+    const kinds = [...document.querySelectorAll('select[aria-label="Clip file"] option')].map((o) => o.value).join(',')
+    ${CHOOSE('Clip size', '720')}
+    ${CHOOSE('Seconds for one turn', '4')}
+    ${CHOOSE('Clip file', 'mp4')}
+    ${WAIT(200)}
+    ${BUTTON('Save clip')}.click()
+    const clip = await saved('-turntable.mp4', 240)
+    return JSON.stringify({ folded, picture, sheet, kinds, clip })
+  })()`).then(JSON.parse)
+  const proofFile = (name) => (existsSync(join(exportDir, name)) ? readFileSync(join(exportDir, name)) : null)
+  const pngShape = (png) => (png ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)} kind ${png[25]}` : 'no file')
+  const picturePng = proofFile('sample photo-proof.png')
+  const sheetPng = proofFile('sample photo-four-views.png')
+  // the picture: nothing in the corners, the tumbler in the middle; the sheet: dark to its edges, with light words on it
+  const proofPixels = await evaluate(`(async () => {
+    const read = async (b64) => {
+      if (!b64) return null
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]))
+      const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height
+      const g = c.getContext('2d'); g.drawImage(bitmap, 0, 0)
+      return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }
+    }
+    const picture = await read(${JSON.stringify(picturePng ? picturePng.toString('base64') : '')})
+    const sheet = await read(${JSON.stringify(sheetPng ? sheetPng.toString('base64') : '')})
+    if (!picture || !sheet) return 'no file'
+    const at = (im, x, y) => Array.from(im.d.subarray(4 * (y * im.w + x), 4 * (y * im.w + x) + 4)).join(',')
+    let clear = 0, solid = 0
+    for (let p = 3; p < picture.d.length; p += 4) { if (picture.d[p] === 0) clear++; else if (picture.d[p] === 255) solid++ }
+    // light pixels in the strip under the views: the customer's name and the sizes
+    let words = 0
+    for (let y = Math.round(sheet.h * 0.74); y < sheet.h; y++) for (let x = 0; x < sheet.w / 2; x++) { if (sheet.d[4 * (y * sheet.w + x)] > 200) words++ }
+    const share = (n) => Math.round((100 * n) / (picture.w * picture.h))
+    return [at(picture, 2, 2), at(picture, picture.w - 3, picture.h - 3), at(picture, picture.w / 2, picture.h / 2).split(',')[3], share(clear) > 20, share(solid) > 20, at(sheet, 2, 2), at(sheet, sheet.w - 3, sheet.h - 3), words > 500].join('|')
+  })()`)
+  // the clip: an MP4 with its index in front, holding four seconds of thirty frames
+  const clipFile = proofFile('sample photo-turntable.mp4')
+  const clipText = clipFile ? clipFile.toString('latin1') : ''
+  const sttsAt = clipText.indexOf('stts')
+  const clipShape = clipFile
+    ? `${clipText.slice(4, 12)} moov ${clipText.indexOf('moov') > 0 && clipText.indexOf('moov') < clipText.indexOf('mdat')} frames ${sttsAt > 0 ? clipFile.readUInt32BE(sttsAt + 12) : 0} avcC ${clipText.includes('avcC')}`
+    : 'no file'
+  check(
+    'a proof picture of the tumbler is saved with nothing behind it',
+    proof.folded && proof.picture === 'Saved sample photo-proof.png' && pngShape(picturePng) === '864x1080 kind 6' && proofPixels.startsWith('0,0,0,0|0,0,0,0|255|true|true|'),
+    `${proof.picture}; ${pngShape(picturePng)}; ${proofPixels}`
+  )
+  check(
+    'the four views are saved as one sheet with the customer and the sizes under them',
+    proof.sheet === 'Saved sample photo-four-views.png' && /^2000x1\d\d\d kind 6$/.test(pngShape(sheetPng)) && proofPixels.endsWith('|24,27,32,255|24,27,32,255|true'),
+    `${proof.sheet}; ${pngShape(sheetPng)}; ${proofPixels}`
+  )
+  check(
+    'a turntable clip is saved as an MP4 of one even turn',
+    proof.kinds === 'mp4,webm' && proof.clip === 'Saved sample photo-turntable.mp4' && clipShape === 'ftypisom moov true frames 120 avcC true' && clipFile.length > 20000,
+    `${proof.kinds}; ${proof.clip}; ${clipShape}; ${clipFile?.length ?? 0} bytes`
+  )
+  await shot('tool-proof')
 
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {

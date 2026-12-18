@@ -5,6 +5,7 @@ import { ArtworkPanel } from './panels/ArtworkPanel'
 import { DesignPanel } from './panels/DesignPanel'
 import { ExportPanel } from './panels/ExportPanel'
 import { NamesPanel } from './panels/NamesPanel'
+import { ProofPanel } from './panels/ProofPanel'
 import { RotaryPanel } from './panels/RotaryPanel'
 import { TemplatePanel } from './panels/TemplatePanel'
 import { TumblerPanel } from './panels/TumblerPanel'
@@ -46,6 +47,9 @@ function FilesPanel(): ReactNode {
       </PanelSection>
       <PanelSection id="tapered-tumbler.export" title="Export">
         <ExportPanel />
+      </PanelSection>
+      <PanelSection id="tapered-tumbler.proof" title="Proof picture" defaultOpen={false}>
+        <ProofPanel />
       </PanelSection>
     </ToolPanel>
   )
