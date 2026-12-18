@@ -1,5 +1,6 @@
-import { AudioLines, Calculator, Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
+import { GeneratedArtTool } from '../tools/generated-art/GeneratedArtTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
@@ -52,6 +53,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Honeycomb, scales, waves and other patterns that go right round a tumbler without a visible seam.',
     icon: Hexagon,
     component: PatternMakerTool
+  },
+  {
+    id: 'generated-art',
+    name: 'Generated art',
+    short: 'Art',
+    description: 'Mandalas, spirograph curves, mazes and Celtic knots from a few settings, as single pieces to engrave, score or cut.',
+    icon: Flower,
+    component: GeneratedArtTool
   },
   {
     id: 'cut-outline',

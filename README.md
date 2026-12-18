@@ -206,6 +206,16 @@ Where the top or bottom edge cuts a line at a flat angle, the long thin point it
 
 On the tumbler the two edges of the sheet meet when the artwork is stretched to the artboard of a Continuous wrap, as "Use on the tumbler" sets it. How well the ends meet on the machine depends on the rotary and on the diameters typed in: the seam test band shows it, and "Seam adjustment" in the tumbler tool adds or removes a little rotation. That has not been tried on a tumbler yet.
 
+## Generated art
+
+Single pieces made from rules and a few settings: mandalas, spirograph curves, mazes and Celtic knots. It sits beside the pattern maker, which makes repeats that wrap round a tumbler; this tool makes one piece at a time. It shares the shape code with the other tools and the repeatable random numbers with the pattern maker.
+
+- **Mandala**: rings of shapes round a centre, from the middle out. Each ring has a shape (petal, leaf, drop, dot, diamond, a thin circle, or a motif of your own from an SVG file, opened or dropped on the picture, with its top pointing out), a number of copies, where it starts and how long it is as shares of the way out, a width, a lean, copies set between those of the ring before, and mirrored pairs. A disc in the middle and a ring round the outside are optional. "Make it" builds the rings from a number, and the same number always gives the same mandala; "Another" tries the next number. Every ring can be changed afterwards.
+- **Spirograph**: the line of a pen in a toothed wheel rolling round inside (or outside) a toothed ring. Set the teeth of each, how far out the pen hole is, and copies turned to fall between the loops. The tool says how many times the pen goes round and how many loops it draws before the line meets itself.
+- **Maze**: square (in at the top left, out at the bottom right) or round (in from the outside, to the middle), with exactly one way through, dug at random from a seed. The same seed gives the same maze. The way through can be shown as a green guide that is not lasered, for an answer sheet.
+- **Knot**: Celtic knotwork as a panel or bent round into a ring. Bands cross on the slant and turn back at the edges, going over and under in turn; where a band goes under, it stops short of the one on top by the gap. The tool says how many separate bands the knot has and how many crossings. For a ring it says how many cells round keep the cells square.
+- **Output**: engraved (filled shapes in black), outlined (only the edges, as black lines of a thickness), scored (thin blue lines: edges, or the middle lines of a spirograph or a maze) or cut out (red lines). A mandala that is cut out has to join up; the tool counts the pieces and warns. A maze that is cut out becomes a board with its paths cut away: with one way through there are no loops, so no wall stands loose and the board stays in one piece. Glue it on a second board for a ball maze.
+
 ## Cut outline
 
 Open artwork (an SVG) and get a cut line a set distance around it, with a place to hang it from. This is the basis of keyrings, ornaments, earrings and badges. One design at a time.
@@ -415,6 +425,7 @@ src/renderer/src/core      calculations, no interface code
   lineart/                 a photo as vector marks: halftone dots, hatch, crosshatch, a spiral, stipple
   preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
   patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
+  genart/                  single generated pieces: mandalas, spirograph curves, mazes, Celtic knots, and the outputs they share
   placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
   quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
@@ -425,6 +436,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/project* what a project file holds for this tool
   photo-prep/              photos cropped, adjusted and turned into dots or into line art
   pattern-maker/           seamless patterns for a tumbler or a flat sheet
+  generated-art/           mandalas, spirographs, mazes and knots
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   stencil-maker/           stencils with bridges for the islands

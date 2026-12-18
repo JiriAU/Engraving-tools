@@ -964,6 +964,62 @@ try {
   )
   await shot('tool-wave')
 
+  // Generated art: a mandala made from a number, a motif of one's own dropped in, spirograph
+  // counts, a knot's bands and crossings, and a round maze cut out of a board in one piece.
+  const ART_ABOUT = `(document.querySelector('[data-art-about]')?.textContent ?? '')`
+  const ART_MOTIF = `<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="20mm" viewBox="0 0 10 20"><path d="M5 0 L10 20 L0 20 Z"/></svg>`
+  const artMade = await evaluate(`(async () => {
+    ${TOOL('Art')}
+    ${WAIT(500)}
+    ${RADIO('Kind', 'Mandala')}.click()
+    ${ENTER('Mandala number', 3)}
+    ${WAIT(200)}
+    ${BUTTON('Make it')}.click()
+    ${UNTIL(`${ART_ABOUT}.includes('rings')`)}
+    const rings = document.querySelectorAll('[data-mandala-ring]').length
+    const drawn = document.querySelectorAll('svg[aria-label="The art"] path').length > 0
+    const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(ART_MOTIF)}], 'arrow.svg', { type: 'image/svg+xml' }))
+    document.querySelector('main').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    ${UNTIL(`document.querySelectorAll('[data-mandala-ring]').length === rings + 1`)}
+    const own = document.querySelectorAll('[data-mandala-ring]').length === rings + 1 && document.body.textContent.includes('arrow: rings set to')
+    ${RADIO('Kind', 'Spirograph')}.click()
+    ${WAIT(200)}
+    ${ENTER('Ring teeth', 105)}
+    ${ENTER('Wheel teeth', 30)}
+    ${WAIT(300)}
+    const spiro = document.querySelector('[data-spiro-counts]')?.textContent.includes('round 2 times and draws 7 loops')
+    ${RADIO('Kind', 'Knot')}.click()
+    ${WAIT(200)}
+    ${RADIO('Knot shape', 'Panel')}.click()
+    ${WAIT(200)}
+    ${ENTER('Across', 4)}
+    ${ENTER('Down', 3)}
+    ${WAIT(300)}
+    const knot = ${ART_ABOUT}.startsWith('1 band, 17 crossings')
+    ${RADIO('Kind', 'Maze')}.click()
+    ${WAIT(200)}
+    ${RADIO('Maze shape', 'Round')}.click()
+    ${WAIT(200)}
+    ${RADIO('Output', 'Cut out')}.click()
+    ${WAIT(300)}
+    const whole = !document.querySelector('section[data-section="generated-art.save"]').textContent.includes('falls apart')
+    ${BUTTON('Save the art')}.click()
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('section[data-section="generated-art.save"] [role="status"]')?.textContent ?? ''
+    }
+    return [rings > 2, drawn, own, spiro, knot, whole, status.startsWith('Saved round maze')].join('|')
+  })()`)
+  const artFiles = readdirSync(exportDir).filter((f) => f.startsWith('round maze'))
+  const artText = artFiles.length === 1 ? readFileSync(join(exportDir, artFiles[0]), 'utf8') : ''
+  check(
+    'generated art makes mandalas, spirographs, knots and a maze cut out of a board in one piece',
+    artMade === 'true|true|true|true|true|true|true' && artText.includes('id="cut"') && artText.includes('stroke="#ff0000"') && !artText.includes('fill="#000000"'),
+    `${artMade}; ${artFiles.join(', ')}`
+  )
+  await shot('tool-art')
+
   // Photo prep: a photo becomes dots, is cropped with the mouse, is saved as a PNG for flat work,
   // and goes to the tumbler tool, which makes the dots itself after warping the photo.
   const PHOTO_BUSY = `(document.querySelector('[data-photo-size]')?.textContent ?? 'working').includes('working')`
