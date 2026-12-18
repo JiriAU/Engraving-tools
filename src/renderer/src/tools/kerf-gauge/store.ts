@@ -9,6 +9,8 @@ export interface GaugeSettings {
   step: number
   /** the cut settings used, in the user's words */
   note: string
+  /** the settings log entry with the cut settings, or an empty string */
+  settingsId: string
   /** label of the slot that fitted, per row; 0 until one is chosen */
   fitX: number
   fitY: number
@@ -21,6 +23,7 @@ export const GAUGE_DEFAULTS: GaugeSettings = {
   to: 0.4,
   step: 0.05,
   note: '',
+  settingsId: '',
   fitX: 0,
   fitY: 0
 }

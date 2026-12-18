@@ -2,9 +2,11 @@ import { Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useMaterials } from '../../app/materials'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
+import { useSettingsLog } from '../../app/settingsLog'
 import { useAppUnits } from '../../app/units'
 import { type Gauge, kerfGauge } from '../../core/kerf/gauge'
 import { kerfDiffers } from '../../core/materials'
+import { describeSettings } from '../../core/settingsLog'
 import { CUT_COLOR, SCORE_COLOR } from '../../core/svg/laser'
 import { serializeSvg } from '../../core/svg/serialize'
 import { IDENTITY } from '../../core/svg/transform'
@@ -45,9 +47,21 @@ export function KerfGaugeTool(): ReactNode {
   const { materials, loaded, load, save, remove } = useMaterials()
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null)
 
+  const log = useSettingsLog((s) => s.entries)
+  const loadLog = useSettingsLog((s) => s.load)
+
   useEffect(() => {
     void load()
-  }, [load])
+    void loadLog()
+  }, [load, loadLog])
+
+  // Cut settings can come from the settings log, so a kerf stays tied to the settings it was measured with.
+  const cuts = log.filter((e) => e.job === 'cut')
+  const linked = cuts.find((e) => e.id === g.settingsId) ?? null
+  const settingsOf = (id: string): string | null => {
+    const e = log.find((x) => x.id === id)
+    return e ? `${e.item}: ${describeSettings(e)}` : null
+  }
 
   const built = useMemo((): { gauge: Gauge | null; error: string | null } => {
     try {
@@ -152,6 +166,16 @@ export function KerfGaugeTool(): ReactNode {
               cut another piece to be sure.
             </Note>
           )}
+          {cuts.length > 0 && (
+            <Field label="From the settings log" hint="Cut entries from the log. Pick the one you cut the test piece with.">
+              <Select
+                ariaLabel="From the settings log"
+                value={linked ? linked.id : ''}
+                onChange={(settingsId) => g.patch({ settingsId })}
+                options={[{ value: '', label: 'None' }, ...cuts.map((e) => ({ value: e.id, label: `${e.item} (${describeSettings(e)})` }))]}
+              />
+            </Field>
+          )}
           <Field label="Cut settings" hint="Optional. The kerf changes with power, speed and focus, so note what you used.">
             <div className="w-[190px]">
               <TextInput ariaLabel="Cut settings" placeholder="100%, 8 mm/s, 1 pass" value={g.note} onChange={(note) => g.patch({ note })} />
@@ -163,7 +187,7 @@ export function KerfGaugeTool(): ReactNode {
             title={g.name.trim() === '' ? 'Give the material a name in step 1' : undefined}
             onClick={() => {
               if (!result) return
-              save({ name: g.name, thickness: g.thickness, ...result, note: g.note.trim(), measured: new Date().toISOString().slice(0, 10) })
+              save({ name: g.name, thickness: g.thickness, ...result, note: g.note.trim(), settingsId: linked ? linked.id : '', measured: new Date().toISOString().slice(0, 10) })
                 .then(() => setMessage({ tone: 'good', text: `Saved the kerf for ${g.name.trim()}` }))
                 .catch((e: unknown) => setMessage({ tone: 'bad', text: e instanceof Error ? e.message : String(e) }))
             }}
@@ -183,9 +207,9 @@ export function KerfGaugeTool(): ReactNode {
                 <div className="tabular text-[12px] text-muted">
                   Kerf {kerfDiffers(m) ? `${small(m.kerfX)} across, ${small(m.kerfY)} along` : small(m.kerfX)}
                 </div>
-                {(m.note || m.measured) && (
-                  <div className="truncate text-[12px] text-faint" title={m.note}>
-                    {[m.note, m.measured].filter(Boolean).join(' · ')}
+                {(settingsOf(m.settingsId) || m.note || m.measured) && (
+                  <div className="truncate text-[12px] text-faint" title={[settingsOf(m.settingsId), m.note].filter(Boolean).join(' · ')}>
+                    {[settingsOf(m.settingsId), m.note, m.measured].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>

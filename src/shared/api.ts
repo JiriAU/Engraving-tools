@@ -56,7 +56,7 @@ export interface RecentProject {
   folder: string
 }
 /** Lists the app keeps in its user data folder, each in a file of its own. */
-export type DataFile = 'materials'
+export type DataFile = 'materials' | 'settings-log'
 
 export interface DesktopApi {
   openFile(options: OpenFileOptions): Promise<OpenedFile | null>

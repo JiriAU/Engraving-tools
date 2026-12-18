@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The second measures the kerf of a material.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The second measures the kerf of a material. The third is a log of settings that worked.
 
 ## Run it
 
@@ -99,6 +99,14 @@ A laser burns away a thin strip of material, the kerf, so a cut slot comes out w
 2. Cut it, push the tab edge-on into the slots, and pick the slot that fits snugly in each row. The app shows the kerf across and along the sheet, which can differ when the beam is not round.
 3. Save it. Materials are kept in `materials.json` in the app's user data folder, next to the tumbler presets.
 
+## Settings log
+
+A notebook of laser settings you have tried: the item and material, the laser module, engrave, score or cut, power, speed, lines per cm, passes, rotary, how it came out, notes and a photo. Failed tests belong in it too. The search box finds entries by any words in any field.
+
+The log is kept in `settings-log.json` in the app's user data folder. Photos are stored inside it as small copies, so Export gives one file that holds everything, for backup or another computer. Import merges a file into the log: entries are matched up, and of two versions the one changed last is kept.
+
+The kerf tool can tie a material's kerf to a cut entry in the log.
+
 ## Code layout
 
 ```
@@ -110,14 +118,16 @@ src/renderer/src/core      calculations, no interface code
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
   materials.ts             measured materials: thickness and kerf
+  settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping and PNG resolution
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
   kerf-gauge/              the kerf test and fit gauge
+  settings-log/            the settings log
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
-src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials)
+src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log)
 tests/                     unit tests for everything under core, and for project files
 ```
 

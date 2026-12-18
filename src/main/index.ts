@@ -176,7 +176,8 @@ async function writeProject(path: string, text: string): Promise<void> {
 
 /** Each list has a file of its own, so one build of the app cannot reset another's data through a shared store. */
 const DATA_FILES: Record<DataFile, string> = {
-  materials: 'materials.json'
+  materials: 'materials.json',
+  'settings-log': 'settings-log.json'
 }
 
 function dataPath(file: unknown): string {
@@ -322,7 +323,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveData, async (_event, file: unknown, json: string): Promise<void> => {
     const path = dataPath(file)
-    if (typeof json !== 'string' || json.length > 20_000_000) throw new Error('The data could not be saved.')
+    if (typeof json !== 'string' || json.length > 64_000_000) throw new Error('That is too much to save in one file.')
     JSON.parse(json)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, json, 'utf8')

@@ -451,6 +451,20 @@ export function TextInput(props: {
   )
 }
 
+/** Several lines of free text. */
+export function TextArea(props: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel: string; rows?: number }): ReactNode {
+  return (
+    <textarea
+      aria-label={props.ariaLabel}
+      value={props.value}
+      placeholder={props.placeholder}
+      rows={props.rows ?? 4}
+      onChange={(e) => props.onChange(e.target.value)}
+      className="w-full min-w-0 resize-y rounded-md border border-line bg-field px-2 py-1.5 leading-snug outline-none placeholder:text-faint focus:border-accent"
+    />
+  )
+}
+
 /** A headline result: the number a step exists to produce. */
 export function Stat(props: { label: string; value: ReactNode; sub?: ReactNode }): ReactNode {
   return (

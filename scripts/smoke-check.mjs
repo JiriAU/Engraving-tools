@@ -159,8 +159,9 @@ const BUTTON = (text) => `Array.from(document.querySelectorAll('button')).find((
 // Type into a text box or pick from a list the way a person would, so that the page hears of it.
 // (They start with a semicolon for the reason given above.)
 const TYPE = (label, value) => `;(() => {
-    const input = document.querySelector('input[aria-label=${JSON.stringify(label)}]')
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)})
+    const input = document.querySelector(':is(input, textarea)[aria-label=${JSON.stringify(label)}]')
+    const proto = input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(input, ${JSON.stringify(value)})
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })()`
 const CHOOSE = (label, value) => `;(() => {
@@ -398,6 +399,41 @@ try {
     document.querySelector('button[title="Remove Smoke check material"]')?.click()
     ${WAIT(300)}
   })()`)
+
+  // The settings log: write an entry, find it by searching, and delete it again.
+  const logged = await evaluate(`(async () => {
+    ${TOOL('Log')}
+    ${WAIT(500)}
+    ${BUTTON('New entry')}.click()
+    ${TYPE('Item', 'Smoke check entry')}
+    ${TYPE('Material', 'Slate')}
+    ${TYPE('Notes', 'Written by the smoke check')}
+    ${BUTTON('Failed')}.click()
+    ${WAIT(200)}
+    ${BUTTON('Save entry')}.click()
+    ${WAIT(500)}
+    const stored = JSON.parse((await window.desktop.loadData('settings-log')) ?? '{}').entries ?? []
+    const saved = stored.some((e) => e.item === 'Smoke check entry' && e.result === 'failed')
+    ${TYPE('Search the log', 'smoke slate failed')}
+    ${WAIT(300)}
+    const found = [...document.querySelectorAll('button[data-entry]')].filter((b) => b.textContent.includes('Smoke check entry')).length
+    ${TYPE('Search the log', 'no such thing anywhere')}
+    ${WAIT(300)}
+    const none = document.querySelectorAll('button[data-entry]').length
+    ${TYPE('Search the log', '')}
+    return [saved, found, none].join('|')
+  })()`)
+  check('settings log saves an entry and finds it by search', logged === 'true|1|0', logged)
+  await shot('tool-settings-log')
+  const cleared = await evaluate(`(async () => {
+    ${BUTTON('Delete…')}.click()
+    ${WAIT(200)}
+    ${BUTTON('Yes, delete it')}.click()
+    ${WAIT(500)}
+    const stored = JSON.parse((await window.desktop.loadData('settings-log')) ?? '{}').entries ?? []
+    return !stored.some((e) => e.item === 'Smoke check entry')
+  })()`)
+  check('settings log deletes an entry', cleared)
 
   await evaluate(`(async () => {
     ${TOOL('Tumbler')}
