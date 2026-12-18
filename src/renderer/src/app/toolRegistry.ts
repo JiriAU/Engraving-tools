@@ -1,9 +1,10 @@
-import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { GeneratedArtTool } from '../tools/generated-art/GeneratedArtTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
+import { LayeredArtTool } from '../tools/layered-art/LayeredArtTool'
 import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
 import { PatternMakerTool } from '../tools/pattern-maker/PatternMakerTool'
 import { PhotoPlacementTool } from '../tools/photo-placement/PhotoPlacementTool'
@@ -77,6 +78,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
     icon: SquaresSubtract,
     component: InlayMakerTool
+  },
+  {
+    id: 'layered-art',
+    name: 'Layered art',
+    short: 'Layers',
+    description: 'A design split into sheets, one a colour, that are cut and stacked, with a shared frame or alignment holes and a 3D view of the stack.',
+    icon: Layers,
+    component: LayeredArtTool
   },
   {
     id: 'stencil-maker',

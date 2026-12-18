@@ -247,6 +247,19 @@ Open a design (an SVG) and get the files for a wood inlay: a pocket in the base,
 
 "Save" writes one file for the base and one for each colour into a folder. All are on the same page, so a piece sits where its pocket is; move the pieces closer together in xTool Studio to save material. In every file red is cut. The base's file also holds a green map of where each piece goes, which is not lasered: set the green layer to be ignored.
 
+## Layered art
+
+Open a design (an SVG) and split it into sheets that are cut one a layer and stacked, for shadow boxes and layered mandalas. A 3D view shows the stack, lit from the top left so that every sheet throws a shadow on the one behind; turn it by dragging. Two samples show the two ways of lining up: a mountain scene in a frame, and a flower on pins.
+
+- **Layers**: every colour of the design is a layer, taken as it is seen from above. What is drawn first is at the back. Colours can be put together in one layer, moved to another, or left out. Up to 12 layers. A picture is not split into bands: trace it into colours first.
+- **Under the parts in front**: solid (the default) gives every sheet the area of the sheets in front of it as well, so every part sits on material and the stack is glued flat. Open makes a sheet only its own colours and the frame, for a box with spacers where the parts hang on the frame.
+- **Lining up**: a frame that every sheet shares (a rectangle round the design, or a circle just wide enough for it), holes through every sheet for pins or dowels, or by eye. Parts of the design that reach the edge of a rectangular frame are joined to it. The back sheet can fill the whole frame. Spacers are frames without a design, cut from the same material and put between the layers for depth. Holes go where every sheet has material, as far apart as there is room, with 1.5 mm of material round each; the tool says when there is room for fewer than asked, or for none.
+- **Numbers**: every sheet's number is scored where the next sheet (or spacer) covers it, so it does not show. The front sheet's would show, so it is a green guide that is not lasered. Numbers can also all be guides, or left out.
+- **Checks**: every sheet should be one piece. The tool counts the pieces that are not held by the frame (or, without a frame, that are loose) and says which layers they are in. Parts narrower than a width you set are marked in orange in the view from the front.
+- **Material**: pick a measured material, or type the thickness in. It sets the 3D view and the depth of the stack. Kerf is not allowed for: a tenth of a millimetre does not show in a stack.
+
+"Save" writes one file a layer, and one for a spacer with how many to cut, into a folder. All are on the same page, so the sheets lie on top of each other in xTool Studio. Red is cut and blue is scored.
+
 ## Stencil bridges
 
 Type lettering or open artwork (an SVG) and get a stencil: everything drawn is cut out of the sheet. A part of the sheet that the cut goes all the way around, such as the middle of an O, an A or a B, would fall out. The tool finds these islands and holds each with bridges, thin strips left standing across the cut.
@@ -426,6 +439,7 @@ src/renderer/src/core      calculations, no interface code
   preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
   patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
   genart/                  single generated pieces: mandalas, spirograph curves, mazes, Celtic knots, and the outputs they share
+  layered/                 a design split into stacked sheets: frames, alignment holes, spacers, hidden numbers
   placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
   quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
@@ -439,6 +453,7 @@ src/renderer/src/tools     one folder per tool
   generated-art/           mandalas, spirographs, mazes and knots
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
+  layered-art/             layered art and its 3D stack
   stencil-maker/           stencils with bridges for the islands
   monogram-maker/          monograms from initials or a name
   tag-maker/               signs, tags and patches from a list

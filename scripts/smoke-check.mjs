@@ -1020,6 +1020,59 @@ try {
   )
   await shot('tool-art')
 
+  // Layered art: the mountain scene becomes five sheets in a frame, seen in 3D, with numbers hidden under the next sheet,
+  // spacers and open sheets; the flower is lined up on two pins. Every sheet is saved as a file of its own.
+  const layeredMade = await evaluate(`(async () => {
+    const save = () => document.querySelector('section[data-section="layered-art.save"]').textContent
+    const stat = () => [...document.querySelectorAll('section[data-section="layered-art.save"] .tabular')].map((e) => e.textContent).join(' ')
+    ${TOOL('Layers')}
+    ${WAIT(500)}
+    document.querySelector('button[data-sample="mountains"]').click()
+    ${UNTIL(`document.querySelector('[data-sheets]')`)}
+    ${WAIT(500)}
+    const sheets = document.querySelector('[data-sheets]').getAttribute('data-sheets')
+    const five = stat().startsWith('5 layers') && !save().includes('more than one piece')
+    ${CHOOSE('Show', 'layer:2')}
+    ${WAIT(400)}
+    const file = document.querySelector('svg[aria-label="The file for layer 2"]')
+    const marked = !!file?.querySelector('#cut path[stroke="#ff0000"]') && !!file?.querySelector('#score path[stroke="#0000ff"]')
+    ${ENTER('Spacers', 1)}
+    ${WAIT(300)}
+    ${RADIO('Under the parts in front', 'Open')}.click()
+    ${WAIT(800)}
+    const spaced = stat().startsWith('5 layers, 4 spacers') && save().includes('not held by the frame') && !!document.querySelector('select[aria-label="Show"] option[value="spacer"]')
+    ${RADIO('Under the parts in front', 'Solid')}.click()
+    ${ENTER('Spacers', 0)}
+    ${WAIT(500)}
+    ${BUTTON('Save 5 files…')}.click()
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('section[data-section="layered-art.save"] [role="status"]')?.textContent ?? ''
+    }
+    document.querySelector('button[data-sample="flower"]').click()
+    ${WAIT(800)}
+    ${CHOOSE('Show', 'layer:3')}
+    ${WAIT(400)}
+    const top = document.querySelector('svg[aria-label="The file for layer 3"] #cut path')?.getAttribute('d') ?? ''
+    const pinned = stat().startsWith('3 layers') && (top.match(/M/g) ?? []).length === 3 && !save().includes('No place')
+    ${CHOOSE('Show', 'stack')}
+    ${WAIT(1500)}
+    return [sheets, five, marked, spaced, status.startsWith('Saved 5 files in '), pinned].join('|')
+  })()`)
+  const layerFiles = readdirSync(exportDir).filter((f) => f.startsWith('sample-mountains layer ')).sort()
+  const layerTexts = layerFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'layered art splits a design into numbered sheets in a frame or on pins, and saves one file a sheet',
+    layeredMade === '5|true|true|true|true|true' &&
+      layerFiles.length === 5 &&
+      layerTexts.every((t) => t.includes('id="cut"') && t.includes('#ff0000')) &&
+      layerTexts.slice(0, 4).every((t) => t.includes('id="score"')) &&
+      layerTexts[4].includes('id="guide"'),
+    `${layeredMade}; ${layerFiles.join(', ')}`
+  )
+  await shot('tool-layers')
+
   // Photo prep: a photo becomes dots, is cropped with the mouse, is saved as a PNG for flat work,
   // and goes to the tumbler tool, which makes the dots itself after warping the photo.
   const PHOTO_BUSY = `(document.querySelector('[data-photo-size]')?.textContent ?? 'working').includes('working')`
