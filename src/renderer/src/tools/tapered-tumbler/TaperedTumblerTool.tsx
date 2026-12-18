@@ -9,6 +9,7 @@ import { ProofPanel } from './panels/ProofPanel'
 import { RotaryPanel } from './panels/RotaryPanel'
 import { TemplatePanel } from './panels/TemplatePanel'
 import { TumblerPanel } from './panels/TumblerPanel'
+import { ZonesPanel } from './panels/ZonesPanel'
 import { PipelineProvider, usePipeline } from './pipeline'
 import { Preview2D } from './preview/Preview2D'
 import { Preview3D } from './preview/Preview3D'
@@ -21,6 +22,9 @@ function SetupPanel(): ReactNode {
     <ToolPanel side="left" label="Tumbler, design and rotary">
       <PanelSection id="tapered-tumbler.tumbler" title="Tumbler" problem={errorStep === 'tumbler'}>
         <TumblerPanel />
+      </PanelSection>
+      <PanelSection id="tapered-tumbler.zones" title="Keep-out zones" defaultOpen={false}>
+        <ZonesPanel />
       </PanelSection>
       <PanelSection id="tapered-tumbler.design" title="Design" problem={errorStep === 'design'}>
         <DesignPanel />

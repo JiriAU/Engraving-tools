@@ -19,8 +19,10 @@ export function Group(props: { title: string; children: ReactNode }): ReactNode 
 
 /** Things about the current job that work but deserve a look. */
 export function LayoutWarnings(): ReactNode {
-  const { layout } = usePipeline()
-  return layout?.warnings.map((w) => (
+  const { layout, zoneHits } = usePipeline()
+  if (!layout) return null
+  const inZones = layout.zones.filter((_, i) => zoneHits[i]).map((z) => `The artwork runs into “${z.name}”, which it must stay out of.`)
+  return [...layout.warnings, ...inZones].map((w) => (
     <Note key={w} tone="warn">
       {w}
     </Note>

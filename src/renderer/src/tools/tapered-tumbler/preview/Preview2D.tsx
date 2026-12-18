@@ -9,6 +9,7 @@ import { IDENTITY, type Matrix, applyMatrix, translate } from '../../../core/svg
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { useUnits } from '../units'
+import { ZONE_COLOR } from './tumblerGeometry'
 
 interface View {
   x: number
@@ -34,7 +35,7 @@ function hairline(viewWidth: number): number {
  * Wheel zooms, drag pans, double-click resets.
  */
 export function Preview2D(): ReactNode {
-  const { layout, placed, placedSize, warped, rasterBusy, error } = usePipeline()
+  const { layout, placed, placedSize, warped, rasterBusy, error, zoneHits } = usePipeline()
   const showFrame = useSettings((s) => s.view.showFrame)
   const u = useUnits()
   const svgRef = useRef<SVGSVGElement>(null)
@@ -90,6 +91,27 @@ export function Preview2D(): ReactNode {
     () => (warped && scene ? serializeGroupContent(warped, scene.toRight, { minStroke, decimals: 3 }) : ''),
     [warped, scene, minStroke]
   )
+
+  // the keep-out zones, as far as they lie in the laser file
+  const zones = useMemo(() => {
+    if (!layout || !scene) return []
+    const top = layout.bounds.vMin
+    const bottom = layout.bounds.vMax
+    return layout.zones.flatMap((z, i) => {
+      const rings = z.rings
+        .filter((ring) => Math.max(...ring.map((p) => p.y)) > top && Math.min(...ring.map((p) => p.y)) < bottom)
+        // a zone may start above the file or end below it
+        .map((ring) => ring.map((p) => applyMatrix(scene.toRight, { x: p.x, y: Math.min(bottom, Math.max(top, p.y)) })))
+      if (rings.length === 0) return []
+      const d = rings.map((ring) => `${ring.map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join('')}Z`).join('')
+      // the name stands at the top of each piece
+      const labels = rings.map((ring) => ({
+        x: (Math.min(...ring.map((p) => p.x)) + Math.max(...ring.map((p) => p.x))) / 2,
+        y: Math.min(...ring.map((p) => p.y))
+      }))
+      return [{ name: z.name, hit: zoneHits[i] === true, d, labels }]
+    })
+  }, [layout, scene, zoneHits])
 
   if (!layout || !scene) {
     return (
@@ -175,6 +197,16 @@ export function Preview2D(): ReactNode {
           <path d={scene.outlineD} fill={PAPER} />
         )}
         <g dangerouslySetInnerHTML={{ __html: outputMarkup }} />
+        {zones.map((z, i) => (
+          <g key={i} data-zone={z.name} data-hit={z.hit}>
+            <path d={z.d} fill={ZONE_COLOR} fillOpacity={z.hit ? 0.55 : 0.28} stroke={ZONE_COLOR} strokeWidth={minStroke * 1.4} />
+            {z.labels.map((p, k) => (
+              <text key={k} x={p.x} y={p.y + label * 0.85} fontSize={label * 0.7} fill={ZONE_COLOR} textAnchor="middle" fontWeight={600}>
+                {z.name}
+              </text>
+            ))}
+          </g>
+        ))}
         {showFrame && <path d={scene.outlineD} {...guide} strokeDasharray={dash} />}
         {scene.seam && (
           <rect x={scene.seam.x} y={scene.seam.y} width={scene.seam.w} height={scene.seam.h} {...guide} opacity={0.8} />

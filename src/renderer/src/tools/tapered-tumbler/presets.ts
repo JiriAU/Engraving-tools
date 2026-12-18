@@ -46,7 +46,7 @@ export const usePresets = create<PresetStore>((set, get) => ({
     const clean = name.trim()
     if (!clean) return
     const existing = get().presets.find((p) => p.name.toLowerCase() === clean.toLowerCase())
-    const copy: ProfileState = { ...profile, rows: profile.rows.map((r) => ({ ...r })) }
+    const copy: ProfileState = { ...profile, rows: profile.rows.map((r) => ({ ...r })), zones: profile.zones.map((z) => ({ ...z })) }
     const presets = existing
       ? get().presets.map((p) => (p.id === existing.id ? { ...p, name: clean, profile: copy } : p))
       : [...get().presets, { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, name: clean, profile: copy }]

@@ -158,6 +158,8 @@ const closedWithin = (ms) => Promise.race([exited.then(() => true), new Promise(
 
 // Pieces of page script shared by the checks.
 const WAIT = (ms) => `await new Promise((r) => setTimeout(r, ${ms}))`
+// Wait in a page script until something is so, for fifteen seconds at most.
+const UNTIL = (test) => `for (let i = 0; i < 60 && !(${test}); i++) { ${WAIT(250)} }`
 // (Array.from and not [...]: a line that starts with a bracket continues the line before it.)
 const RADIO = (group, label) =>
   `Array.from(document.querySelectorAll('[role="radiogroup"][aria-label=${JSON.stringify(group)}] button')).find((b) => b.textContent === ${JSON.stringify(label)})`
@@ -206,7 +208,7 @@ try {
   const menus = await evaluate(`[...document.querySelectorAll('[role="menubar"] [data-menu]')].map((b) => b.textContent).join(',')`)
   check('menu bar rendered', menus === 'File,View,Help', menus)
   const layout = await evaluate(`${PANELS} + ' | ' + [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section.split('.')[1]).join(',')`)
-  check('side panels rendered', layout === 'left:true right:true | tumbler,design,rotary,artwork,names,template,export,proof', layout)
+  check('side panels rendered', layout === 'left:true right:true | tumbler,zones,design,rotary,artwork,names,template,export,proof', layout)
   check('flat preview drawn', await evaluate(`!!document.querySelector('svg[role="img"] path')`))
 
   const bridge = await evaluate('window.desktop ? Object.keys(window.desktop).sort().join(",") : ""')
@@ -397,6 +399,37 @@ try {
     return listed + ':' + (groups >= 1) + ':' + (paths >= 3 * groups)
   })()`)
   check('pattern repeats the test shape when nothing is loaded', motif === '1:true:true', motif)
+
+  // Keep-out zones: a handle at the back takes shapes out of the pattern and is marked in the
+  // picture of the file, in two pieces because the file is cut there. Taking it away again
+  // brings the shapes back, and leaves the tumbler as the next run expects it.
+  const READOUT = (label) =>
+    `([...document.querySelectorAll('div, span')].find((e) => e.children.length === 0 && e.textContent === ${JSON.stringify(label)})?.nextElementSibling?.textContent ?? '')`
+  const zoned = await evaluate(`(async () => {
+    const before = ${READOUT('Shapes on the tumbler')}
+    const heading = document.querySelector('section[data-section="tapered-tumbler.zones"] button[aria-expanded]')
+    if (heading.getAttribute('aria-expanded') !== 'true') heading.click()
+    ${WAIT(200)}
+    ${BUTTON('Handle')}.click()
+    ${UNTIL(`document.querySelector('svg[role="img"] g[data-zone]') && ${READOUT('Left out at a keep-out zone')} !== ''`)}
+    const marks = [...document.querySelectorAll('svg[role="img"] g[data-zone]')].map((g) => g.dataset.zone + ' in ' + (g.querySelector('path').getAttribute('d').split('Z').length - 1))
+    return [before, ${READOUT('Shapes on the tumbler')}, ${READOUT('Left out at a keep-out zone')}, marks.join(',')].join('|')
+  })()`)
+  await shot('4b-pattern-zone')
+  const unzoned = await evaluate(`(async () => {
+    document.querySelector('button[aria-label="Remove Handle"]').click()
+    ${UNTIL(`!document.querySelector('svg[role="img"] g[data-zone]')`)}
+    ${WAIT(400)}
+    const heading = document.querySelector('section[data-section="tapered-tumbler.zones"] button[aria-expanded]')
+    heading.click()
+    return ${READOUT('Shapes on the tumbler')} + '|' + ${READOUT('Left out at a keep-out zone')} + '|' + document.querySelectorAll('[data-zone-card]').length
+  })()`)
+  const [shapesBefore, shapesWith, shapesOut, zoneMarks] = zoned.split('|')
+  check(
+    'a keep-out zone takes shapes out of the pattern and is marked in the picture',
+    +shapesOut > 0 && +shapesWith < +shapesBefore && zoneMarks === 'Handle in 2' && unzoned === `${shapesBefore}||0`,
+    `${zoned} then ${unzoned}`
+  )
 
   const patternCanvas = await evaluate(`(async () => {
     ${RADIO('Preview', 'On tumbler')}.click()
@@ -812,7 +845,6 @@ try {
     for (let p = 0; p < d.length; p += 4) seen.add((d[p] << 16) | (d[p + 1] << 8) | d[p + 2])
     return seen.size
   })()`
-  const UNTIL = (test) => `for (let i = 0; i < 60 && !(${test}); i++) { ${WAIT(250)} }`
   const photoDots = await evaluate(`(async () => {
     ${TOOL('Photo')}
     ${WAIT(500)}

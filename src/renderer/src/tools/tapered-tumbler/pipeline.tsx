@@ -8,6 +8,8 @@ import { type ReactNode, createContext, useContext, useDeferredValue, useEffect,
 import { type Layout, type LayoutInput, computeLayout } from '../../core/geometry/layout'
 import { type PatternShape, shapeSize } from '../../core/geometry/pattern'
 import { buildProfile } from '../../core/geometry/profile'
+import type { Pt } from '../../core/bezier/cubic'
+import { artworkOnZones, frameThrough } from '../../core/shape/keepOut'
 import { collectImages, placeDocument, replaceImages, warpGroup } from '../../core/svg/document'
 import { type PendingImage, shapeStrip, warpPattern } from '../../core/svg/patternWarp'
 import { orient } from '../../core/svg/serialize'
@@ -54,6 +56,8 @@ export interface Pipeline {
   /** the artwork alone, warped, without the name that changes from file to file */
   fixedWarped: FlatGroup | null
   names: NamesState
+  /** for every keep-out zone of the layout, whether the artwork runs into it */
+  zoneHits: boolean[]
 }
 
 /** Names in bulk: what the list and the font come to for the current job. */
@@ -94,7 +98,8 @@ const EMPTY: Pipeline = {
   rasterBusy: false,
   diagnostics: [],
   fixedWarped: null,
-  names: NO_NAMES
+  names: NO_NAMES,
+  zoneHits: []
 }
 
 const Context = createContext<Pipeline>(EMPTY)
@@ -284,6 +289,24 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
     }
   }, [fixed, base.layout, base.input])
 
+  // Whether the artwork runs into a keep-out zone. A pattern keeps its shapes out of them when it is laid out.
+  const zoneHits = useMemo(() => {
+    const layout = base.layout
+    if (!layout || !vector || layout.zones.length === 0) return []
+    if (layout.pattern) return layout.zones.map(() => false)
+    // a picture is warped later; until then its frame is walked through the same map
+    const maps = new Map(vector.pending.map((p) => [p.node, p.map]))
+    const outlineOf = (image: FlatImage): Pt[] | null => {
+      const map = maps.get(image)
+      if (!map) return null
+      return frameThrough(image, (x, y) => {
+        const o = map.eval(x, y)
+        return { x: o.u, y: o.v }
+      })
+    }
+    return artworkOnZones(vector.warped, layout.zones.map((z) => z.rings), outlineOf)
+  }, [base.layout, vector])
+
   const value = useMemo<Pipeline>(() => {
     const usingTestPattern = items.length === 0 && !namesOn
     if (!base.layout || !vector || !fixed) {
@@ -310,9 +333,10 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       rasterBusy,
       diagnostics: base.layout.pattern ? mergeDiagnostics(items) : (artwork?.doc.diagnostics ?? []),
       fixedWarped: fixed.warped,
-      names
+      names,
+      zoneHits
     }
-  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names])
+  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names, zoneHits])
 
   return <Context.Provider value={value}>{props.children}</Context.Provider>
 }

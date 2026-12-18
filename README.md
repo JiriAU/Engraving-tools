@@ -55,6 +55,7 @@ The preview is in the middle. The left panel holds what is set up, the right pan
 Left panel:
 
 - **Tumbler**: enter rim diameter, base diameter and height, or build the shape from sections (for example a straight body with a tapered base). Save shapes you reuse as presets.
+- **Keep-out zones** (folded away at first): the parts of the tumbler that artwork must stay out of, such as a handle. See "Keep-out zones" below.
 - **Design**: pick one of three modes.
   - **Logo**: a graphic at a given size and distance from the rim. Its shape is kept exact.
   - **Pattern wrap**: one shape or several, repeated over the tumbler. Every copy is corrected on its own, so it keeps its true size and shape wherever it sits. See below.
@@ -93,6 +94,19 @@ Without artwork the app shows a test grid, or for a pattern a test shape. Engrav
 The envelope frame, under "Distort it in Illustrator instead" at the end of Export, is the distorted outline for Illustrator's Object > Envelope Distort > Make with Top Object, for when you would rather distort there.
 
 The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. They are saved with the project. Images keep their own colours.
+
+### Keep-out zones
+
+A handle, a maker's logo plate, a weld seam: parts of the tumbler nothing should be engraved on. Each is a zone under "Keep-out zones" in the left panel. "Handle", "Logo plate" and "Weld seam" add one with sizes to start from.
+
+- **Where it is**: the middle of the zone in degrees from the front (to the right is positive, 180° is the back), its width measured around the tumbler, how far below the rim it starts and how far down it runs. The width is a length, so on a tapered tumbler the zone takes up more of the turn where the tumbler is narrower.
+- **In the previews**: zones are marked in red on the tumbler, and in the picture of the laser file where they lie in it. They are never in the saved file, and never in a proof picture.
+- **Pattern wrap**: a shape whose place is in a zone is left out, and the Design section says how many were. A shape that the random settings would push into a zone gets less of them. With "Keep shapes apart" on, and always for Scatter, the shapes keep the minimum gap from a zone too; Scatter still finds room for the number asked for where it can.
+- **Logo and Continuous wrap**: nothing is cut away. The app warns when the artwork runs into a zone, and names it. A picture counts by its whole frame.
+- **A handle and the turn**: something that sticks out stops the tumbler turning all the way on the rotary. Give the turn the handle allows, and the app warns when the design needs more. The turn a design needs is its width in the file; for a pattern, from its first shape to its last.
+- **Saved with the tumbler**: zones are part of the tumbler, so a preset saves them, and so does the project.
+
+Zones are rectangles on the surface. A zone of another shape is covered by a rectangle around it, or by two.
 
 ### Names in bulk
 
@@ -265,11 +279,11 @@ The kerf tool can tie a material's kerf to a cut entry in the log.
 src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files
 src/shared                 the bridge between the two, as types
 src/renderer/src/core      calculations, no interface code
-  geometry/                tumbler profile, machine model, the four mappings, pattern layouts
+  geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
-  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils
+  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils, artwork on a keep-out zone
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
   monogram/                circle, interlocking and split monograms, and frames for them
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs

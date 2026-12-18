@@ -8,6 +8,7 @@
  */
 
 import { base64ToBytes, bytesToBase64 } from '../../core/base64'
+import { readZones } from '../../core/geometry/zones'
 import { DEFAULTS, type Settings } from './settings'
 import { SETTINGS_VERSION, migrateSettings } from './settingsMigration'
 
@@ -126,7 +127,9 @@ function isNumber(v: unknown): v is number {
  */
 function conform<T>(fallback: T, value: unknown, path: string): T {
   if (Array.isArray(fallback)) {
-    // the only list is the rows of a tumbler made of sections
+    // the keep-out zones of the tumbler: what is not a zone is dropped
+    if (path === 'profile.zones') return readZones(value) as T
+    // the other list is the rows of a tumbler made of sections
     if (!Array.isArray(value)) return structuredClone(fallback)
     const rows = value.filter((r): r is { dist: number; d: number } => isRecord(r) && isNumber(r.dist) && isNumber(r.d))
     // a shape needs two rows at least

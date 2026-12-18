@@ -18,6 +18,11 @@
  * fit with the gap, and a copy whose random changes would bring it too close
  * to a neighbour gets less of them, down to none: at its own place, at the
  * common rotation and no larger than drawn, it always fits.
+ *
+ * Keep-out zones of the tumbler (a handle, a logo plate) are things no copy
+ * may lie on. A copy that would is first given less of its random changes,
+ * like one too close to a neighbour, and left out when its own place is in
+ * the zone. Scatter looks for places away from them.
  */
 
 import { hash01 } from '../random'
@@ -117,6 +122,8 @@ export interface PatternResult {
   limited: { columns?: number; rows?: number; count?: number } | null
   /** shapes that got less of their random changes, to keep the gap */
   heldBack: number
+  /** shapes left out because their place is in a keep-out zone */
+  blocked: number
 }
 
 export const MAX_COPIES = 2000
@@ -200,8 +207,20 @@ interface Scene {
   full: boolean
   /** distance the shapes keep from each other, mm */
   gap: number
+  /** keep-out zones, as rectangles on the surface that no shape may lie on */
+  blocks: PatternCopy[]
+  /** distance the shapes keep from the zones: the gap when they are kept apart, otherwise none */
+  blockGap: number
   /** set when a shape turns out wider than the covered part */
   tooWide: boolean
+}
+
+/** Whether a copy lies on a keep-out zone, or closer to one than the shapes are kept from them. */
+function inZone(scene: Scene, copy: PatternCopy): boolean {
+  for (const block of scene.blocks) {
+    if (separation(copy, block, scene.blockGap) < scene.blockGap - TOLERANCE) return true
+  }
+  return false
 }
 
 function isSkipped(scene: Scene, slot: number): boolean {
@@ -634,10 +653,12 @@ function eachNearPair(scene: Scene, copies: PatternCopy[], reach: number, visit:
  * turns of a spiral can be: going through the places in order, a copy too
  * close to one already kept is left out.
  */
-function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced: number; heldBack: number } {
+function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced: number; heldBack: number; blocked: number } {
   const slots = places.filter((slot) => !isSkipped(scene, slot.slot))
   const asked = slots.map((slot) => dress(scene, slot, true))
-  if (!scene.input.keepApart || asked.length < 2) return { copies: asked, unplaced: 0, heldBack: 0 }
+  const apart = scene.input.keepApart && asked.length >= 2
+  const zones = scene.blocks.length > 0
+  if (!apart && !zones) return { copies: asked, unplaced: 0, heldBack: 0, blocked: 0 }
 
   const copies = asked.slice()
   const n = copies.length
@@ -651,14 +672,24 @@ function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced
   for (;;) {
     const step = new Uint8Array(n)
     let any = false
-    eachNearPair(scene, copies, reach, (i, j) => {
-      // only a copy that has changed can have come too close to another
-      if (!changed[i] && !changed[j]) return
-      if ((level[i] === last && level[j] === last) || !tooClose(i, j)) return
-      if (level[i] < last) step[i] = 1
-      if (level[j] < last) step[j] = 1
-      any = true
-    })
+    if (apart) {
+      eachNearPair(scene, copies, reach, (i, j) => {
+        // only a copy that has changed can have come too close to another
+        if (!changed[i] && !changed[j]) return
+        if ((level[i] === last && level[j] === last) || !tooClose(i, j)) return
+        if (level[i] < last) step[i] = 1
+        if (level[j] < last) step[j] = 1
+        any = true
+      })
+    }
+    if (zones) {
+      // the zones stay where they are, so only a copy that has changed is looked at again
+      for (let i = 0; i < n; i++) {
+        if (!changed[i] || step[i] || level[i] === last || !inZone(scene, copies[i])) continue
+        step[i] = 1
+        any = true
+      }
+    }
     if (!any) break
     for (let i = 0; i < n; i++) {
       if (!step[i]) continue
@@ -668,17 +699,29 @@ function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced
     changed = step
   }
 
-  const against: number[][] = copies.map(() => [])
-  eachNearPair(scene, copies, reach, (i, j) => {
-    if (!tooClose(i, j)) return
-    against[i].push(j)
-    against[j].push(i)
-  })
+  // A copy still on a zone has its own place there, and is left out before the others are looked at.
   const gone = new Uint8Array(n)
+  let blocked = 0
+  if (zones) {
+    for (let i = 0; i < n; i++) {
+      if (!inZone(scene, copies[i])) continue
+      gone[i] = 1
+      blocked++
+    }
+  }
+  const against: number[][] = copies.map(() => [])
+  if (apart) {
+    eachNearPair(scene, copies, reach, (i, j) => {
+      if (gone[i] || gone[j] || !tooClose(i, j)) return
+      against[i].push(j)
+      against[j].push(i)
+    })
+  }
   let unplaced = 0
   let heldBack = 0
   const kept: PatternCopy[] = []
   for (let i = 0; i < n; i++) {
+    if (gone[i]) continue
     if (against[i].some((j) => j < i && !gone[j])) {
       gone[i] = 1
       unplaced++
@@ -690,7 +733,7 @@ function settle(scene: Scene, places: Slot[]): { copies: PatternCopy[]; unplaced
     // a copy with nothing random to give up was not held back
     if (c.phi !== a.phi || c.s !== a.s || c.rotation !== a.rotation || c.width !== a.width) heldBack++
   }
-  return { copies: kept, unplaced, heldBack }
+  return { copies: kept, unplaced, heldBack, blocked }
 }
 
 /** A prime that does not divide n, for visiting n places in a scrambled order. */
@@ -779,6 +822,8 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
       candidate.width = probe.width * scale
       candidate.height = probe.height * scale
       const r = Math.hypot(candidate.width, candidate.height) / 2
+      // never on a keep-out zone, nor closer to one than to another shape
+      for (const block of scene.blocks) if (separation(candidate, block, minGap) < minGap - TOLERANCE) return
       let score = reach
       const test = (j: number): boolean => {
         const other = placed[j]
@@ -821,7 +866,8 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
         }
       }
       consider(hash01(seed, id, CH.candidate + 9), s)
-      if (placed.length === 0) break
+      // the first shape has no neighbours to keep away from: any free place will do
+      if (placed.length === 0 && found) break
       if (c % ROUND === ROUND - 1 && found) break
     }
 
@@ -858,7 +904,11 @@ function scatter(scene: Scene): { copies: PatternCopy[]; requested: number; unpl
   return { copies: placed, requested: count, unplaced, tooTall }
 }
 
-export function generatePattern(profile: ProfileModel, sTop: number, sBottom: number, input: PatternInput): PatternResult {
+/**
+ * `blocks` are the tumbler's keep-out zones as rectangles on the surface (see zoneBlocks):
+ * no copy lies on one.
+ */
+export function generatePattern(profile: ProfileModel, sTop: number, sBottom: number, input: PatternInput, blocks: PatternCopy[] = []): PatternResult {
   if (!(input.size > 0)) throw new Error('The shape size must be greater than zero.')
   const L = profile.length
   const range = diameterRange(profile, clamp(sTop, 0, L), clamp(sBottom, 0, L))
@@ -874,8 +924,11 @@ export function generatePattern(profile: ProfileModel, sTop: number, sBottom: nu
     arc: covered.angle,
     full: covered.full,
     gap: Math.max(0, Number.isFinite(input.minGap) ? input.minGap : 0),
+    blocks,
+    blockGap: 0,
     tooWide: false
   }
+  scene.blockGap = input.keepApart || input.layout === 'scatter' ? scene.gap : 0
 
   if (input.layout === 'scatter') {
     const r = scatter(scene)
@@ -887,7 +940,8 @@ export function generatePattern(profile: ProfileModel, sTop: number, sBottom: nu
       tooTall: r.tooTall,
       tooWide: scene.tooWide,
       limited: null,
-      heldBack: 0
+      heldBack: 0,
+      blocked: 0
     }
   }
 
@@ -901,6 +955,7 @@ export function generatePattern(profile: ProfileModel, sTop: number, sBottom: nu
     tooTall: made.tooTall,
     tooWide: scene.tooWide,
     limited: made.limited,
-    heldBack: settled.heldBack
+    heldBack: settled.heldBack,
+    blocked: settled.blocked
   }
 }

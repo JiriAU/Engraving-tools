@@ -1,5 +1,6 @@
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { readZones } from '../../../core/geometry/zones'
 import { Button, Field, Note, NumberInput, Readout, Segmented, Select, TextInput } from '../../../ui/controls'
 import { usePipeline } from '../pipeline'
 import { usePresets } from '../presets'
@@ -51,7 +52,8 @@ function Presets(): ReactNode {
         onChange={(id) => {
           setSelected(id)
           const p = presets.find((x) => x.id === id)
-          if (p) patchProfile({ ...p.profile, rows: p.profile.rows.map((r) => ({ ...r })) })
+          // a tumbler saved before there were keep-out zones has none
+          if (p) patchProfile({ ...p.profile, rows: p.profile.rows.map((r) => ({ ...r })), zones: readZones(p.profile.zones) })
         }}
         options={[
           { value: '', label: presets.length > 0 ? 'Saved tumblers…' : 'No saved tumblers yet' },

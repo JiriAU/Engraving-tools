@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Layout } from '../../../core/geometry/layout'
 import { travelAt, travelInSection } from '../../../core/geometry/machine'
 import { type ProfileModel, diameterInSection, zInSection } from '../../../core/geometry/profile'
+import { zoneRings } from '../../../core/geometry/zones'
 import { serializeGroupContent } from '../../../core/svg/serialize'
 import { type Matrix, translate } from '../../../core/svg/transform'
 import type { FlatGroup } from '../../../core/svg/types'
@@ -206,7 +207,7 @@ export function buildTumblerBodyGeometry(profile: ProfileModel): THREE.BufferGeo
  * past one turn is repeated a turn to each side, as it would overlap itself.
  * Output that is already cut at the seam needs no repeats.
  */
-export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: string, repeat = true): string {
+export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: string, repeat = true, overlay = ''): string {
   const width = frame.turn
   const height = frame.vMax - frame.vMin
   const body = (dx: number): string => {
@@ -215,6 +216,32 @@ export function buildTextureSvg(group: FlatGroup, frame: TextureFrame, color: st
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `${body(0)}${repeat ? body(-width) + body(width) : ''}</svg>`
+    `${body(0)}${repeat ? body(-width) + body(width) : ''}${overlay}</svg>`
   )
+}
+
+/** The colour keep-out zones are marked in, in both previews. */
+export const ZONE_COLOR = '#e5484d'
+
+/**
+ * The tumbler's keep-out zones as patches for the texture: where they are on the
+ * tumbler itself, whatever the laser file is scaled to. Each is drawn a turn to
+ * either side as well, so one across the back shows at both ends of the texture,
+ * which meet there, without a line where they do.
+ */
+export function zoneOverlay(layout: Layout, frame: TextureFrame): string {
+  const { profile, tilt } = layout
+  const origin = travelAt(profile, layout.sTop, tilt)
+  const half = frame.turn / 2
+  const paths: string[] = []
+  for (const placed of layout.zones) {
+    const rings = zoneRings(profile, placed.zone, { perRadian: layout.dRef / 2, turn: frame.turn, tilt, origin, within: null })
+    for (const ring of rings) {
+      for (const shift of [-frame.turn, 0, frame.turn]) {
+        const d = ring.map((p, i) => `${i === 0 ? 'M' : 'L'}${(p.x + half + shift).toFixed(2)} ${(p.y - frame.vMin).toFixed(2)}`).join('')
+        paths.push(`<path d="${d}Z" fill="${ZONE_COLOR}" fill-opacity="0.5" stroke="${ZONE_COLOR}" stroke-width="0.6"/>`)
+      }
+    }
+  }
+  return paths.join('')
 }

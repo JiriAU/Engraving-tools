@@ -16,7 +16,7 @@ import type { FlatGroup } from '../../../core/svg/types'
 import { previewHref } from '../images'
 import { type Pipeline, usePipeline } from '../pipeline'
 import { useSettings } from '../store'
-import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame } from './tumblerGeometry'
+import { buildTextureSvg, buildTumblerBodyGeometry, buildTumblerGeometry, textureFrame, zoneOverlay } from './tumblerGeometry'
 
 /** The camera's angle of view from top to bottom, in degrees. */
 export const CAMERA_FOV = 32
@@ -124,6 +124,8 @@ export interface TextureSource {
   box: FitBox
   /** the engraved areas; drawn shapes take this colour, images keep their own */
   graphicColor: string
+  /** mark the tumbler's keep-out zones; they are a help while designing and no part of a proof */
+  zones: boolean
 }
 
 /** The texture of the tumbler: the machine canvas with the output drawn on it. Null while there is nothing to show. */
@@ -140,7 +142,8 @@ export function tumblerTexture(source: TextureSource): TumblerTexture | null {
   const frame = textureFrame(layout)
   // corrected output that was cut at the seam has nothing beyond one turn to repeat
   const repeat = !(source.corrected && layout.clip)
-  return { svg: buildTextureSvg(group, frame, source.graphicColor, repeat), aspect: (frame.vMax - frame.vMin) / frame.turn }
+  const overlay = source.zones ? zoneOverlay(layout, frame) : ''
+  return { svg: buildTextureSvg(group, frame, source.graphicColor, repeat, overlay), aspect: (frame.vMax - frame.vMin) / frame.turn }
 }
 
 /** The texture for the current job, made again when the job or the view settings change. */
@@ -150,7 +153,7 @@ export function useTumblerTexture(): TumblerTexture | null {
   const box = useSettings((s) => s.artworkBox)
   const graphicColor = useSettings((s) => s.view.graphicColor)
   return useMemo(
-    () => tumblerTexture({ job: { layout, placed, warped, shapeDocs }, corrected, box, graphicColor }),
+    () => tumblerTexture({ job: { layout, placed, warped, shapeDocs }, corrected, box, graphicColor, zones: true }),
     [layout, placed, warped, corrected, shapeDocs, box, graphicColor]
   )
 }

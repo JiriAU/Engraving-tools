@@ -88,7 +88,7 @@ export function ProofPanel(): ReactNode {
   const save = (): void => {
     // the tumbler as the preview draws it now, made when the button is pressed
     const { view: shown, artworkBox } = useSettings.getState()
-    const texture = tumblerTexture({ job: pipeline, corrected: shown.corrected, box: artworkBox, graphicColor: shown.graphicColor })
+    const texture = tumblerTexture({ job: pipeline, corrected: shown.corrected, box: artworkBox, graphicColor: shown.graphicColor, zones: false })
     if (!layout || !texture) return
     const source = { layout, texture, bodyColor: shown.bodyColor }
     const base = baseName(pipeline)

@@ -6,6 +6,7 @@
  * LayoutInput is plain data so it can be sent to a worker and rebuilt there.
  */
 
+import type { Pt } from '../bezier/cubic'
 import { type FocusInfo, bestTilt, focusInfo, travelAt } from './machine'
 import { createLevelMap } from './mappings/levelArc'
 import { type MapSpec, buildMapOn } from './mappings/offset'
@@ -28,6 +29,7 @@ import {
   diameterRange,
   integrateInvDiameter
 } from './profile'
+import { type Zone, turnNeeded, turnShortfalls, zoneBlocks, zoneName, zoneRings } from './zones'
 
 export type Variant = 'logo' | 'pattern' | 'continuous'
 
@@ -70,6 +72,21 @@ export interface LayoutInput {
     seamAdjust: number
   }
   machine: MachineInput
+  /** parts of the tumbler that artwork must stay out of */
+  zones?: Zone[]
+}
+
+/** A keep-out zone as it lies in the laser file. */
+export interface PlacedZone {
+  zone: Zone
+  /** its own name, or its place in the list */
+  name: string
+  /**
+   * Its outline in output space, cut to the width of the file: two rings when it lies across
+   * the seam of a wrap, none when it is elsewhere on the tumbler or not on it at all. It may
+   * still reach above or below the file.
+   */
+  rings: Pt[][]
 }
 
 /** One copy of a shape in a pattern, with the map that puts it in the laser file. */
@@ -97,6 +114,8 @@ export interface PatternLayout {
   limited: PatternResult['limited']
   /** shapes that got less of their random changes, to keep the gap */
   heldBack: number
+  /** shapes left out because their place is in a keep-out zone */
+  blocked: number
   /** shapes that overlap another one */
   overlaps: number
   /** shapes cut in two at the seam */
@@ -131,6 +150,10 @@ export interface Layout {
   clip: { uMin: number; uMax: number; vMin: number; vMax: number } | null
   /** the copies of a pattern; null for the other variants */
   pattern: PatternLayout | null
+  /** the tumbler's keep-out zones, where they lie in the laser file */
+  zones: PlacedZone[]
+  /** how far the tumbler has to turn for this design, in degrees */
+  turnNeeded: number
   /** output width of the artwork's top and bottom edges */
   frameTopWidth: number
   frameBottomWidth: number
@@ -225,6 +248,7 @@ function placeCopies(
       unplaced: made.unplaced,
       limited: made.limited,
       heldBack: made.heldBack,
+      blocked: made.blocked,
       overlaps: countOverlaps(kept),
       split,
       leftAtSeam,
@@ -315,7 +339,8 @@ export function computeLayout(input: LayoutInput): Layout {
       map = createLevelMap(ctx, width, height)
     }
   } else if (input.variant === 'pattern') {
-    const made = generatePattern(profile, sTop, sBottom, input.pattern)
+    const blocks = (input.zones ?? []).flatMap((zone) => zoneBlocks(profile, zone))
+    const made = generatePattern(profile, sTop, sBottom, input.pattern, blocks)
     const placed = placeCopies(profile, input, made, dRef, tilt, sTop)
     pattern = placed.layout
     // One shape of nominal size at the middle of the band stands for "the artwork".
@@ -396,6 +421,33 @@ export function computeLayout(input: LayoutInput): Layout {
     warnings.push('The output is wider than one full turn of the tumbler.')
   }
 
+  // 6. Keep-out zones, where they lie in the file, and whether a handle lets the tumbler turn far enough.
+  // Zones are placed as far as they lie in the file: for a wrap from seam to seam, for a logo across its width.
+  const zoneList = input.zones ?? []
+  const within = clip ? { uMin: clip.uMin, uMax: clip.uMax } : { uMin: bounds.uMin, uMax: bounds.uMax }
+  const zones: PlacedZone[] = zoneList.map((zone, index) => ({
+    zone,
+    name: zoneName(zone, index),
+    rings: zoneRings(profile, zone, { perRadian: turn / (2 * Math.PI), turn, tilt, origin: travelAt(profile, sTop, tilt), within })
+  }))
+  // What the laser has to reach is the artwork from end to end. For a pattern that is its shapes, not the whole band.
+  let reach = bounds.uMax - bounds.uMin
+  if (pattern) {
+    let lo = Infinity
+    let hi = -Infinity
+    for (const c of pattern.copies) {
+      lo = Math.min(lo, Math.max(c.bounds.uMin, bounds.uMin))
+      hi = Math.max(hi, Math.min(c.bounds.uMax, bounds.uMax))
+    }
+    reach = hi > lo ? hi - lo : 0
+  }
+  const needed = turnNeeded(reach, turn)
+  for (const short of turnShortfalls(zoneList, needed)) {
+    warnings.push(
+      `With “${zones[short.index].name}” in the way the tumbler turns ${Math.round(short.allowed)}°, and this design needs ${Math.round(needed)}°.`
+    )
+  }
+
   return {
     profile,
     variant: input.variant,
@@ -413,6 +465,8 @@ export function computeLayout(input: LayoutInput): Layout {
     bounds,
     clip,
     pattern,
+    zones,
+    turnNeeded: needed,
     frameTopWidth: Math.hypot(topR.u - topL.u, topR.v - topL.v),
     frameBottomWidth: Math.hypot(botR.u - botL.u, botR.v - botL.v),
     sizeMin,

@@ -2,6 +2,7 @@
 
 import type { LayoutInput, MachineInput, Variant } from '../../core/geometry/layout'
 import type { PatternInput } from '../../core/geometry/pattern'
+import type { Zone } from '../../core/geometry/zones'
 import type { ErrorLevel } from '../../core/qr/encode'
 import type { DitherKind } from '../../core/raster/dither'
 import type { QrEngrave } from '../../core/qr/outline'
@@ -21,6 +22,8 @@ export interface ProfileState {
   /** sections mode: distance from the rim and diameter at each change of shape */
   rows: { dist: number; d: number }[]
   rowsKind: HeightKind
+  /** parts of the tumbler that artwork must stay out of: a handle, a logo plate, a weld seam */
+  zones: Zone[]
 }
 
 /** The pattern settings that are saved. The shapes themselves come from the loaded artwork. */
@@ -114,7 +117,8 @@ export const DEFAULTS: Settings = {
       { dist: 110, d: 89 },
       { dist: 175, d: 70 }
     ],
-    rowsKind: 'vertical'
+    rowsKind: 'vertical',
+    zones: []
   },
   variant: 'logo',
   logo: { width: 60, height: 60, top: 40, mapping: 'level', lockAspect: true },

@@ -278,6 +278,7 @@ export function PatternControls(): ReactNode {
                 title="These shapes move, turn or grow less than the random settings ask for, because a neighbour is in the way."
               />
             )}
+            {pattern.blocked > 0 && <Readout label="Left out at a keep-out zone" value={String(pattern.blocked)} />}
             {pattern.unplaced > 0 && <Readout label="Left out, no room" value={String(pattern.unplaced)} />}
           </div>
         </>

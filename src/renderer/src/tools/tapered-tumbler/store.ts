@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { LayoutInput, MachineInput } from '../../core/geometry/layout'
 import type { PatternShape } from '../../core/geometry/pattern'
 import { type ProfilePoint, coneProfile, pointsFromSlant } from '../../core/geometry/profile'
+import { readZones } from '../../core/geometry/zones'
 import { DEFAULTS, type PatternSettings, type ProfileState, type Settings } from './settings'
 import { SETTINGS_VERSION, migrateSettings } from './settingsMigration'
 
@@ -66,7 +67,7 @@ export const useSettings = create<Settings & Actions>()(
         return {
           ...current,
           ...s,
-          profile: { ...current.profile, ...s.profile },
+          profile: { ...current.profile, ...s.profile, zones: readZones(s.profile?.zones) },
           logo: { ...current.logo, ...s.logo },
           pattern: { ...current.pattern, ...s.pattern, random: { ...current.pattern.random, ...s.pattern?.random } },
           continuous: { ...current.continuous, ...s.continuous },
@@ -97,6 +98,7 @@ export function toLayoutInput(s: Settings, shapes: PatternShape[] = []): LayoutI
     logo: { width: s.logo.width, height: s.logo.height, top: s.logo.top, mapping: s.logo.mapping },
     pattern: { ...s.pattern, shapes },
     continuous: s.continuous,
-    machine: s.machine
+    machine: s.machine,
+    zones: s.profile.zones
   }
 }
