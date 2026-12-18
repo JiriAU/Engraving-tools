@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The second measures the kerf of a material. The third is a log of settings that worked.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The others lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
 
 ## Run it
 
@@ -91,6 +91,18 @@ The envelope frame, under "Distort it in Illustrator instead" at the end of Expo
 
 The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. They are saved with the project. Images keep their own colours.
 
+## Jig layout
+
+For flat items made in batches, such as coasters, tags and keyrings. Give the bed size and the item (a circle, a rectangle or a drawn SVG outline), and the tool fits a grid of pockets on the bed. The bed defaults to the xTool S1's working area: 498 × 319 mm with the 40 W module, 498 × 330 mm with the 20 W module (from xTool's S1 user guide).
+
+It saves three files, each the size of the bed:
+
+- **Jig and positions in one file**: red pockets to cut, green outlines that mark where each item lies. Cut the pockets, then place the designs on the green outlines in xTool Studio and set the green layer to be ignored. xTool Studio puts each colour on its own layer.
+- **The jig only**: the pockets, with their numbers scored between them.
+- **The artwork template**: the bed with every position marked, for drawing the artwork in a drawing program.
+
+Pockets are drawn larger than the item by the clearance. Pick the jig's material, measured with the kerf tool, and they are also drawn smaller by its kerf so they come out the intended size. A drawn outline is cut exactly as drawn.
+
 ## Kerf test and fit gauge
 
 A laser burns away a thin strip of material, the kerf, so a cut slot comes out wider than it was drawn. This tool measures the kerf for a material so that other cutting tools can draw joints that fit.
@@ -117,6 +129,7 @@ src/renderer/src/core      calculations, no interface code
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
+  jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
@@ -124,6 +137,7 @@ src/renderer/src/core      calculations, no interface code
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
+  jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview

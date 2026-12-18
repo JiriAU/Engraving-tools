@@ -1,4 +1,5 @@
-import { CupSoda, NotebookPen, Ruler } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Ruler } from 'lucide-react'
+import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
@@ -22,6 +23,14 @@ export const TOOLS: ToolDefinition[] = [
     component: TaperedTumblerTool,
     project: tumblerProject,
     settings: TumblerAppSettings
+  },
+  {
+    id: 'jig-layout',
+    name: 'Jig layout',
+    short: 'Jig',
+    description: 'A jig with a pocket for each flat item, and a template that marks where the artwork goes.',
+    icon: LayoutGrid,
+    component: JigLayoutTool
   },
   {
     id: 'kerf-gauge',

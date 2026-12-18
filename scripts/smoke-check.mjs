@@ -400,6 +400,23 @@ try {
     ${WAIT(300)}
   })()`)
 
+  // The jig tool: a bed full of pockets, and a different number of them for another shape.
+  const jig = await evaluate(`(async () => {
+    const fits = () => [...document.querySelectorAll('aside .tabular')].map((e) => e.textContent).find((t) => /^\\d+ items?$/.test(t))
+    ${TOOL('Jig')}
+    ${WAIT(500)}
+    ${BUTTON('Circle')}.click()
+    ${WAIT(300)}
+    const paths = document.querySelectorAll('svg[aria-label="Jig layout on the bed"] path').length
+    const full = fits()
+    ${BUTTON('Rectangle')}.click()
+    ${WAIT(300)}
+    const rect = fits()
+    return [paths >= 4, !!full, !!rect && rect !== full].join('|')
+  })()`)
+  check('jig tool lays pockets out on the bed', jig === 'true|true|true', jig)
+  await shot('tool-jig')
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}
