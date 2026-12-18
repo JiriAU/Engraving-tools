@@ -1,9 +1,10 @@
-import { CupSoda, LayoutGrid, NotebookPen, Puzzle, Ruler, Scissors, Tags } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Puzzle, Ruler, Scissors, SprayCan, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
+import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
 import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
@@ -42,6 +43,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
     icon: Puzzle,
     component: InlayMakerTool
+  },
+  {
+    id: 'stencil-maker',
+    name: 'Stencil bridges',
+    short: 'Stencil',
+    description: 'A stencil of lettering or artwork, with bridges that keep the middles of letters from falling out.',
+    icon: SprayCan,
+    component: StencilMakerTool
   },
   {
     id: 'tag-maker',

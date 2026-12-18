@@ -137,6 +137,20 @@ Open a design (an SVG) and get the files for a wood inlay: a pocket in the base,
 
 "Save" writes one file for the base and one for each colour into a folder. All are on the same page, so a piece sits where its pocket is; move the pieces closer together in xTool Studio to save material. In every file red is cut. The base's file also holds a green map of where each piece goes, which is not lasered: set the green layer to be ignored.
 
+## Stencil bridges
+
+Type lettering or open artwork (an SVG) and get a stencil: everything drawn is cut out of the sheet. A part of the sheet that the cut goes all the way around, such as the middle of an O, an A or a B, would fall out. The tool finds these islands and holds each with bridges, thin strips left standing across the cut.
+
+- **Lettering**: one line or several, in any font on the computer or a font file you add. Ordinary fonts work; they do not have to be stencil fonts.
+- **Artwork**: fills are cut out, and lines at the width they are drawn. An island inside an island, as in a target, is held through its own ring.
+- **Automatic bridges**: each island gets one, two or three bridges, where the cut around it is narrowest and spread round it so that it cannot twist. Where several places are as narrow, the bridge is upright and in the middle, as in stencil lettering. A tiny island gets one.
+- **By hand**: in the picture, click a cut-out to put a bridge straight across it there, drag a bridge to move it, and click a bridge to take it away. A bridge can also stiffen a long cut that has no island. The bridges then stay as they are until the lettering or artwork changes, and follow it when only its size changes. "Place them automatically again" starts over.
+- **Width**: one width for all bridges, as a rule at least the thickness of the material. With a material measured by the kerf tool, the strips are drawn wider by its kerf so that they come out at the width asked for.
+- **Sheet**: an edge with rounded corners a set distance around the design, to cut the stencil out by, or none.
+- **Checks**: an island that is not held is marked in red and the save section says so. Islands that hang by a single bridge are counted. Narrow necks and long narrow tongues of material between cut-outs are marked in orange; the points of sharp corners are not, as every one thins to nothing.
+
+The saved file holds red cut lines only. It serves as well as a mask for paint, sandblasting or etching cream.
+
 ## Signs, tags and patches
 
 A shape with text, a border and holes, made once or filled from a list: name tags, pet tags, numbered labels, signs and patches. The left panel holds the design, the right panel the list, the sheet and the save button. The preview shows one tag or a whole sheet.
@@ -189,7 +203,7 @@ src/renderer/src/core      calculations, no interface code
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece
-  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays
+  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   jig/                     pocket grids for batches of flat items
@@ -202,6 +216,7 @@ src/renderer/src/tools     one folder per tool
   tapered-tumbler/project* what a project file holds for this tool
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
+  stencil-maker/           stencils with bridges for the islands
   tag-maker/               signs, tags and patches from a list
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge

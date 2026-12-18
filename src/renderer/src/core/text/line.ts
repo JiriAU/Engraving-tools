@@ -20,6 +20,24 @@ export function setLine(font: TextFont, text: string, capHeight: number): SetLin
   return subpaths.length > 0 ? { subpaths, minX: box.minX, maxX: box.maxX } : { subpaths, minX: 0, maxX: 0 }
 }
 
+/**
+ * Several lines of text under each other, the baseline of the first at y = 0.
+ * `lineGap` is the room between the lines as a share of the letter height.
+ * Every line is set against x = 0: starting there, centred on it, or ending
+ * there. An empty line keeps its room.
+ */
+export function setBlock(font: TextFont, text: string, capHeight: number, lineGap: number, align: 'left' | 'centre' | 'right'): Subpath[] {
+  const out: Subpath[] = []
+  text.split(/\r?\n/).forEach((words, i) => {
+    const line = setLine(font, words.trim(), capHeight)
+    if (line.subpaths.length === 0) return
+    const dx = align === 'left' ? -line.minX : align === 'right' ? -line.maxX : -(line.minX + line.maxX) / 2
+    const dy = i * capHeight * (1 + lineGap)
+    for (const sp of line.subpaths) out.push(mapSubpath(sp, (p) => ({ x: p.x + dx, y: p.y + dy })))
+  })
+  return out
+}
+
 export interface ArcLine {
   /** the lettering around a circle centred on 0,0 */
   subpaths: Subpath[]

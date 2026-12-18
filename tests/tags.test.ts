@@ -13,7 +13,7 @@ import { layoutSheets, sheetFile, sheetFileNames, tagPreview } from '../src/rend
 import { TAG_DEFAULTS, type TagDesign, drawTag, fitTag, summarizeTags, tagFrame } from '../src/renderer/src/core/tags/tag'
 import { MAX_ASSET_CHARS, normalizeDesign, parseTemplates, serializeTemplates, upsertTemplate } from '../src/renderer/src/core/tags/templates'
 import { openFont } from '../src/renderer/src/core/text/font'
-import { arcLine, setLine } from '../src/renderer/src/core/text/line'
+import { arcLine, setBlock, setLine } from '../src/renderer/src/core/text/line'
 import { TEST_FONT } from './fixtures/testFont'
 
 // Every letter of the test font is a block: capitals 0.7 em tall and 0.5 em wide in a 0.6 em cell.
@@ -166,6 +166,17 @@ describe('text on a line and on an arc', () => {
     expect([line.minX, line.maxX].map((v) => +v.toFixed(6))).toEqual([0, 17])
     const b = boxOf(line.subpaths)
     expect([b.minY, b.maxY].map((v) => +v.toFixed(6) + 0)).toEqual([-7, 0])
+  })
+
+  it('sets lines under each other, each against the same upright line', () => {
+    // HHH is 17 wide and H is 5; the second baseline is a letter height and half as much again below the first
+    const centred = boxOf(setBlock(font, 'HHH\nH', 7, 0.5, 'centre'))
+    expect([centred.minX, centred.maxX, centred.minY, centred.maxY].map((v) => +v.toFixed(6))).toEqual([-8.5, 8.5, -7, 10.5])
+    const second = boxOf(setBlock(font, '\nH', 7, 0.5, 'centre'))
+    expect([second.minX, second.maxX, second.minY, second.maxY].map((v) => +v.toFixed(6))).toEqual([-2.5, 2.5, 3.5, 10.5])
+    expect(+boxOf(setBlock(font, 'HHH\nH', 7, 0.5, 'left')).minX.toFixed(6)).toBe(0)
+    expect(+boxOf(setBlock(font, 'HHH\nH', 7, 0.5, 'right')).maxX.toFixed(6) + 0).toBe(0)
+    expect(setBlock(font, '  \n', 7, 0.5, 'centre')).toEqual([])
   })
 
   it('stands letters on a circle along the top', () => {

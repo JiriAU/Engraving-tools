@@ -26,10 +26,20 @@ export function FlatPreview(props: {
   ariaLabel: string
   /** shown in the bottom-right corner, such as what the colours mean */
   legend?: ReactNode
+  /** replaces the line about zooming in the bottom-left corner */
+  hint?: string
+  /** a click on the drawing that was not a drag, at this place in the drawing's millimetres */
+  onPick?: (p: { x: number; y: number }) => void
+  /** asked where a drag starts: answer true to take the drag, and the view stays where it is */
+  onGrab?: (p: { x: number; y: number }) => boolean
+  /** where a drag that was taken has got to */
+  onDragTo?: (p: { x: number; y: number }) => void
+  /** a drag that was taken has ended */
+  onRelease?: () => void
 }): ReactNode {
   const { group, bounds } = props
   const svgRef = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ px: number; py: number; view: View } | null>(null)
+  const drag = useRef<{ px: number; py: number; view: View; taken: boolean; moved: boolean } | null>(null)
 
   const fit = useMemo<View>(() => {
     const pad = Math.max(bounds.width, bounds.height) * 0.08
@@ -68,15 +78,31 @@ export function FlatPreview(props: {
   }
   const onPointerDown = (e: PointerEvent<SVGSVGElement>): void => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { px: e.clientX, py: e.clientY, view: current }
+    const p = toDrawing(e.clientX, e.clientY)
+    drag.current = { px: e.clientX, py: e.clientY, view: current, taken: props.onGrab?.({ x: p.x, y: p.y }) ?? false, moved: false }
   }
   const onPointerMove = (e: PointerEvent<SVGSVGElement>): void => {
     const d = drag.current
     if (!d) return
-    const scale = toDrawing(e.clientX, e.clientY).scale
-    setView({ ...d.view, x: d.view.x - (e.clientX - d.px) * scale, y: d.view.y - (e.clientY - d.py) * scale })
+    // a hand is never quite still: a few pixels are still a click
+    if (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 4) return
+    d.moved = true
+    const p = toDrawing(e.clientX, e.clientY)
+    if (d.taken) props.onDragTo?.({ x: p.x, y: p.y })
+    else setView({ ...d.view, x: d.view.x - (e.clientX - d.px) * p.scale, y: d.view.y - (e.clientY - d.py) * p.scale })
   }
-  const onPointerUp = (): void => {
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>): void => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (d.taken) props.onRelease?.()
+    if (!d.moved) {
+      const p = toDrawing(e.clientX, e.clientY)
+      props.onPick?.({ x: p.x, y: p.y })
+    }
+  }
+  const onPointerCancel = (): void => {
+    if (drag.current?.taken) props.onRelease?.()
     drag.current = null
   }
 
@@ -92,7 +118,7 @@ export function FlatPreview(props: {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onDoubleClick={() => setView(null)}
       >
         {props.caption && (
@@ -103,7 +129,7 @@ export function FlatPreview(props: {
         <rect x={bounds.x - margin} y={bounds.y - margin} width={bounds.width + 2 * margin} height={bounds.height + 2 * margin} fill={PAPER} />
         <g dangerouslySetInnerHTML={{ __html: markup }} />
       </svg>
-      <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">Scroll to zoom · drag to move · double-click to fit</div>
+      <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-faint">{props.hint ?? 'Scroll to zoom · drag to move · double-click to fit'}</div>
       {props.legend && <div className="pointer-events-none absolute right-3 bottom-2 flex items-center gap-3 text-[11px] text-muted">{props.legend}</div>}
     </div>
   )

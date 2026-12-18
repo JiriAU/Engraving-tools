@@ -120,11 +120,17 @@ async function connect() {
     const r = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(work, `${name}.png`), Buffer.from(r.result.data, 'base64'))
   }
+  /** A click of the real mouse at a place in the window, for what only listens to the pointer. */
+  const click = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+  }
   await send('Runtime.enable')
   await send('Log.enable')
   await send('Page.enable')
   await new Promise((r) => setTimeout(r, 1500))
-  return { evaluate, shot, problems }
+  return { evaluate, shot, click, problems }
 }
 
 /** Ask the window to close, as its X button and Alt+F4 do. window.close() from the page is not the same: it is not asked about. */
@@ -183,7 +189,7 @@ const PROJECT = `({
 try {
   // ---------------------------------------------------------------- first run: the tool
   start()
-  let { evaluate, shot, problems } = await connect()
+  let { evaluate, shot, click, problems } = await connect()
 
   const url = await evaluate('location.href')
   check('loads from disk', url.startsWith('file:'), url)
@@ -543,6 +549,65 @@ try {
   )
   await shot('tool-inlay')
 
+  // The stencil tool: every island of the lettering and of the sample artwork gets two bridges, and a click in the
+  // picture takes a bridge away or adds one.
+  const STENCIL = `([...document.querySelectorAll('aside .tabular')].map((e) => e.textContent).find((t) => /^\\d+ islands?, \\d+ bridges?$/.test(t)) ?? '')`
+  // where a point of the drawing, in its millimetres, is in the window
+  const ON_STENCIL = (x, y) => `(() => {
+    const m = document.querySelector('svg[aria-label="The stencil"]').getScreenCTM()
+    return { x: m.a * ${x} + m.e, y: m.d * ${y} + m.f }
+  })()`
+  const lettering = await evaluate(`(async () => {
+    ${TOOL('Stencil')}
+    let text = ''
+    for (let i = 0; i < 40 && !text; i++) {
+      ${WAIT(250)}
+      text = ${STENCIL}
+    }
+    ${RADIO('What to cut out', 'Artwork')}.click()
+    ${WAIT(300)}
+    document.querySelector('button[data-sample]').click()
+    ${WAIT(600)}
+    const blue = document.querySelectorAll('svg[aria-label="The stencil"] path[fill="#3b82f6"]').length
+    return [text, ${STENCIL}, blue].join('|')
+  })()`)
+  // the sample's ring is 40 across with a band 9 wide: its bridges stand in the top and the bottom of the band
+  const top = await evaluate(ON_STENCIL(20, 4.5))
+  await click(top.x, top.y)
+  const one = await evaluate(`(async () => {
+    ${WAIT(300)}
+    return ${STENCIL} + '|' + document.body.textContent.includes('One island hangs by a single bridge')
+  })()`)
+  const bottom = await evaluate(ON_STENCIL(20, 35.5))
+  await click(bottom.x, bottom.y)
+  const none = await evaluate(`(async () => {
+    ${WAIT(300)}
+    const red = document.querySelectorAll('svg[aria-label="The stencil"] path[fill="#e5484d"]').length
+    return ${STENCIL} + '|' + document.body.textContent.includes('One island is not held') + '|' + red
+  })()`)
+  const side = await evaluate(ON_STENCIL(4.5, 20))
+  await click(side.x, side.y)
+  const added = await evaluate(`(async () => {
+    ${WAIT(300)}
+    const held = ${STENCIL} + '|' + document.body.textContent.includes('is not held')
+    ${BUTTON('Place them automatically again')}.click()
+    ${WAIT(300)}
+    return held + '|' + ${STENCIL}
+  })()`)
+  check(
+    'stencil tool bridges every island, and a click removes or adds a bridge',
+    lettering === '2 islands, 4 bridges|2 islands, 4 bridges|1' &&
+      one === '2 islands, 3 bridges|true' &&
+      none === '2 islands, 2 bridges|true|1' &&
+      added === '2 islands, 3 bridges|false|2 islands, 4 bridges',
+    [lettering, one, none, added].join('; ')
+  )
+  await shot('tool-stencil')
+  await evaluate(`(async () => {
+    ${RADIO('What to cut out', 'Lettering')}.click()
+    ${WAIT(300)}
+  })()`)
+
   // The tag maker: a list gives one tag per line, laid out on sheets and saved as one file a sheet.
   const tagList = Array.from({ length: 26 }, (_, i) => `Guest ${i + 1} | Table ${(i % 6) + 1}`).join('\n')
   const tags = await evaluate(`(async () => {
@@ -653,7 +718,7 @@ try {
   check('the app kept its files in the profile made for this run', existsSync(join(profile, 'tumbler-presets.json')))
   writeFileSync(join(profile, 'recent-projects.json'), JSON.stringify({ version: 1, projects: [projectFile] }))
   start()
-  ;({ evaluate, shot, problems } = await connect())
+  ;({ evaluate, shot, click, problems } = await connect())
 
   const opened = await evaluate(`(async () => {
     const found = await ${MENU_ITEM('file', 'Smoke badge.etproj')}
