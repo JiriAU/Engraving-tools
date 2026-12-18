@@ -6,6 +6,7 @@
 import { type Pt, type Seg, type Subpath, lineSeg } from '../bezier/cubic'
 import type { Layout } from '../geometry/layout'
 import type { WarpMap } from '../geometry/mappings/types'
+import { digitText } from './digits'
 import { ellipsePath, rectPath } from './shapes'
 import type { FlatDoc, FlatGroup, FlatPath, PathStyle } from './types'
 
@@ -241,34 +242,113 @@ export function testPattern(width: number, height: number): FlatDoc {
   }
 }
 
+/** Settings for the seam test band. All lengths in mm of output (canvas) space. */
+export interface SeamBandOptions {
+  /** the rotary's reference diameter the file is made for */
+  dRef: number
+  /** distance between the lines when there are two; null for one line */
+  secondLineAt: number | null
+  /** reach of the ruler either side of zero */
+  rulerReach?: number
+  /** side of the stretch square and diameter of the circle */
+  checkSize?: number
+  /**
+   * Width scale for the stretch square and circle at each line, dRef / d where
+   * d is the tumbler diameter at that line, so they come out true when the
+   * settings are right. One entry per line.
+   */
+  checkScale: number[]
+}
+
+export interface SeamBand {
+  group: FlatGroup
+  /** u extent and v extent of the band in output space */
+  bounds: { uMin: number; uMax: number; vMin: number; vMax: number }
+  /** v of each line, measured from the top of the file */
+  lineV: number[]
+  /** length of each line, from the ruler's start to the end pointer */
+  length: number
+  rulerReach: number
+}
+
 /**
- * A straight line along the rotation direction, for finding the reference
- * diameter of a roller rotary. Output space: u across, v along the tumbler.
+ * A test band for proving the rotary settings, engraved on masking tape.
+ *
+ * Each line runs a little more than one turn. Its start carries a ruler with
+ * millimetre ticks from -R to +R, numbered every 10; its end carries a pointer on the other side
+ * of the line. When the line wraps round, the pointer lands on the ruler: at 0
+ * when the settings are right, otherwise at the error in one turn, measured in
+ * the file's own millimetres. See `dRefFromRulerReading`.
+ *
+ * Output space: u around the tumbler, v along it, v = 0 at the top of the file.
  */
-export function calibrationLine(length: number): FlatGroup {
-  const tick = 3
-  return {
-    type: 'group',
-    id: 'calibration-line',
-    children: [
-      path(
-        'line',
-        [
-          polyline([
-            { x: 0, y: tick },
-            { x: length, y: tick }
-          ]),
-          polyline([
-            { x: 0, y: 0 },
-            { x: 0, y: 2 * tick }
-          ]),
-          polyline([
-            { x: length, y: 0 },
-            { x: length, y: 2 * tick }
-          ])
-        ],
-        stroke('#000000', 0.2)
+export function seamTestBand(opts: SeamBandOptions): SeamBand {
+  const R = opts.rulerReach ?? 10
+  const S = opts.checkSize ?? 10
+  const turn = Math.PI * opts.dRef
+  const length = turn + R
+  const pointerH = 5
+  const labelH = 2
+  const lineV = [pointerH + 1]
+  if (opts.secondLineAt != null) lineV.push(lineV[0] + Math.max(opts.secondLineAt, S + 12))
+  const thin = stroke('#000000', 0.15)
+  const subs: Subpath[] = []
+  const checks: Subpath[] = []
+
+  lineV.forEach((v0, i) => {
+    subs.push(
+      polyline([
+        { x: 0, y: v0 },
+        { x: length, y: v0 }
+      ])
+    )
+    // Ruler below the line, at the start.
+    for (let k = 0; k <= 2 * R; k++) {
+      const val = k - R
+      const len = val === 0 ? 4 : val % 5 === 0 ? 2.5 : 1.5
+      subs.push(
+        polyline([
+          { x: k, y: v0 },
+          { x: k, y: v0 + len }
+        ])
       )
-    ]
+      // Labels every 10 mm only: closer together they would run into each other.
+      if (val % 10 === 0) subs.push(...digitText(String(val), k, v0 + 4.8, labelH, 'center'))
+    }
+    // Pointer above the line, at the end: a tall tick with an arrow head.
+    subs.push(
+      polyline([
+        { x: length, y: v0 },
+        { x: length, y: v0 - pointerH }
+      ]),
+      polyline(
+        [
+          { x: length, y: v0 },
+          { x: length - 1, y: v0 - 2 },
+          { x: length + 1, y: v0 - 2 }
+        ],
+        true
+      )
+    )
+    // Stretch check halfway round: a square and a circle that are true size when the settings are right.
+    const k = opts.checkScale[i] ?? 1
+    const w = S * k
+    const cx = length / 2
+    const top = v0 + 2
+    checks.push(...rectPath(cx - w - 2, top, w, S))
+    checks.push(...ellipsePath(cx + 2 + w / 2, top + S / 2, w / 2, S / 2))
+  })
+
+  const vMax = lineV[lineV.length - 1] + Math.max(S + 3, 4.8 + labelH + 1)
+  return {
+    group: {
+      type: 'group',
+      id: 'seam-test-band',
+      children: [path('ruler-lines', subs, thin), path('stretch-check', checks, thin)]
+    },
+    bounds: { uMin: -4, uMax: length + 2, vMin: 0, vMax },
+    lineV,
+    length,
+    rulerReach: R
   }
 }

@@ -139,6 +139,16 @@ export function dRefFromClosure(lCmd: number, d: number, gap: number): number {
   return lCmd / (Math.PI - gap / d)
 }
 
+/**
+ * Reference diameter from the seam test band: a line `length` long in the
+ * file, whose end pointer landed `reading` mm from the ruler's zero (positive
+ * past zero, toward the line). Ruler and reading are in the file's own mm, so
+ * the result does not depend on the tumbler's diameter at the line.
+ */
+export function dRefFromRulerReading(length: number, rulerReach: number, reading: number): number {
+  return (length - rulerReach - reading) / Math.PI
+}
+
 /** Reference diameter from a measured arc: lCmd commanded, lMeasured engraved, at diameter d. */
 export function dRefFromArc(lCmd: number, d: number, lMeasured: number): number {
   return (lCmd * d) / lMeasured

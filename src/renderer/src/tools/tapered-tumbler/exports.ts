@@ -6,7 +6,7 @@ import { setPngDpi } from '../../core/raster/png'
 import { replaceImages } from '../../core/svg/document'
 import { contentBox } from '../../core/svg/flatten'
 import { type Orientation, orient, serializeSvg } from '../../core/svg/serialize'
-import { calibrationLine, designTemplate, envelopeFrameGroup } from '../../core/svg/template'
+import { type SeamBand, designTemplate, envelopeFrameGroup } from '../../core/svg/template'
 import { IDENTITY } from '../../core/svg/transform'
 import type { FlatImage } from '../../core/svg/types'
 import { MM_PER_INCH } from '../../core/svg/units'
@@ -165,21 +165,20 @@ export async function exportTemplate(p: Pipeline, s: Settings): Promise<string |
   })
 }
 
-/** A line of known length around the tumbler, for measuring a roller rotary's real diameter. */
-export async function exportCalibrationLine(length: number, s: Settings): Promise<string | null> {
-  const group = calibrationLine(length)
-  const o = orient({ uMin: 0, uMax: length, vMin: 0, vMax: 6 }, s.output.rim, s.output.mirror)
-  const svg = serializeSvg(group, {
+/** The seam test band: lines a little over one turn with a ruler at the start and a pointer at the end. */
+export async function exportSeamBand(band: SeamBand, s: Settings): Promise<string | null> {
+  const o = orient(band.bounds, s.output.rim, s.output.mirror)
+  const svg = serializeSvg(band.group, {
     widthMm: o.width,
     heightMm: o.height,
     toCanvas: o.matrix,
     dpi: LASER_DPI,
-    title: 'Calibration line',
-    comment: `Calibration line, ${mm(length)} mm long in the rotation direction.`
+    title: 'Seam test band',
+    comment: `Seam test band, ${mm(band.length)} mm long in the rotation direction, ${band.lineV.length} line(s), ruler +/-${band.rulerReach} mm.`
   })
   return platform.saveFile({
-    title: 'Save calibration line',
-    defaultName: `calibration-line-${mm(length)}mm.svg`,
+    title: 'Save seam test band',
+    defaultName: `seam-test-band-${mm(band.length)}mm.svg`,
     filters: SVG_FILTER,
     data: svg
   })

@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react'
-import { dRefFromClosure } from '../../../core/geometry/machine'
+import { dRefFromRulerReading } from '../../../core/geometry/machine'
+import { seamTestBand } from '../../../core/svg/template'
 import { diameterAt } from '../../../core/geometry/profile'
-import { Button, Field, Note, NumberInput, Readout, Segmented, Select, Stat } from '../../../ui/controls'
-import { exportCalibrationLine } from '../exports'
+import { Button, Field, Note, NumberInput, Readout, Segmented, Select, Stat, Toggle } from '../../../ui/controls'
+import { exportSeamBand } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
 import { degrees, useUnits } from '../units'
@@ -13,50 +14,100 @@ function Calibration(): ReactNode {
   const u = useUnits()
   const { layout } = usePipeline()
   const [open, setOpen] = useState(false)
-  const [lineAt, setLineAt] = useState(30)
-  const [gap, setGap] = useState(0)
+  const [lineAt, setLineAt] = useState<number | null>(null)
+  const [two, setTwo] = useState(true)
+  const [secondAt, setSecondAt] = useState<number | null>(null)
+  const [readings, setReadings] = useState<[number, number]>([0, 0])
   const [message, setMessage] = useState<string | null>(null)
   if (!layout) return null
 
-  // A line a little shorter than one turn, so its two ends leave a gap that can be measured.
-  const length = Math.max(10, Math.floor((Math.PI * layout.dRef * 0.9) / 10) * 10)
-  const dThere = diameterAt(layout.profile, Math.min(Math.max(lineAt, 0), layout.profile.length))
-  const result = dRefFromClosure(length, dThere, gap)
+  // Default to the top and bottom edges of the current design, where the fit matters most.
+  const len = layout.profile.length
+  const clampS = (v: number): number => Math.min(Math.max(v, 0), len)
+  const firstS = clampS(lineAt ?? layout.sTop)
+  const lastS = clampS(secondAt ?? layout.sBottom)
+  const useTwo = two && lastS - firstS >= 15
+  const heights = useTwo ? [firstS, lastS] : [firstS]
+  const band = seamTestBand({
+    dRef: layout.dRef,
+    secondLineAt: useTwo ? lastS - firstS : null,
+    rulerReach: 15,
+    checkScale: heights.map((h) => layout.dRef / diameterAt(layout.profile, h))
+  })
+  const results = heights.map((_, i) => dRefFromRulerReading(band.length, band.rulerReach, readings[i]))
+  const result = results.reduce((a, b) => a + b, 0) / results.length
+  const spread = useTwo ? Math.abs(results[0] - results[1]) : 0
+  const valid = results.every((r) => Number.isFinite(r) && r > 0)
   const num = { factor: u.factor, unit: u.unit, decimals: u.decimals, step: u.step }
 
   if (!open) {
     return (
       <Button small onClick={() => setOpen(true)}>
-        Measure it with a test line…
+        Check it with a test band…
       </Button>
     )
   }
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-raised p-2.5">
       <p className="m-0 text-[12px] leading-snug text-muted">
-        1. Save the line and engrave it around the tumbler with the current settings. 2. Measure the gap left between
-        its two ends, and how far from the rim the line is.
+        1. Put masking tape round the tumbler and engrave the band with the current settings, its first line{' '}
+        {u.fmt(firstS)} from the rim. Each line runs a little more than one turn, so its end pointer lands on the ruler
+        at its start. 2. Read the number the pointer lands on: 0 means the settings are right.
       </p>
+      <Field label="First line, from rim">
+        <NumberInput value={firstS} onChange={setLineAt} min={0} {...num} />
+      </Field>
+      <Toggle checked={two} onChange={setTwo} label="Add a second line lower down" />
+      {two && (
+        <Field label="Second line, from rim" hint={useTwo ? 'Two lines also show whether the taper and tilt are right.' : 'Needs to be at least 15 mm below the first line.'}>
+          <NumberInput value={lastS} onChange={setSecondAt} min={0} {...num} />
+        </Field>
+      )}
       <Button
         small
         onClick={() => {
-          void exportCalibrationLine(length, s).then((name) => setMessage(name ? `Saved ${name}` : null))
+          void exportSeamBand(band, s).then((name) => setMessage(name ? `Saved ${name}` : null))
         }}
       >
-        Save {u.fmt(length, u.unit === 'in' ? 2 : 0)} test line
+        Save test band
       </Button>
-      <Field label="Line is from rim">
-        <NumberInput value={lineAt} onChange={setLineAt} min={0} {...num} />
-      </Field>
-      <Field label="Gap between ends" hint="Use a negative number if the ends overlap.">
-        <NumberInput value={gap} onChange={setGap} {...num} />
-      </Field>
-      <Readout label="Effective diameter" value={Number.isFinite(result) && result > 0 ? u.fmt(result, 2) : '–'} strong />
+      {heights.map((_h, i) => (
+        <Field
+          key={i}
+          label={useTwo ? `Pointer reads, line ${i + 1}` : 'Pointer reads'}
+          hint={i === heights.length - 1 ? 'The number on the ruler where the pointer lands, with its minus sign if it has one.' : undefined}
+        >
+          <NumberInput
+            value={readings[i]}
+            onChange={(v) => setReadings((r) => (i === 0 ? [v, r[1]] : [r[0], v]))}
+            unit="mm"
+            step={0.5}
+            decimals={1}
+          />
+        </Field>
+      ))}
+      {useTwo && valid && (
+        <>
+          <Readout label="Diameter from line 1" value={u.fmt(results[0], 2)} />
+          <Readout label="Diameter from line 2" value={u.fmt(results[1], 2)} />
+        </>
+      )}
+      <Readout label="Effective diameter" value={valid ? u.fmt(result, 2) : '–'} strong />
+      {useTwo && valid && spread > 0.3 && (
+        <Note tone="warn">
+          The two lines disagree by {u.fmt(spread, 2)}. The tumbler shape or the tilt may be off, or the tumbler slips
+          on the wheels. Check the sizes in the Tumbler step before using an average.
+        </Note>
+      )}
+      <p className="m-0 text-[12px] leading-snug text-muted">
+        The square and circle halfway round should come out true size. If the square is wider or narrower than it is
+        tall while the pointer reads 0, the stretch around the tumbler differs from the travel along it.
+      </p>
       <div className="flex gap-1.5">
         <Button
           small
           variant="primary"
-          disabled={!(result > 0) || !Number.isFinite(result)}
+          disabled={!valid}
           onClick={() => {
             s.patchMachine({ dRefMode: 'custom', dRefCustom: +result.toFixed(3) })
             setOpen(false)
