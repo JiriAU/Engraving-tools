@@ -1,4 +1,4 @@
-import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { GeneratedArtTool } from '../tools/generated-art/GeneratedArtTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
@@ -15,6 +15,7 @@ import { QuoteCalculatorTool } from '../tools/quote-calculator/QuoteCalculatorTo
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { SoundWaveTool } from '../tools/sound-wave/SoundWaveTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
+import { StarMapTool } from '../tools/star-map/StarMapTool'
 import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
 import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
@@ -134,6 +135,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A recording as a waveform to engrave or cut: bars, an outline or a ring, with a line of text and a QR code that plays it.',
     icon: AudioLines,
     component: SoundWaveTool
+  },
+  {
+    id: 'star-map',
+    name: 'Star map',
+    short: 'Stars',
+    description: 'The night sky over a place at a date and time, as a round chart with constellation lines and lines of text, to engrave.',
+    icon: Sparkles,
+    component: StarMapTool
   },
   {
     id: 'photo-placement',

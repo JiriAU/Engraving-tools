@@ -341,6 +341,22 @@ A recording as a waveform to engrave or cut out: a voice message, a song, a baby
 
 The saved SVG holds black shapes to engrave and, when cut out, one red line. Text and code stay engraved, so they can be moved apart from a cut piece in xTool Studio.
 
+## Star map
+
+The night sky over a place at a moment, as a round chart to engrave: the night of a wedding, a birth, a first meeting.
+
+- **When and where**: pick a place from the list (about 140 cities and towns, Australian ones first) or type a latitude, a longitude and a time zone. The date and time are on the clocks of that place; summer time comes from the computer's own time-zone tables. Nothing is looked up online.
+- **Stars**: every star down to the faintest magnitude set (5 at first; 6.5, all the eye sees on a dark night, at most), as dots sized by brightness between the smallest and the largest size. A star whose dot would touch the ring is left out.
+- **Projection**: "True shapes" keeps every constellation its own shape and draws those near the horizon larger. "Even heights" keeps the distance from the middle in step with the height in the sky, so the edge is not enlarged, but shapes there are drawn wider along the edge than they are.
+- **Lines and names**: constellation lines stop a little short of each star. Constellation names and the names of the brightest stars (brighter than magnitude 1.5) go where they fit, and lines and stars make room round them. N, E, S and W go round the edge: as on any chart of the sky seen from below, east is on the left.
+- **Text**: a title, the place and the date and time under the chart, in a font you pick.
+- **The stars or the sky**: "The stars" engraves the stars, lines and lettering on bare material. "The sky" engraves everything else and leaves the stars, lines and lettering bare, for a black sky.
+- **Cut out**: a circle round the chart (the tool warns that text under it would be cut off) or a rectangle with round corners round the chart and its text.
+
+The sky is worked out in the app: sidereal time and the slow turn of the sky over the years (precession) by the methods in Jean Meeus's *Astronomical Algorithms*. Checked against PyEphem, an astronomy library, for 300 stars at five places between 1850 and 2100, every star was within half a minute of arc of where PyEphem puts it: about a hundredth of a millimetre on a 200 mm chart. The chart leaves out the moon and the planets, the bending of light near the horizon, and the stars' own slow drift, which shows only centuries from now.
+
+Star data: the HYG database v4.0 by David Nash (astronexus.com), CC BY-SA 4.0, and constellation lines from ConstellationLines by Marc van der Sluys (doi:10.5281/zenodo.10401591), CC BY 4.0. `src/renderer/src/core/starmap/sky.json` is a shortened copy of the two (stars to magnitude 6.5, three numbers a star), under CC BY-SA 4.0 as HYG asks. `node scripts/make-star-data.mjs hygdata_v40.csv.gz ConstellationLines.csv` makes it again from the downloaded files. The tool and every saved file give the credit.
+
 ## Photo placement
 
 For items of any shape, where a jig is not worth making: a slate, a cutting board, a piece of leather. Photograph the item from above with a marker of known size in the picture. The tool straightens the photo by the marker and sets it to true size, the artwork is placed on it, and the saved file carries the marker along as a guide, so that the artwork lands at the machine where it was put on the photo.
@@ -440,6 +456,7 @@ src/renderer/src/core      calculations, no interface code
   patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
   genart/                  single generated pieces: mandalas, spirograph curves, mazes, Celtic knots, and the outputs they share
   layered/                 a design split into stacked sheets: frames, alignment holes, spacers, hidden numbers
+  starmap/                 the sky for a place and moment: the star list, clock times and time zones, places, the chart
   placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
   quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
   proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
@@ -460,6 +477,7 @@ src/renderer/src/tools     one folder per tool
   stand-maker/             slotted bases, feet and easels for signs
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use
+  star-map/                star maps
   photo-placement/         artwork placed on an item of any shape from a photo of it
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
@@ -468,6 +486,7 @@ src/renderer/src/tools     one folder per tool
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
 src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
 tests/                     unit tests for everything under core, and for project files
+scripts/                   the smoke check, and scripts that make the app icon, the test font and the star map's star list
 ```
 
 To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.

@@ -1073,6 +1073,57 @@ try {
   )
   await shot('tool-layers')
 
+  // Star map: the sky over Sydney on a December evening, then over a place typed in by latitude and longitude;
+  // then the sky engraved round bare stars, with names and a rectangle cut round it, saved as a file.
+  const starsMade = await evaluate(`(async () => {
+    const about = () => document.querySelector('[data-star-about]')?.textContent ?? ''
+    const stat = () => [...document.querySelectorAll('section[data-section="star-map.save"] .tabular')].map((e) => e.textContent).join(' / ')
+    const toggle = (label) => Array.from(document.querySelectorAll('label')).find((l) => l.textContent.trim() === label).querySelector('input').click()
+    ${TOOL('Stars')}
+    ${WAIT(500)}
+    ${CHOOSE('Place', 'sydney-australia')}
+    ${TYPE('Date', '2026-12-18')}
+    ${TYPE('Time', '21:00')}
+    ${UNTIL(`about() === '863 stars over Sydney on Friday 18 December 2026, 9:00 pm'`)}
+    const sydney = about()
+    const drawn = stat().endsWith('863 stars, 58 constellations') && document.querySelectorAll('svg[aria-label="The star map"] #engrave path').length > 0
+    ${CHOOSE('Place', 'typed')}
+    ${WAIT(200)}
+    ${ENTER('Latitude', 50.08)}
+    ${ENTER('Longitude', 14.42)}
+    ${CHOOSE('Time zone', 'Europe/Prague')}
+    ${UNTIL(`about() === '779 stars over 50.08° N, 14.42° E on Friday 18 December 2026, 9:00 pm'`)}
+    const typed = about()
+    ${CHOOSE('Place', 'sydney-australia')}
+    toggle('Constellation names')
+    toggle('Names of the brightest stars')
+    ${RADIO('Engrave', 'The sky')}.click()
+    ${RADIO('Cut out', 'Rectangle')}.click()
+    ${UNTIL(`document.querySelector('svg[aria-label="The star map"] #cut path[stroke="#ff0000"]')`)}
+    ${WAIT(500)}
+    const cut = stat().includes('219.4 × 245.3 mm / 863 stars') && !!document.querySelector('svg[aria-label="The star map"] #cut path[stroke="#ff0000"]')
+    ${BUTTON('Save the star map…')}.click()
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('section[data-section="star-map.save"] [role="status"]')?.textContent ?? ''
+    }
+    return [sydney, drawn, typed, cut, status.startsWith('Saved ')].join('|')
+  })()`)
+  const starFile = join(exportDir, 'star map Sydney 2026-12-18.svg')
+  const starText = existsSync(starFile) ? readFileSync(starFile, 'utf8') : ''
+  check(
+    'star map draws the sky for a place and moment, takes a typed latitude and longitude, and saves the chart with a cut line',
+    starsMade.startsWith('863 stars over Sydney on Friday 18 December 2026, 9:00 pm|true|') &&
+      starsMade.endsWith('|true|true') &&
+      starsMade.split('|')[2] === '779 stars over 50.08° N, 14.42° E on Friday 18 December 2026, 9:00 pm' &&
+      starText.includes('id="engrave"') &&
+      starText.includes('id="cut"') &&
+      starText.includes('HYG database'),
+    starsMade
+  )
+  await shot('tool-stars')
+
   // Photo prep: a photo becomes dots, is cropped with the mouse, is saved as a PNG for flat work,
   // and goes to the tumbler tool, which makes the dots itself after warping the photo.
   const PHOTO_BUSY = `(document.querySelector('[data-photo-size]')?.textContent ?? 'working').includes('working')`
