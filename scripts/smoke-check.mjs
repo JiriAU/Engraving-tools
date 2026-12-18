@@ -882,6 +882,88 @@ try {
   )
   await shot('tool-puzzle')
 
+  // Sound wave art: the made-up sample drawn three ways, a WAV dropped in and a part of it
+  // picked by dragging across the strip, then cut out in one piece with a line of text and a QR code.
+  const WAVE_SIZE = `(document.querySelector('section[data-section="sound-wave.save"]')?.textContent ?? '')`
+  const WAVE_DRAWN = `document.querySelectorAll('svg[aria-label="The sound wave"] path').length`
+  const waveStyles = await evaluate(`(async () => {
+    ${TOOL('Wave')}
+    ${WAIT(500)}
+    const empty = document.body.textContent.includes('Open a recording, or drop one here.')
+    document.querySelector('button[data-sample]').click()
+    ${UNTIL(`${WAVE_DRAWN} > 0`)}
+    const bars = ${WAVE_SIZE}.includes('64 bars 1.41 mm wide, 0.94 mm apart')
+    const drawn = []
+    for (const style of ['Bars', 'Outline', 'Ring']) {
+      Array.from(document.querySelectorAll('[role="radiogroup"][aria-label="Style"] button')).find((b) => b.textContent === style).click()
+      ${WAIT(300)}
+      drawn.push(style + ' ' + (${WAVE_DRAWN} > 0) + ' ' + ${WAVE_SIZE}.match(/[0-9.]+ × [0-9.]+ mm/)?.[0])
+    }
+    ${RADIO('Style', 'Bars')}.click()
+    return [empty, bars, ...drawn].join('|')
+  })()`)
+  check(
+    'sound wave art draws the sample as bars, an outline and a ring',
+    waveStyles === 'true|true|Bars true 150.0 × 40.0 mm|Outline true 150.0 × 40.0 mm|Ring true 100.0 × 100.0 mm',
+    waveStyles
+  )
+  // a WAV of 4 seconds: a quiet second, a tone growing louder, a pause, a short burst
+  const WAVE_WAV = `(() => {
+    const rate = 8000, n = rate * 4
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf)
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true)
+    v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
+    str(36, 'data'); v.setUint32(40, n * 2, true)
+    for (let i = 0; i < n; i++) {
+      const t = i / rate
+      const loud = t < 1 ? 0.1 : t < 2.5 ? (t - 1) / 1.5 : t < 3 ? 0 : t < 3.4 ? 0.5 : 0
+      v.setInt16(44 + i * 2, Math.round(32000 * loud * Math.sin(2 * Math.PI * 330 * t)), true)
+    }
+    return buf
+  })()`
+  const waveRead = await evaluate(`(async () => {
+    const dt = new DataTransfer(); dt.items.add(new File([${WAVE_WAV}], 'tone test.wav', { type: 'audio/wav' }))
+    document.querySelector('main').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    ${UNTIL(`(document.querySelector('[data-recording]')?.textContent ?? '').startsWith('tone test')`)}
+    const r = document.querySelector('[data-clip-strip]').getBoundingClientRect()
+    return { name: document.querySelector('[data-recording]')?.textContent, x: r.x, y: r.y + r.height / 2, w: r.width }
+  })()`)
+  await drag({ x: waveRead.x + waveRead.w * 0.25, y: waveRead.y }, { x: waveRead.x + waveRead.w * 0.75, y: waveRead.y })
+  const wavePart = await evaluate(`(async () => {
+    ${WAIT(300)}
+    return document.querySelector('[data-selection]')?.textContent
+  })()`)
+  check('sound wave art reads a dropped WAV and takes the part dragged across the strip', waveRead.name === 'tone test · 0:04.0' && wavePart === '0:01.0 to 0:03.0 · 2.0 s', `${waveRead.name}; ${wavePart}`)
+  const waveSave = await evaluate(`(async () => {
+    ${RADIO('The waveform is', 'Cut out')}.click()
+    ${WAIT(300)}
+    const joined = document.querySelector('section[data-section="sound-wave.job"] input[type="checkbox"]')?.checked
+    ${TYPE('Text under it', 'Test tone')}
+    ${UNTIL(`document.querySelectorAll('svg[aria-label="The sound wave"] path').length >= 2`)}
+    Array.from(document.querySelectorAll('label')).find((l) => l.textContent.trim() === 'A QR code that plays the recording').click()
+    ${WAIT(200)}
+    ${TYPE('Link to the recording', 'https://example.com/tone')}
+    ${WAIT(400)}
+    const problems = ['fall out', 'thinner than', 'break easily', 'burns them away'].filter((t) => ${WAVE_SIZE}.includes(t)).length
+    ${BUTTON('Save the sound wave')}.click()
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('section[data-section="sound-wave.save"] [role="status"]')?.textContent ?? ''
+    }
+    return [joined, ${WAVE_DRAWN}, problems, status].join('|')
+  })()`)
+  const waveText = existsSync(join(exportDir, 'tone test sound wave.svg')) ? readFileSync(join(exportDir, 'tone test sound wave.svg'), 'utf8') : ''
+  check(
+    'sound wave art cuts the waveform out in one piece and saves it with text and a QR code',
+    waveSave === 'true|3|0|Saved tone test sound wave.svg' &&
+      ['id="waveform"', 'id="caption"', 'id="qr-code"', 'stroke="#ff0000"', 'fill="#000000"', 'from 0:01.0 to 0:03.0 of tone test'].every((t) => waveText.includes(t)) &&
+      (waveText.match(/<path[^>]*stroke="#ff0000"/g) ?? []).length === 1,
+    `${waveSave}; ${waveText.length} bytes`
+  )
+  await shot('tool-wave')
+
   // Photo prep: a photo becomes dots, is cropped with the mouse, is saved as a PNG for flat work,
   // and goes to the tumbler tool, which makes the dots itself after warping the photo.
   const PHOTO_BUSY = `(document.querySelector('[data-photo-size]')?.textContent ?? 'working').includes('working')`

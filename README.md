@@ -303,6 +303,21 @@ Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture o
 - **Kerf**: every piece comes out smaller by the kerf, which cannot be drawn away when a line is cut once. The tool warns when pieces are under 12 mm or the necks of the knobs come out thinner than 1.5 mm.
 - **Frame or tray**: a frame around the puzzle, or a frame and the board to glue under it, in a second file. The opening is drawn for the kerf, so the puzzle has the room around it that you ask for.
 
+## Sound wave art
+
+A recording as a waveform to engrave or cut out: a voice message, a song, a baby's first word. Open a sound file, pick the part to use, and the tool draws how loud it is, slice by slice, as vector shapes.
+
+- **Recording**: MP3, WAV, M4A, OGG or FLAC, opened or dropped on the window. The app reads it with the sound support that is built into it, so nothing is sent anywhere. Files over 80 MB or recordings over 20 minutes are refused: cut the part you want with a sound editor first. "Try a made-up sample" draws a few made-up words to try the tool with.
+- **Part to use**: drag across the strip of the whole recording to mark a part, drag either end of the mark to move it, or type the times. Play plays the marked part.
+- **Bars**: a row of bars, each the loudest moment of its slice of the sound. Set the number of bars, the size, how much of its room each bar takes (the rest is the gap) and round or square ends. Bars grow up and down from a middle line, or up from a base line.
+- **Outline**: one smooth shape through the same points, mirrored or standing on a base line. The curve never swings past its points, so it cannot cross the middle line.
+- **Ring**: bars standing round a circle, outward or both ways from a circle halfway. The first bar is at the top and the sound runs clockwise.
+- **Quiet parts**: speech is mostly quiet with a few loud moments, and would draw as a few tall bars in a row of stubs. This raises the quiet parts toward the loud ones. Silence is still drawn as tall as "Shortest", so it shows.
+- **Engraved or cut out**: engraved, every bar is a filled black shape. Cut out, the waveform becomes one red cut line; loose bars would fall out, so a strip (a band for a ring) joins them into one piece. The tool warns when bars or gaps are thinner than the laser's smallest line for engraving, or, for cutting, when bars are under 1 mm, gaps under 0.5 mm or the strip under 1.5 mm. Those three are starting figures for 3 mm wood and acrylic, not measured.
+- **Text and QR code**: a line of text under the waveform in a font you pick, and a QR code beside it, under it, or in the middle of a ring (made smaller when it does not fit). Put the recording online first and paste its link; the code only points to it. Try the code with a phone before engraving.
+
+The saved SVG holds black shapes to engrave and, when cut out, one red line. Text and code stay engraved, so they can be moved apart from a cut piece in xTool Studio.
+
 ## Photo placement
 
 For items of any shape, where a jig is not worth making: a slate, a cutting board, a piece of leather. Photograph the item from above with a marker of known size in the picture. The tool straightens the photo by the marker and sets it to true size, the artwork is placed on it, and the saved file carries the marker along as a guide, so that the artwork lands at the machine where it was put on the photo.
@@ -391,6 +406,7 @@ src/renderer/src/core      calculations, no interface code
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   stands/                  bases, feet and easels for flat signs, with slots for the kerf
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
+  soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -416,6 +432,7 @@ src/renderer/src/tools     one folder per tool
   tag-maker/               signs, tags and patches from a list
   stand-maker/             slotted bases, feet and easels for signs
   puzzle-maker/            jigsaw puzzles over a picture
+  sound-wave/              sound wave art: reading and playing a recording, picking the part to use
   photo-placement/         artwork placed on an item of any shape from a photo of it
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge

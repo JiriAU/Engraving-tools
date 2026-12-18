@@ -1,4 +1,4 @@
-import { Calculator, Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Calculator, Contrast, CupSoda, Hexagon, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
@@ -11,6 +11,7 @@ import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { QuoteAppSettings } from '../tools/quote-calculator/AppSettings'
 import { QuoteCalculatorTool } from '../tools/quote-calculator/QuoteCalculatorTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
+import { SoundWaveTool } from '../tools/sound-wave/SoundWaveTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
 import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
 import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
@@ -107,6 +108,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
     icon: Puzzle,
     component: PuzzleMakerTool
+  },
+  {
+    id: 'sound-wave',
+    name: 'Sound wave art',
+    short: 'Wave',
+    description: 'A recording as a waveform to engrave or cut: bars, an outline or a ring, with a line of text and a QR code that plays it.',
+    icon: AudioLines,
+    component: SoundWaveTool
   },
   {
     id: 'photo-placement',
