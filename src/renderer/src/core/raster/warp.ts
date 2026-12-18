@@ -10,6 +10,7 @@ import { type LayoutInput, computeLayout } from '../geometry/layout'
 import { type MapSpec, buildMap } from '../geometry/mappings/offset'
 import type { Bounds, WarpMap } from '../geometry/mappings/types'
 import type { Matrix } from '../svg/transform'
+import { type Dots, ditherRgba } from './dither'
 
 export interface RasterJob {
   /** the job's layout; its map and seam limits are used unless `target` is given */
@@ -28,6 +29,11 @@ export interface RasterJob {
   pixelToOut: Matrix
   /** samples per pixel along each axis */
   supersample: number
+  /**
+   * Turn the warped image into dots, for a coating that is either burned away or left.
+   * This is done last, on the pixels of the output, so nothing smears the dots afterwards.
+   */
+  dots?: Dots | null
 }
 
 export interface RasterResult {
@@ -114,5 +120,5 @@ export function warpRaster(job: RasterJob, onProgress?: (fraction: number) => vo
     }
     if (onProgress && (py & 31) === 0) onProgress(py / oh)
   }
-  return { data: out, width: ow, height: oh }
+  return { data: job.dots ? ditherRgba(out, ow, oh, job.dots) : out, width: ow, height: oh }
 }

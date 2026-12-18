@@ -18,6 +18,7 @@ interface Actions {
   patchContinuous(p: Partial<Settings['continuous']>): void
   patchMachine(p: Partial<MachineInput>): void
   patchOutput(p: Partial<Settings['output']>): void
+  patchImageDots(p: Partial<Settings['imageDots']>): void
   patchQr(p: Partial<Settings['qr']>): void
   patchNames(p: Partial<Settings['names']>): void
   patchView(p: Partial<Settings['view']>): void
@@ -37,6 +38,7 @@ export const useSettings = create<Settings & Actions>()(
       patchContinuous: (p) => set((s) => ({ continuous: { ...s.continuous, ...p } })),
       patchMachine: (p) => set((s) => ({ machine: { ...s.machine, ...p } })),
       patchOutput: (p) => set((s) => ({ output: { ...s.output, ...p } })),
+      patchImageDots: (p) => set((s) => ({ imageDots: { ...s.imageDots, ...p } })),
       patchQr: (p) => set((s) => ({ qr: { ...s.qr, ...p } })),
       patchNames: (p) => set((s) => ({ names: { ...s.names, ...p } })),
       patchView: (p) => set((s) => ({ view: { ...s.view, ...p } })),
@@ -70,6 +72,7 @@ export const useSettings = create<Settings & Actions>()(
           continuous: { ...current.continuous, ...s.continuous },
           machine: { ...current.machine, ...s.machine },
           output: { ...current.output, ...s.output },
+          imageDots: { ...current.imageDots, ...s.imageDots },
           qr: { ...current.qr, ...s.qr },
           names: { ...current.names, ...s.names },
           view: { ...current.view, ...s.view }

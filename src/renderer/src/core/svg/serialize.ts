@@ -98,7 +98,8 @@ export function serializeGroupContent(group: FlatGroup, m: Matrix, opts: Content
     if (n.type === 'image') {
       const mm = multiply(m, n.matrix)
       const axisAligned = Math.abs(mm[1]) < 1e-9 && Math.abs(mm[2]) < 1e-9 && mm[0] > 0 && mm[3] > 0
-      const op = n.opacity < 1 ? attr('opacity', f(n.opacity)) : ''
+      // an image made of dots is drawn pixel for pixel, so the dots do not smear into greys
+      const op = (n.opacity < 1 ? attr('opacity', f(n.opacity)) : '') + (n.crisp ? ' style="image-rendering:pixelated"' : '')
       if (axisAligned) {
         lines.push(
           `${pad}<image${attr('id', n.id)} x="${f(mm[4])}" y="${f(mm[5])}" width="${f(mm[0])}" height="${f(mm[3])}" preserveAspectRatio="none"${op} href="${n.href}"/>`

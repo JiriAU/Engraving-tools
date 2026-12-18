@@ -1,6 +1,7 @@
 /**
  * Writes the physical pixel size (the pHYs chunk) into a PNG, so software that
- * reads it imports the image at the right size in millimetres.
+ * reads it imports the image at the right size in millimetres, and writes a
+ * PNG of greys from its pixels.
  */
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
@@ -84,4 +85,40 @@ export function getPngDpi(png: Uint8Array): number | null {
     pos += 12 + len
   }
   return null
+}
+
+/**
+ * A PNG of greys, one byte a pixel from 0 black to 255 white, that says how
+ * many of its pixels go in a millimetre. Nothing is changed on the way: the
+ * pixels in the file are the pixels given, which matters for a picture made
+ * of dots.
+ */
+export async function greyPng(pixels: Uint8Array, width: number, height: number, pixelsPerMm: number): Promise<Uint8Array> {
+  if (!(width > 0) || !(height > 0) || pixels.length !== width * height) throw new Error('The picture and its size do not match.')
+  const header = new Uint8Array(13)
+  const hv = new DataView(header.buffer)
+  hv.setUint32(0, width)
+  hv.setUint32(4, height)
+  header[8] = 8 // bits a pixel
+  header[9] = 0 // greys
+  const phys = new Uint8Array(9)
+  const pv = new DataView(phys.buffer)
+  const perMetre = Math.round(pixelsPerMm * 1000)
+  pv.setUint32(0, perMetre)
+  pv.setUint32(4, perMetre)
+  phys[8] = 1 // unit: metre
+
+  // every row starts with a byte that says it is stored as it is
+  const rows = new Uint8Array((width + 1) * height)
+  for (let y = 0; y < height; y++) rows.set(pixels.subarray(y * width, (y + 1) * width), y * (width + 1) + 1)
+  const packed = new Uint8Array(await new Response(new Blob([rows as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
+
+  const parts = [Uint8Array.from(SIGNATURE), chunk('IHDR', header), chunk('pHYs', phys), chunk('IDAT', packed), chunk('IEND', new Uint8Array(0))]
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
 }

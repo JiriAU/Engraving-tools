@@ -3,6 +3,7 @@
 import type { LayoutInput, MachineInput, Variant } from '../../core/geometry/layout'
 import type { PatternInput } from '../../core/geometry/pattern'
 import type { ErrorLevel } from '../../core/qr/encode'
+import type { DitherKind } from '../../core/raster/dither'
 import type { QrEngrave } from '../../core/qr/outline'
 import type { FitBox, FitMode } from '../../core/svg/document'
 import type { RimDirection } from '../../core/svg/serialize'
@@ -47,6 +48,17 @@ export interface Settings {
   }
   artworkFit: FitMode
   artworkBox: FitBox
+  /**
+   * How photos in the artwork are engraved: as greys, or as dots. The dots are made when the file is
+   * saved, after the photo is warped, because dots that are warped afterwards smear into greys.
+   */
+  imageDots: {
+    kind: 'none' | DitherKind
+    /** halftone: from the middle of one dot to the next */
+    spacing: number
+    /** halftone: how far the rows of dots are turned, in degrees */
+    angle: number
+  }
   /** how QR codes are made. What a code says is not saved, since it may be a password. */
   qr: {
     level: ErrorLevel
@@ -135,6 +147,7 @@ export const DEFAULTS: Settings = {
   output: { rim: 'left', mirror: false, pngDpi: 254, designDpi: 72 },
   artworkFit: 'contain',
   artworkBox: 'artboard',
+  imageDots: { kind: 'none', spacing: 0.5, angle: 45 },
   qr: { level: 'H', engrave: 'background', minSquare: 0.5 },
   names: { enabled: false, list: '', fontId: '', fontLabel: '', capHeight: 10, second: '', secondHeight: 5, dx: 0, dy: 0, maxWidth: 0, rule: 'shrink', shown: 0 },
   // the graphics start as bare steel showing through the coating

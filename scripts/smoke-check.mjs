@@ -12,6 +12,7 @@
 //       or: node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +27,7 @@ const exe = packaged ? resolve(packaged) : join(root, 'node_modules/electron/dis
 const container = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const work = mkdtempSync(join(tmpdir(), 'engraving-tools-smoke-'))
 const profile = join(work, 'profile')
-// Saving a batch of files asks for a folder; the app takes this one instead of showing the dialog.
+// Saving a file or a batch of files asks where; the app takes this folder instead of showing the dialog.
 const exportDir = join(work, 'names')
 mkdirSync(exportDir)
 // A window that is covered or minimised has its timers slowed to one a second, which makes the
@@ -126,11 +127,20 @@ async function connect() {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
   }
+  /** A drag of the real mouse from one place in the window to another, in a few steps. */
+  const drag = async (from, to) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x, y: from.y })
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', clickCount: 1 })
+    for (let i = 1; i <= 5; i++) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + ((to.x - from.x) * i) / 5, y: from.y + ((to.y - from.y) * i) / 5, button: 'left', buttons: 1 })
+    }
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: to.x, y: to.y, button: 'left', clickCount: 1 })
+  }
   await send('Runtime.enable')
   await send('Log.enable')
   await send('Page.enable')
   await new Promise((r) => setTimeout(r, 1500))
-  return { evaluate, shot, click, problems }
+  return { evaluate, shot, click, drag, problems }
 }
 
 /** Ask the window to close, as its X button and Alt+F4 do. window.close() from the page is not the same: it is not asked about. */
@@ -189,7 +199,7 @@ const PROJECT = `({
 try {
   // ---------------------------------------------------------------- first run: the tool
   start()
-  let { evaluate, shot, click, problems } = await connect()
+  let { evaluate, shot, click, drag, problems } = await connect()
 
   const url = await evaluate('location.href')
   check('loads from disk', url.startsWith('file:'), url)
@@ -790,6 +800,122 @@ try {
   )
   await shot('tool-puzzle')
 
+  // Photo prep: a photo becomes dots, is cropped with the mouse, is saved as a PNG for flat work,
+  // and goes to the tumbler tool, which makes the dots itself after warping the photo.
+  const PHOTO_BUSY = `(document.querySelector('[data-photo-size]')?.textContent ?? 'working').includes('working')`
+  const PHOTO_SIZE = `(document.querySelector('[data-photo-size]')?.textContent ?? '').replace(' · working…', '')`
+  const COLOURS = `(() => {
+    const c = document.querySelector('canvas[data-dots]')
+    if (!c) return 0
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    const seen = new Set()
+    for (let p = 0; p < d.length; p += 4) seen.add((d[p] << 16) | (d[p + 1] << 8) | d[p + 2])
+    return seen.size
+  })()`
+  const UNTIL = (test) => `for (let i = 0; i < 60 && !(${test}); i++) { ${WAIT(250)} }`
+  const photoDots = await evaluate(`(async () => {
+    ${TOOL('Photo')}
+    ${WAIT(500)}
+    document.querySelector('button[data-sample]').click()
+    ${UNTIL(`document.querySelector('canvas[data-dots]')`)}
+    // the close-up shows every dot; shown whole, a large photo has its dots averaged
+    ${RADIO('Show', 'Close up')}.click()
+    ${WAIT(400)}
+    const size = ${PHOTO_SIZE}
+    const dots = ${COLOURS}
+    ${CHOOSE('Dots', 'none')}
+    ${UNTIL(`${COLOURS} > 50`)}
+    const greys = ${COLOURS} > 50
+    ${CHOOSE('Dots', 'halftone')}
+    ${UNTIL(`${COLOURS} === 2`)}
+    const halftone = ${COLOURS}
+    ${CHOOSE('Dots', 'floyd')}
+    ${UNTIL(`${COLOURS} === 2`)}
+    ${CHOOSE('Shape', '1:1')}
+    ${UNTIL(`${PHOTO_SIZE}.includes('800 × 800')`)}
+    const square = ${PHOTO_SIZE}
+    ${CHOOSE('Shape', 'free')}
+    ${RADIO('Show', 'Crop')}.click()
+    ${WAIT(500)}
+    const handles = document.querySelectorAll('rect[data-handle]').length
+    const r = document.querySelector('rect[data-handle="se"]').getBoundingClientRect()
+    return JSON.stringify({ size, dots, greys, halftone, square, handles, x: r.x + r.width / 2, y: r.y + r.height / 2 })
+  })()`).then(JSON.parse)
+  // the lower right corner of the square frame, pulled a good way to the left and a little up
+  await drag(photoDots, { x: photoDots.x - 200, y: photoDots.y - 100 })
+  const photoUse = await evaluate(`(async () => {
+    ${UNTIL(`!${PHOTO_SIZE}.includes('800 × 800')`)}
+    const cropped = ${PHOTO_SIZE}
+    ${BUTTON('Whole photo')}.click()
+    ${RADIO('Show', 'Result')}.click()
+    ${UNTIL(`${PHOTO_SIZE}.includes('800 × 600 dots') && !${PHOTO_BUSY}`)}
+    ${WAIT(300)}
+    ${BUTTON('Save a PNG for flat work')}.click()
+    ${UNTIL(`document.querySelector('[role="status"]')`)}
+    const saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    ${BUTTON('Use on the tumbler')}.click()
+    ${UNTIL(`document.querySelector('select[aria-label="Photos"]')`)}
+    const photos = document.querySelector('select[aria-label="Photos"]')?.value
+    // an earlier check left the design as a pattern; one photo is what is checked here
+    ${RADIO('Design type', 'Logo')}.click()
+    ${UNTIL(`document.querySelector('[title="sample photo.png"]')`)}
+    ${WAIT(600)}
+    const artwork = !!document.querySelector('[title="sample photo.png"]')
+    ${BUTTON('Save as PNG')}.click()
+    ${UNTIL(`document.querySelector('[role="status"]')`)}
+    return JSON.stringify({ cropped, saved, photos, artwork, tumbler: document.querySelector('[role="status"]')?.textContent ?? '' })
+  })()`).then(JSON.parse)
+  // the flat file: greys of eight bits, only black and white among them, 100 pixels to the centimetre
+  const flatPng = existsSync(join(exportDir, 'sample photo 100 lines.png')) ? readFileSync(join(exportDir, 'sample photo 100 lines.png')) : null
+  const flat = { header: '', perMetre: 0, values: '' }
+  for (let pos = 8; flatPng && pos + 12 <= flatPng.length; ) {
+    const length = flatPng.readUInt32BE(pos)
+    const type = flatPng.toString('latin1', pos + 4, pos + 8)
+    const data = flatPng.subarray(pos + 8, pos + 8 + length)
+    if (type === 'IHDR') flat.header = `${data.readUInt32BE(0)}x${data.readUInt32BE(4)} bits ${data[8]} kind ${data[9]}`
+    if (type === 'pHYs') flat.perMetre = data.readUInt32BE(0)
+    if (type === 'IDAT') {
+      const rows = inflateSync(data)
+      const seen = new Set()
+      for (let y = 0; y < 600; y++) for (let x = 1; x <= 800; x++) seen.add(rows[y * 801 + x])
+      flat.values = [...seen].sort((a, b) => a - b).join(',')
+    }
+    pos += 12 + length
+  }
+  // the tumbler's file: every pixel of the warped photo is black or white, or clear outside it
+  const tumblerPng = existsSync(join(exportDir, 'sample photo-tumbler-254dpi.png')) ? readFileSync(join(exportDir, 'sample photo-tumbler-254dpi.png')).toString('base64') : ''
+  const warped = await evaluate(`(async () => {
+    if (!${JSON.stringify(tumblerPng)}) return 'no file'
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(${JSON.stringify(tumblerPng)}), (c) => c.charCodeAt(0))]))
+    const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height
+    const g = c.getContext('2d'); g.drawImage(bitmap, 0, 0)
+    const d = g.getImageData(0, 0, c.width, c.height).data
+    let black = 0, white = 0, other = 0
+    for (let p = 0; p < d.length; p += 4) {
+      if (d[p + 3] === 0) continue
+      if (d[p + 3] === 255 && d[p] === 0 && d[p + 1] === 0 && d[p + 2] === 0) black++
+      else if (d[p + 3] === 255 && d[p] === 255 && d[p + 1] === 255 && d[p + 2] === 255) white++
+      else other++
+    }
+    return [black > 20000, white > 20000, other].join('|')
+  })()`)
+  const photo = [photoDots.size, photoDots.dots, photoDots.greys, photoDots.halftone, photoDots.square, photoDots.handles].join('|')
+  check('photo prep turns a photo into dots, and a square part of it when asked', photo === '80.0 × 60.0 mm · 800 × 600 dots|2|true|2|80.0 × 80.0 mm · 800 × 800 dots|8', photo)
+  const croppedTo = /^80\.0 × (\d+\.\d) mm · 800 × \d+ dots$/.exec(photoUse.cropped)
+  // narrower by more than it is lower, so the kept part is now higher than it is wide
+  check('the frame around the kept part is dragged with the mouse', !!croppedTo && +croppedTo[1] > 85 && +croppedTo[1] < 130, photoUse.cropped)
+  check(
+    'its PNG for flat work holds only black and white, a row for each engraved line',
+    photoUse.saved === 'Saved sample photo 100 lines.png' && flat.header === '800x600 bits 8 kind 0' && flat.perMetre === 10000 && flat.values === '0,255',
+    `${photoUse.saved}; ${flat.header}; ${flat.perMetre} to the metre; values ${flat.values}`
+  )
+  check(
+    'the tumbler takes the photo and makes the dots after warping it',
+    photoUse.photos === 'floyd' && photoUse.artwork && photoUse.tumbler === 'Saved sample photo-tumbler-254dpi.png' && warped === 'true|true|0',
+    `${JSON.stringify(photoUse)}; ${warped}`
+  )
+  await shot('tool-photo')
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}
@@ -854,7 +980,7 @@ try {
   check('the app kept its files in the profile made for this run', existsSync(join(profile, 'tumbler-presets.json')))
   writeFileSync(join(profile, 'recent-projects.json'), JSON.stringify({ version: 1, projects: [projectFile] }))
   start()
-  ;({ evaluate, shot, click, problems } = await connect())
+  ;({ evaluate, shot, click, drag, problems } = await connect())
 
   const opened = await evaluate(`(async () => {
     const found = await ${MENU_ITEM('file', 'Smoke badge.etproj')}

@@ -34,6 +34,46 @@ const identity: LayoutInput = {
 }
 
 describe('raster warp', () => {
+  it('turns the warped image into dots last, when dots are asked for', () => {
+    const w = 60
+    const h = 40
+    // a mid grey with a clear strip down its right side
+    const src = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < 50; x++) src.set([128, 128, 128, 255], (y * w + x) * 4)
+    const job: RasterJob = {
+      layout: { ...identity, logo: { ...identity.logo, width: 60, height: 40 } },
+      src,
+      srcWidth: w,
+      srcHeight: h,
+      designToSrc: [1, 0, 0, 1, 0, 0],
+      outWidth: w,
+      outHeight: h,
+      pixelToOut: [1, 0, 0, 1, -30, 0],
+      supersample: 1
+    }
+    const greys = warpRaster(job)
+    expect(greys.data[(10 * w + 10) * 4]).toBe(128)
+    const out = warpRaster({ ...job, dots: { kind: 'floyd', cell: 4, angle: 45 } })
+    let black = 0
+    let white = 0
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4
+        const [r, g, b, a] = out.data.subarray(p, p + 4)
+        if (x >= 51) {
+          // what the image does not cover stays clear
+          expect(a).toBe(0)
+        } else if (x < 49) {
+          expect(a).toBe(255)
+          expect(r === g && g === b && (r === 0 || r === 255)).toBe(true)
+          if (r === 0) black++
+          else white++
+        }
+      }
+    }
+    expect(black / (black + white)).toBeCloseTo(0.5, 1)
+  })
+
   it('reproduces the image when nothing needs correcting', () => {
     const w = 40
     const h = 30

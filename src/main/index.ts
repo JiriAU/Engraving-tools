@@ -239,6 +239,13 @@ function registerIpc(): void {
     if (!win) return null
     const data = options?.data
     if (typeof data !== 'string' && !(data instanceof Uint8Array)) throw new Error('Nothing to save.')
+    // The automated check of the app names a folder here, since it cannot click through a dialog.
+    const checkDir = process.env['ENGRAVING_TOOLS_EXPORT_DIR'] ?? ''
+    if (checkDir !== '') {
+      const name = basename(String(options.defaultName ?? 'export'))
+      await writeFile(join(checkDir, name), data)
+      return name
+    }
     const result = await dialog.showSaveDialog(win, {
       title: typeof options.title === 'string' ? options.title : 'Save',
       defaultPath: basename(String(options.defaultName ?? 'export')),

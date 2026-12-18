@@ -14,7 +14,7 @@ import { fileNames, placeName } from '../../core/text/names'
 import { platform } from '../../platform'
 import { nameStyle } from './names'
 import type { Pipeline } from './pipeline'
-import { warpImage } from './rasterClient'
+import { type ImageDots, warpImage } from './rasterClient'
 import type { Settings } from './store'
 
 /** xTool Studio and XCS read SVG user units as 96 per inch. */
@@ -56,12 +56,21 @@ export interface BuiltOutput {
   heightMm: number
 }
 
-/** Warped paths with their images warped at the export resolution. */
+/** The dots that photos are saved as, or null when their greys are kept. */
+function dotsOf(s: Settings): ImageDots | null {
+  const { kind, spacing, angle } = s.imageDots
+  return kind === 'none' ? null : { kind, spacing, angle }
+}
+
+/**
+ * Warped paths with their images warped at the export resolution. Images that are
+ * to be engraved as dots are turned into dots here, after the warp, on the pixels of the file.
+ */
 async function withImages(vectors: FlatGroup, p: Pipeline, s: Settings, o: Orientation): Promise<FlatGroup> {
   if (!p.layout || !p.input) throw new Error('There is nothing to export yet.')
   const done = new Map<FlatImage, FlatImage | null>()
   for (const image of p.pending) {
-    done.set(image.node, await warpImage(image, p.input, p.layout.clip, o, s.output.pngDpi, 2))
+    done.set(image.node, await warpImage(image, p.input, p.layout.clip, o, s.output.pngDpi, 2, dotsOf(s)))
   }
   return replaceImages(vectors, (img) => done.get(img) ?? null)
 }
@@ -124,7 +133,10 @@ export async function exportSvg(p: Pipeline, s: Settings): Promise<string | null
   })
 }
 
-/** Draw an SVG into a bitmap at a given resolution. */
+/**
+ * Draw an SVG into a bitmap at a given resolution. The drawing is not stretched to the whole
+ * number of pixels the bitmap has: images in it were made on this pixel grid, and stay on it.
+ */
 export async function rasterizeSvg(svg: string, widthMm: number, heightMm: number, dpi: number): Promise<Uint8Array> {
   const width = Math.max(1, Math.round((widthMm * dpi) / MM_PER_INCH))
   const height = Math.max(1, Math.round((heightMm * dpi) / MM_PER_INCH))
@@ -139,7 +151,7 @@ export async function rasterizeSvg(svg: string, widthMm: number, heightMm: numbe
     canvas.height = height
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Could not create the image.')
-    ctx.drawImage(img, 0, 0, width, height)
+    ctx.drawImage(img, 0, 0, (widthMm * dpi) / MM_PER_INCH, (heightMm * dpi) / MM_PER_INCH)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('Could not create the image.')
     return setPngDpi(new Uint8Array(await blob.arrayBuffer()), dpi)

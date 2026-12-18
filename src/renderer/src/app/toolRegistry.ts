@@ -1,9 +1,10 @@
-import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { Contrast, CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
+import { PhotoPrepTool } from '../tools/photo-prep/PhotoPrepTool'
 import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
@@ -30,6 +31,14 @@ export const TOOLS: ToolDefinition[] = [
     component: TaperedTumblerTool,
     project: tumblerProject,
     settings: TumblerAppSettings
+  },
+  {
+    id: 'photo-prep',
+    name: 'Photo prep',
+    short: 'Photo',
+    description: 'Crop a photo, set its tone and turn it into dots, for the tumbler or as a PNG for flat work.',
+    icon: Contrast,
+    component: PhotoPrepTool
   },
   {
     id: 'cut-outline',

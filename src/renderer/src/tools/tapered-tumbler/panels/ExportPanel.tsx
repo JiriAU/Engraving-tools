@@ -4,10 +4,11 @@ import { boxIsEmpty } from '../../../core/bezier/cubic'
 import { embraceTrapezoid } from '../../../core/geometry/embrace'
 import type { Layout } from '../../../core/geometry/layout'
 import { zAt } from '../../../core/geometry/profile'
+import { DITHERS } from '../../../core/raster/dither'
 import { contentBox } from '../../../core/svg/flatten'
 import { orient } from '../../../core/svg/serialize'
 import { envelopeFrame } from '../../../core/svg/template'
-import { Button, Note, Readout } from '../../../ui/controls'
+import { Button, Field, Note, NumberInput, Readout, Select } from '../../../ui/controls'
 import { exportFrame, exportNames, exportPng, exportSvg } from '../exports'
 import { usePipeline } from '../pipeline'
 import { useSettings } from '../store'
@@ -44,6 +45,39 @@ function EmbraceComparison(props: { layout: Layout; u: UnitInfo }): ReactNode {
         <Readout label="Far edge: exact" value={u.fmt(far, d)} />
       </div>
     </details>
+  )
+}
+
+const PHOTO_CHOICES = [{ value: 'none' as const, label: 'Greys, as they are' }, ...DITHERS.map((d) => ({ value: d.value, label: `Dots: ${d.label}` }))]
+
+/**
+ * How the photos in the artwork are saved. Shown only when there is one: dots
+ * are made last, on the pixels of the saved file.
+ */
+function PhotoDots(): ReactNode {
+  const dots = useSettings((s) => s.imageDots)
+  const pngDpi = useSettings((s) => s.output.pngDpi)
+  const patch = useSettings((s) => s.patchImageDots)
+  const u = useUnits()
+  const lines = +(pngDpi / 2.54).toFixed(1)
+  return (
+    <>
+      <Field
+        label="Photos"
+        hint={
+          dots.kind === 'none'
+            ? 'A coating is burned away or left, with nothing in between. Choose dots for a photo on a coated tumbler.'
+            : `The dots are made when the file is saved, one row of them for each engraved line. In xTool Studio, set ${lines} lines per cm and the bitmap mode Grayscale, so that it does not make dots of its own.`
+        }
+      >
+        <Select ariaLabel="Photos" width={200} value={dots.kind} onChange={(kind) => patch({ kind })} options={PHOTO_CHOICES} />
+      </Field>
+      {dots.kind === 'halftone' && (
+        <Field label="Halftone dots" hint="From the middle of one dot to the next.">
+          <NumberInput ariaLabel="Halftone dot spacing" value={dots.spacing} onChange={(spacing) => patch({ spacing })} min={0.2} max={5} factor={u.factor} unit={u.unit} decimals={u.unit === 'in' ? 3 : 2} step={u.unit === 'in' ? 0.005 : 0.1} />
+        </Field>
+      )}
+    </>
   )
 }
 
@@ -87,6 +121,7 @@ export function ExportPanel(): ReactNode {
       <RimPoints />
       <MirrorToggle />
       <ImageResolution />
+      {pipeline.pending.length > 0 && <PhotoDots />}
 
       {names.on && (
         <>

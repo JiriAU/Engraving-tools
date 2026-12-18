@@ -30,6 +30,7 @@ function worked(): Settings {
   s.machine = { ...s.machine, dRefMode: 'at', dRefAt: 35, tiltMode: 'none' }
   s.artworkFit = 'stretch'
   s.artworkBox = 'content'
+  s.imageDots = { kind: 'stucki', spacing: 0.8, angle: 30 }
   s.names = { ...s.names, enabled: true, list: 'Anna\nBen | Best man', fontId: 'installed:Arial-BoldMT', fontLabel: 'Arial Bold', capHeight: 8, dy: 12, rule: 'wider', shown: 1 }
   s.view = { ...s.view, tab: '3d', bodyColor: '#aa0000', graphicColor: '#ffffff' }
   return s
@@ -115,7 +116,7 @@ describe('tumbler project', () => {
     const data = writeProjectData(worked(), [])
     const saved = JSON.stringify(data)
     expect(Object.keys(data.settings).sort()).toEqual(
-      ['artworkBox', 'artworkFit', 'colours', 'continuous', 'logo', 'machine', 'names', 'pattern', 'profile', 'rotary', 'variant'].sort()
+      ['artworkBox', 'artworkFit', 'colours', 'continuous', 'imageDots', 'logo', 'machine', 'names', 'pattern', 'profile', 'rotary', 'variant'].sort()
     )
     expect(data.settings.colours).toEqual({ body: '#aa0000', graphic: '#ffffff' })
     for (const appSetting of ['units', 'measure', 'shimSpan', 'pngDpi', 'designDpi', 'mirror', '"rim"', 'showFrame']) {
@@ -200,6 +201,17 @@ describe('tumbler project', () => {
     // what is typed, and the font that was picked, is text of its own and is kept as it is
     const typed = { list: 'no-such-word', fontId: 'no-such-word', fontLabel: 'no-such-word', second: 'no-such-word' }
     expect(readProjectSettings(nonsense(BLANK_PROJECT), SETTINGS_VERSION)).toEqual({ ...BLANK_PROJECT, names: { ...BLANK_PROJECT.names, ...typed } })
+  })
+
+  it('holds whether photos are engraved as dots, and opens an older project with their greys kept', () => {
+    const s = worked()
+    const data = JSON.parse(JSON.stringify(writeProjectData(s, [])))
+    expect(data.settings.imageDots).toEqual({ kind: 'stucki', spacing: 0.8, angle: 30 })
+    expect(settingsFromProject(readProjectData(data).settings, DEFAULTS.view).imageDots).toEqual(s.imageDots)
+    const { imageDots: _dots, ...older } = data.settings
+    expect(readProjectSettings(older, SETTINGS_VERSION).imageDots).toEqual({ kind: 'none', spacing: 0.5, angle: 45 })
+    // a way of making dots this version does not know is not passed on to the code that makes them
+    expect(readProjectSettings({ ...older, imageDots: { kind: 'sparkle', spacing: 1, angle: 0 } }, SETTINGS_VERSION).imageDots).toEqual({ kind: 'none', spacing: 1, angle: 0 })
   })
 
   it('holds the names in bulk with the job, but not which name the preview shows', () => {

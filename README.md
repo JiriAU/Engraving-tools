@@ -69,6 +69,7 @@ Right panel:
 - **Names in bulk** (folded away at first): the same job once per name from a list. See "Names in bulk" below.
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
+  When the artwork holds a photo, "Photos" chooses between keeping its greys and saving it as dots. The dots are made when the file is saved, after the photo is warped, on the pixels of the file. See "Photo prep" below.
 
 A dimension that cannot be right is reported in the section it was entered in, in that section's heading, and in the preview.
 
@@ -105,6 +106,21 @@ Personalised cups are the same job repeated with one word changed. Under Names i
 - **Checks**: the preview shows any name from the list, with a shortcut to the longest. The section warns about letters the font has no shape for, and names that reach outside the artwork area.
 
 The list and the font choice are saved with the project; the outlines are made again from them. Text is straight for now, not on an arc. Names go on a logo or a continuous wrap, not on a pattern wrap.
+
+## Photo prep
+
+A coating is either burned away or left, with nothing in between, so a photo is engraved as dots: many where it is dark, few where it is light. This tool crops a photo, sets its tone and turns it into dots, for the tumbler tool or as a PNG for flat work.
+
+- **Crop and size**: the Crop view shows the whole photo with a frame around the part that is kept. Drag the frame to move it and its handles to change it, or hold it to a shape such as a square. Give the width the photo is engraved at; the height follows.
+- **Lines per cm**: the photo gets one row of pixels for each engraved line. The same number has to be set in the laser program, or it scales the picture and the dots smear into greys.
+- **Tone**: black point, white point, brightness, contrast and sharpening, and "Auto levels", which stretches the photo's own darkest and lightest greys to black and white. Sharpening is done at the engraved size, so its edges are a line or two wide.
+- **Negative**: on a dark coating the engraved dots are the light ones, so the light parts of the photo are engraved. Switch it off for materials the laser darkens.
+- **Dots**: Floyd–Steinberg, Jarvis, Stucki and Atkinson pass what a dot could not show on to the pixels beside it, each a little differently. Ordered draws a regular woven pattern. Halftone draws round dots in rows, as in a newspaper, at a spacing and angle you choose; fine halftones are laid on the pixels exactly, so no bands appear. "Greys, no dots" keeps the greys for a material that takes them.
+- **The preview**: Result shows the photo as it will burn, in the colours set for the tumbler preview or in black on white. A large photo is shown whole by averaging its dots, so its tones are true. Close up shows every dot.
+- **Use on the tumbler**: the adjusted photo, still as greys, becomes the artwork of the tumbler tool, along with the choice of dots and the lines per cm. The tumbler tool warps it first and makes the dots when it saves, because dots that are warped afterwards smear.
+- **Save a PNG for flat work**: black and white pixels only, written exactly as they were made, with the size in millimetres stored in the file.
+
+In xTool Studio, set the same lines per cm, choose the bitmap mode Grayscale, and do not scale or turn the picture. Studio has no setting that leaves a picture alone (its bitmap modes are Grayscale and six kinds of dots of its own); in Grayscale a black pixel gets full power and a white one none, which is what a picture of dots needs. Whether it then burns the dots one for one has not been checked on the machine yet: engrave a small piece first.
 
 ## Cut outline
 
@@ -251,10 +267,11 @@ src/renderer/src/core      calculations, no interface code
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
   svg/                     reading, flattening, warping and writing SVG
-  raster/                  image warping and PNG resolution
+  raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
+  photo-prep/              photos cropped, adjusted and turned into dots
   cut-outline/             a cut line and hanging hole around artwork
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   stencil-maker/           stencils with bridges for the islands

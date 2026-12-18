@@ -21,6 +21,8 @@ export interface ProjectSettings {
   machine: Settings['machine']
   artworkFit: Settings['artworkFit']
   artworkBox: Settings['artworkBox']
+  /** whether photos in the artwork are engraved as greys or as dots */
+  imageDots: Settings['imageDots']
   /** names in bulk: the list and how a name is set. Which name the preview shows is not part of the job. */
   names: Omit<Settings['names'], 'shown'>
   /** how the tumbler looks in the 3D preview */
@@ -55,6 +57,7 @@ export function projectSettings(s: Settings): ProjectSettings {
     machine: s.machine,
     artworkFit: s.artworkFit,
     artworkBox: s.artworkBox,
+    imageDots: s.imageDots,
     names,
     colours: { body: s.view.bodyColor, graphic: s.view.graphicColor }
   }
@@ -76,6 +79,7 @@ export function settingsFromProject(p: ProjectSettings, view: Settings['view']):
     machine: copy.machine,
     artworkFit: copy.artworkFit,
     artworkBox: copy.artworkBox,
+    imageDots: copy.imageDots,
     names: { ...copy.names, shown: 0 },
     view: { ...view, bodyColor: copy.colours.body, graphicColor: copy.colours.graphic }
   }
@@ -100,6 +104,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'machine.tiltMode': ['auto', 'none', 'custom'],
   artworkFit: ['contain', 'stretch'],
   artworkBox: ['artboard', 'content'],
+  'imageDots.kind': ['none', 'floyd', 'jarvis', 'stucki', 'atkinson', 'ordered', 'halftone'],
   'names.rule': ['shrink', 'wider']
 }
 

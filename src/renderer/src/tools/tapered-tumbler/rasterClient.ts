@@ -1,5 +1,6 @@
 import type { LayoutInput } from '../../core/geometry/layout'
 import type { Bounds } from '../../core/geometry/mappings/types'
+import type { DitherKind } from '../../core/raster/dither'
 import type { RasterJob, RasterResult } from '../../core/raster/warp'
 import type { PendingImage } from '../../core/svg/patternWarp'
 import type { Orientation } from '../../core/svg/serialize'
@@ -73,6 +74,13 @@ function toDataUrl(result: RasterResult): string {
   return canvas.toDataURL('image/png')
 }
 
+/** Dots to turn a warped image into, with the halftone's spacing in millimetres. */
+export interface ImageDots {
+  kind: DitherKind
+  spacing: number
+  angle: number
+}
+
 /**
  * Warp one image of the artwork. The result is an image node in output space
  * whose pixels line up with the canvas pixel grid at the given DPI.
@@ -80,7 +88,8 @@ function toDataUrl(result: RasterResult): string {
  * The image comes with the map that applies to it: the layout's own map, or
  * for a pattern the map of the copy it belongs to. Its matrix is in that map's
  * millimetres. `clip` is the seam and band limits, `orientation` says how
- * output space sits on the canvas.
+ * output space sits on the canvas. With `dots` the image comes back as black
+ * and white dots, made on the pixels of the canvas after the warp.
  */
 export async function warpImage(
   pending: PendingImage,
@@ -88,7 +97,8 @@ export async function warpImage(
   clip: Bounds | null,
   orientation: Orientation,
   dpi: number,
-  supersample: number
+  supersample: number,
+  dots: ImageDots | null = null
 ): Promise<FlatImage | null> {
   const image = pending.node
   const full = getDecoded(image.href)
@@ -144,7 +154,8 @@ export async function warpImage(
     outWidth,
     outHeight,
     pixelToOut: multiply(canvasToOut, pixelToCanvas),
-    supersample
+    supersample,
+    dots: dots ? { kind: dots.kind, cell: dots.spacing * ppmm, angle: dots.angle } : null
   })
 
   return {
@@ -152,6 +163,7 @@ export async function warpImage(
     id: image.id,
     href: toDataUrl(result),
     opacity: image.opacity,
+    ...(dots ? { crisp: true } : {}),
     matrix: multiply(canvasToOut, [outWidth / ppmm, 0, 0, outHeight / ppmm, px0 / ppmm, py0 / ppmm])
   }
 }

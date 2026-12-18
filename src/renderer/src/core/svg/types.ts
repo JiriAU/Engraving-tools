@@ -36,6 +36,8 @@ export interface FlatImage {
   /** maps the unit square (0..1, 0..1) onto the image's box */
   matrix: Matrix
   opacity: number
+  /** the image is made of dots that must stay as they are: draw its pixels as squares, never smoothed */
+  crisp?: boolean
 }
 
 export interface FlatGroup {

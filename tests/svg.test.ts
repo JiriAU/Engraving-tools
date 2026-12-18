@@ -322,6 +322,15 @@ describe('placing, warping and writing', () => {
     expect(box.maxY).toBeLessThanOrEqual(again.artboard.height + 1e-3)
   })
 
+  it('writes an image made of dots so that it is drawn pixel for pixel', () => {
+    const image = { type: 'image' as const, href: 'data:image/png;base64,AAAA', matrix: [20, 0, 0, 10, 5, 5] as [number, number, number, number, number, number], opacity: 1 }
+    const write = (crisp: boolean): string => serializeSvg({ type: 'group', children: [crisp ? { ...image, crisp } : image] }, { widthMm: 30, heightMm: 20, toCanvas: [1, 0, 0, 1, 0, 0], dpi: 25.4 })
+    expect(write(true)).toContain('style="image-rendering:pixelated"')
+    expect(write(false)).not.toContain('image-rendering')
+    // the mark does not get in the way of reading the file back
+    expect(flattenSvg(parseSvg(write(true))).diagnostics).toEqual([])
+  })
+
   it('builds a design template with guides', () => {
     const logo = designTemplate(computeLayout(input))
     expect(logo.artboard.width).toBe(80)
