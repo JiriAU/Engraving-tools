@@ -1,5 +1,7 @@
 /** The small bridge between the window and the desktop shell. */
 
+import type { UpdateStatus } from './updates'
+
 export interface FileFilter {
   name: string
   extensions: string[]
@@ -102,6 +104,22 @@ export interface DesktopApi {
    * and nothing it points to is fetched. Null where PDFs cannot be made (in a browser).
    */
   makePdf(html: string): Promise<Uint8Array | null>
+  /** Where app updates stand. How the last restart-to-update went is told once, by the first call after it. */
+  updateStatus(): Promise<UpdateStatus>
+  /** Look for a newer version. Does nothing while a check, a download or an install is under way. */
+  checkForUpdates(): Promise<void>
+  /** Download the version that was found. Nothing is installed by this. */
+  downloadUpdate(): Promise<void>
+  cancelUpdate(): Promise<void>
+  /**
+   * Close the app, install the downloaded version and start it again. Refused (false) while a window
+   * has unsaved work: settle that first and call setUnsaved(false).
+   */
+  installUpdate(): Promise<boolean>
+  /** Open the page the installers are published on, in the browser. */
+  openDownloadPage(): Promise<void>
+  /** Called whenever the update status changes. Returns the function that stops listening. */
+  onUpdateStatus(handler: (status: UpdateStatus) => void): () => void
 }
 
 export const IPC = {
@@ -121,5 +139,12 @@ export const IPC = {
   saveData: 'data:save',
   chooseFolder: 'folder:choose',
   writeToFolder: 'folder:write',
-  makePdf: 'pdf:make'
+  makePdf: 'pdf:make',
+  updateStatus: 'updates:status',
+  checkForUpdates: 'updates:check',
+  downloadUpdate: 'updates:download',
+  cancelUpdate: 'updates:cancel',
+  installUpdate: 'updates:install',
+  openDownloadPage: 'updates:openPage',
+  updateChanged: 'updates:changed'
 } as const

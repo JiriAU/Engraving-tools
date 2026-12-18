@@ -2,7 +2,7 @@
 // It checks the things unit tests cannot: that the window loads from disk, that the desktop
 // bridge works, that the menu bar, the side panels and the settings work, that a project is
 // opened, saved and guarded against closing, that an image is warped by the background worker,
-// and that a pattern wrap is drawn.
+// that a pattern wrap is drawn, and that the updater is in place.
 //
 // The app runs in a profile folder of its own, made for this run, so the settings, presets and
 // recent projects of the person using this computer are never read or changed.
@@ -224,8 +224,20 @@ try {
   check(
     'desktop bridge present',
     bridge ===
-      'chooseFolder,clearRecentProjects,loadData,loadPresets,makePdf,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,writeToFolder',
+      'cancelUpdate,checkForUpdates,chooseFolder,clearRecentProjects,downloadUpdate,installUpdate,loadData,loadPresets,makePdf,onCloseRequest,onUpdateStatus,openDownloadPage,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,updateStatus,writeToFolder',
     bridge
+  )
+  // A copy started from the source code has nothing to update. A packed one must have found its updater:
+  // "broken" would mean the updater library did not come along in the build. What a check answers depends
+  // on the network and on what is published, so any answer is fine here.
+  const updater = await evaluate(`window.desktop.updateStatus().then((s) => s.mode + ':' + s.state.kind + ':' + s.version)`)
+  const appVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
+  check(
+    'updater in place',
+    packaged
+      ? new RegExp(`^installed:(idle|checking|current|available|error):${appVersion.replaceAll('.', '\\.')}$`).test(updater)
+      : updater === `dev:idle:${appVersion}`,
+    updater
   )
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
 
@@ -524,6 +536,31 @@ try {
     return [opened, title, mm, inches, back, !!document.querySelector('dialog[open]')].join(',')
   })()`)
   check('settings window changes the units and restores them', settings === 'true,Settings,89,3.504,89,false', settings)
+
+  const updates = await evaluate(`(async () => {
+    await ${MENU_ITEM('file', 'Settings')}
+    const toggle = document.querySelector('dialog[open] [data-settings="updates"] input[type="checkbox"]')
+    const on = toggle?.checked
+    toggle?.click()
+    ${WAIT(200)}
+    const off = document.querySelector('dialog[open] [data-settings="updates"] input[type="checkbox"]')?.checked
+    const saved = JSON.parse(localStorage.getItem('engraving-tools:app')).state.checkOnStart
+    document.querySelector('dialog[open] [data-settings="updates"] input[type="checkbox"]')?.click()
+    ${WAIT(200)}
+    ;[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Done').click()
+    ${WAIT(300)}
+    const opened = await ${MENU_ITEM('help', 'Check for updates')}
+    const title = document.querySelector('dialog[open] h2')?.textContent
+    const shown = document.querySelector('dialog[open] [data-update-state]')?.dataset.updateState ?? ''
+    document.querySelector('dialog[open] button[aria-label="Close"]')?.click()
+    ${WAIT(300)}
+    return [on, off, saved, opened, title, shown.split(':')[0], !!document.querySelector('dialog[open]')].join(',')
+  })()`)
+  check(
+    'updates: the switch in Settings is kept, and Help > Check for updates opens its window',
+    updates === `true,false,false,true,Updates,${packaged ? 'installed' : 'dev'},false`,
+    updates
+  )
 
   // ---------------------------------------------------------------- the other tools
   // The kerf tool: draw the test piece, enter a result, save it as a material and remove it again.

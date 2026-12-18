@@ -1,0 +1,105 @@
+# Working on Engraving Tools
+
+For people who change the code. How to use the app is in [README.md](README.md).
+
+## Run it
+
+Needs Node 22.12 or newer (built and tested on Node 26).
+
+```
+npm install
+npm run dev        start the app with live reload
+npm test           run the unit tests
+npm run typecheck  check types
+npm run smoke      build, start the app and check it end to end (in a profile of its own; your settings are not touched)
+                   (on Linux without a screen: xvfb-run -a npm run smoke)
+npm run dist       build the installer and portable exe into dist/
+npm run release    publish what is in dist/ as a GitHub Release (see below)
+```
+
+If `npm run dev` reports "Electron uninstall", the Electron runtime was not downloaded during install. Run `node node_modules/electron/install.js` once.
+
+To check a packed build end to end: `node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"`.
+
+To try an update for real: `node scripts/update-check.mjs`. It builds two throwaway versions under another name ("Engraving Tools Update Test"), installs the older one for the current user into a temporary folder, lets it update itself from a small server on this computer, and uninstalls it again. The real app, its settings and GitHub are not involved. It takes several minutes.
+
+## Releasing a version
+
+Installed copies update themselves from the Releases of this repository. A version reaches them only when it is published there.
+
+1. Write the notes for the version in `CHANGELOG.md`, under a heading `## <version>`. They are shown to users inside the app, so keep them short and about what changed for them.
+2. Set the version in `package.json`, commit, and get the commit onto `main` on GitHub.
+3. `npm run dist` builds the files and notes which commit they were built from.
+4. `npm run release -- --dry-run` says what would be published, or lists what is in the way.
+5. `npm run release` publishes: it uploads the installer, its `.blockmap`, `latest.yml` and the portable exe as a draft, checks the upload, and then makes the release public under the tag `v<version>`.
+
+Things to know:
+
+- `npm run dist` never uploads anything.
+- The installer is not code signed. The app trusts an update because it comes from this repository over HTTPS with the checksum in `latest.yml`.
+- The portable exe cannot update itself; it offers the download page.
+- Versions before 0.5.0 have no updater and must be replaced by hand once.
+- Leave old releases on GitHub: the updater downloads only the parts of the installer that changed, and falls back to the whole file when the older release is gone.
+- The updater writes what it does to `update.log` in the app's data folder (`%APPDATA%\engraving-tools`).
+
+## Code layout
+
+```
+src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files, PDFs, updates
+src/shared                 the bridge between the two, as types; the update states and texts
+src/renderer/src/core      calculations, no interface code
+  geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones
+  bezier/                  curve warping and the seam clipper
+  qr/                      QR codes: encoding and merged vector outlines
+  kerf/                    the kerf test piece
+  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils, artwork on a keep-out zone
+  text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
+  monogram/                circle, interlocking and split monograms, and frames for them
+  tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
+  stands/                  bases, feet and easels for flat signs, with slots for the kerf
+  puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
+  soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
+  jig/                     pocket grids for batches of flat items
+  materials.ts             measured materials: thickness and kerf
+  settingsLog.ts           the settings log: entries, search, import and export
+  svg/                     reading, flattening, warping and writing SVG
+  raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
+  lineart/                 a photo as vector marks: halftone dots, hatch, crosshatch, a spiral, stipple
+  preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
+  patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
+  genart/                  single generated pieces: mandalas, spirograph curves, mazes, Celtic knots, and the outputs they share
+  layered/                 a design split into stacked sheets: frames, alignment holes, spacers, hidden numbers
+  starmap/                 the sky for a place and moment: the star list, clock times and time zones, places, the chart
+  placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
+  quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
+  proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
+  video/                   writing MP4 and WebM files around encoded video
+src/renderer/src/tools     one folder per tool
+  tapered-tumbler/panels/  one file per section of the side panels
+  tapered-tumbler/preview/ the flat and 3D previews; stage.ts is the 3D tumbler apart from the window, shared with proof.ts
+  tapered-tumbler/project* what a project file holds for this tool
+  photo-prep/              photos cropped, adjusted and turned into dots or into line art
+  pattern-maker/           seamless patterns for a tumbler or a flat sheet
+  generated-art/           mandalas, spirographs, mazes and knots
+  cut-outline/             a cut line and hanging hole around artwork
+  inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
+  layered-art/             layered art and its 3D stack
+  stencil-maker/           stencils with bridges for the islands
+  monogram-maker/          monograms from initials or a name
+  tag-maker/               signs, tags and patches from a list
+  stand-maker/             slotted bases, feet and easels for signs
+  puzzle-maker/            jigsaw puzzles over a picture
+  sound-wave/              sound wave art: reading and playing a recording, picking the part to use
+  star-map/                star maps
+  photo-placement/         artwork placed on an item of any shape from a photo of it
+  jig-layout/              jigs for batches of flat items
+  kerf-gauge/              the kerf test and fit gauge
+  settings-log/            the settings log
+  quote-calculator/        quotes: what a job costs and what to ask for it
+src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
+src/renderer/src/app       menu bar, projects, settings window, updates window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
+tests/                     unit tests for everything under core, for project files and for updates
+scripts/                   the smoke check, the release command, the update trial, and scripts that make the app icon, the test font and the star map's star list
+```
+
+To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.

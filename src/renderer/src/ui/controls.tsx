@@ -487,3 +487,23 @@ export function Readout(props: { label: string; value: ReactNode; strong?: boole
     </div>
   )
 }
+
+/** How far something is along. `value` runs from 0 to 100; null shows that it is under way without saying how far. */
+export function Progress(props: { value: number | null; label: string }): ReactNode {
+  const known = props.value !== null
+  return (
+    <div
+      role="progressbar"
+      aria-label={props.label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={props.value ?? undefined}
+      className="h-1.5 w-full overflow-hidden rounded-full bg-field"
+    >
+      <div
+        className={cx('h-full rounded-full bg-accent transition-[width] duration-300', !known && 'w-1/3 animate-pulse')}
+        style={known ? { width: `${props.value}%` } : undefined}
+      />
+    </div>
+  )
+}

@@ -14,6 +14,7 @@ import {
   saveProject,
   useProject
 } from './project'
+import { UpdatePill } from './UpdateDialog'
 
 const SEPARATOR: MenuEntry = { kind: 'separator' }
 
@@ -24,7 +25,14 @@ function shortFolder(folder: string): string {
 }
 
 /** The bar along the top of the window: the menus, the name of the project, and the way into the settings. */
-export function AppMenu(props: { onSettings: () => void; onAbout: () => void }): ReactNode {
+export function AppMenu(props: {
+  onSettings: () => void
+  onAbout: () => void
+  /** look for a newer version and show how that goes */
+  onCheckForUpdates: () => void
+  /** show where the update that is under way stands */
+  onUpdates: () => void
+}): ReactNode {
   const name = useProject((s) => s.name)
   const dirty = useProject((s) => s.dirty)
   const busy = useProject((s) => s.busy)
@@ -63,6 +71,10 @@ export function AppMenu(props: { onSettings: () => void; onAbout: () => void }):
   )
   if (isDesktop) file.push(SEPARATOR, { kind: 'item', label: 'Exit', shortcut: 'Alt+F4', onSelect: () => void closeWindow() })
 
+  const help: MenuEntry[] = [{ kind: 'item', label: 'About Engraving Tools', onSelect: props.onAbout }]
+  // only the desktop app is installed, so only it has anything to update
+  if (isDesktop) help.unshift({ kind: 'item', label: 'Check for updates…', onSelect: props.onCheckForUpdates }, SEPARATOR)
+
   const menus: MenuDefinition[] = [
     { id: 'file', label: 'File', entries: file },
     {
@@ -80,7 +92,7 @@ export function AppMenu(props: { onSettings: () => void; onAbout: () => void }):
         }
       ]
     },
-    { id: 'help', label: 'Help', entries: [{ kind: 'item', label: 'About Engraving Tools', onSelect: props.onAbout }] }
+    { id: 'help', label: 'Help', entries: help }
   ]
 
   return (
@@ -102,6 +114,7 @@ export function AppMenu(props: { onSettings: () => void; onAbout: () => void }):
       </div>
 
       <div className="flex-1" />
+      <UpdatePill onOpen={props.onUpdates} />
       <button
         type="button"
         aria-label="Settings"

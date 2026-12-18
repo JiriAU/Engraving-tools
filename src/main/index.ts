@@ -18,6 +18,7 @@ import {
   type SaveProjectOptions,
   type SavedProject
 } from '../shared/api'
+import { quittingForUpdate, startUpdates } from './updates'
 
 const MAX_OPEN_BYTES = 200 * 1024 * 1024
 const MAX_RECENT = 8
@@ -81,7 +82,8 @@ function createWindow(): void {
     hung = false
   })
   win.on('close', (event) => {
-    if (!unsaved.has(pageId) || hung) return
+    // once the installer of an update has been started it closes the app by force: asking now would be too late
+    if (!unsaved.has(pageId) || hung || quittingForUpdate()) return
     event.preventDefault()
     win.webContents.send(IPC.closeRequest)
   })
@@ -404,15 +406,30 @@ function registerIpc(): void {
   })
 }
 
-void app.whenReady().then(() => {
-  // the menu bar is part of the page, so that it looks and works the same everywhere
-  Menu.setApplicationMenu(null)
-  registerIpc()
-  createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+// One copy of the installed app at a time: an update closes every running copy, and two copies would
+// overwrite each other's saved settings. A copy started from the source code may run beside it.
+if (app.isPackaged && !app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
   })
-})
+
+  void app.whenReady().then(() => {
+    // the menu bar is part of the page, so that it looks and works the same everywhere
+    Menu.setApplicationMenu(null)
+    registerIpc()
+    startUpdates({ hasUnsaved: () => unsaved.size > 0 })
+    createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

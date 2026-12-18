@@ -24,6 +24,9 @@ interface AppStore {
   panels: Record<PanelSide, PanelState>
   /** sections of the side panels that were opened or closed by hand, by their id */
   sections: Record<string, boolean>
+  /** look for a newer version of the app when it starts */
+  checkOnStart: boolean
+  setCheckOnStart(on: boolean): void
   setTool(id: string): void
   setPanel(side: PanelSide, patch: Partial<PanelState>): void
   togglePanel(side: PanelSide): void
@@ -54,6 +57,8 @@ export const useApp = create<AppStore>()(
       toolId: '',
       panels: PANEL_DEFAULTS,
       sections: {},
+      checkOnStart: true,
+      setCheckOnStart: (checkOnStart) => set({ checkOnStart }),
       setTool: (toolId) => set({ toolId }),
       setPanel: (side, patch) =>
         set((s) => {
@@ -67,7 +72,9 @@ export const useApp = create<AppStore>()(
     {
       name: 'engraving-tools:app',
       version: 1,
-      partialize: (s) => ({ toolId: s.toolId, panels: s.panels, sections: s.sections }),
+      // The version stays 1 although checkOnStart was added later: an app from before it simply
+      // does not know it, and a newer number would make that app throw the saved layout away.
+      partialize: (s) => ({ toolId: s.toolId, panels: s.panels, sections: s.sections, checkOnStart: s.checkOnStart }),
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<AppStore>
         const sections: Record<string, boolean> = {}
@@ -79,7 +86,8 @@ export const useApp = create<AppStore>()(
             left: cleanPanel(s.panels?.left, PANEL_DEFAULTS.left),
             right: cleanPanel(s.panels?.right, PANEL_DEFAULTS.right)
           },
-          sections
+          sections,
+          checkOnStart: typeof s.checkOnStart === 'boolean' ? s.checkOnStart : current.checkOnStart
         }
       }
     }

@@ -215,14 +215,32 @@ export function dismissNotice(): void {
   useProject.setState({ notice: null })
 }
 
-/** Close the window, asking first when work would be lost. */
-export async function closeWindow(): Promise<void> {
-  if (useProject.getState().asking) return
+/**
+ * True when the window may go: nothing would be lost, the work was saved, or the user gave it up.
+ * Asks first when work would be lost. Used for closing and for restarting to install an update.
+ */
+export async function mayClose(): Promise<boolean> {
+  if (useProject.getState().asking) return false
   const { dirty, path } = useProject.getState()
   // a project that was never given a file is not asked about: its settings are kept by the app as before
-  if (dirty && path !== null && !(await mayDiscard())) return
+  return !(dirty && path !== null) || (await mayDiscard())
+}
+
+/** Close the window, asking first when work would be lost. */
+export async function closeWindow(): Promise<void> {
+  if (!(await mayClose())) return
   await platform.setUnsaved(false)
   window.close()
+}
+
+/** The shell holds the window open while a saved project has changes. */
+function guarded(s: ProjectStore): boolean {
+  return s.dirty && s.path !== null
+}
+
+/** Tell the shell again whether closing would lose work, after the window was let go but then stayed. */
+export function restoreGuard(): void {
+  void platform.setUnsaved(guarded(useProject.getState()))
 }
 
 /** Start following the project. Returns the function that stops it. */
@@ -231,8 +249,6 @@ export function startProjects(): () => void {
   // every tool that keeps projects is followed from the start, whichever tool the app opens in
   const watching = TOOLS.flatMap((t) => (t.project ? [t.project.watch(refreshDirty)] : []))
   const stopWatching = (): void => watching.forEach((stop) => stop())
-  // the shell holds the window open while a saved project has changes
-  const guarded = (s: ProjectStore): boolean => s.dirty && s.path !== null
   const stopGuard = useProject.subscribe((s, before) => {
     if (guarded(s) !== guarded(before)) void platform.setUnsaved(guarded(s))
   })

@@ -1,6 +1,6 @@
 {
   "name": "engraving-tools",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Helper tools for laser engraving: tapered tumbler graphic correction and more",
   "private": true,
   "main": "./out/main/index.js",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "electron-vite build && node scripts/smoke-check.mjs",
-    "dist": "electron-vite build && electron-builder --win",
+    "dist": "electron-vite build && electron-builder --win --publish never && node scripts/release.mjs --stamp",
+    "release": "node scripts/release.mjs",
     "icon": "node scripts/make-icon.mjs"
   },
   "build": {
@@ -27,6 +28,11 @@
       "resources/**/*",
       "package.json"
     ],
+    "publish": {
+      "provider": "github",
+      "owner": "JiriAU",
+      "repo": "engraving-tools"
+    },
     "win": {
       "target": [
         "nsis",
@@ -36,7 +42,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Engraving-Tools-Setup-${version}.${ext}"
     },
     "portable": {
       "artifactName": "Engraving-Tools-${version}-portable.${ext}"
@@ -67,5 +74,8 @@
     "vite": "8.4.4",
     "vitest": "5.1.2",
     "zustand": "5.1.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

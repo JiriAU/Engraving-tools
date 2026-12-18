@@ -16,6 +16,7 @@ import {
   type SaveProjectOptions,
   type SavedProject
 } from '../../../shared/api'
+import { RELEASES_PAGE, type UpdateStatus } from '../../../shared/updates'
 
 const PRESETS_KEY = 'engraving-tools:tumbler-presets'
 const DATA_PREFIX = 'engraving-tools:data:'
@@ -126,6 +127,22 @@ const web: DesktopApi = {
   // a web page cannot print into a file by itself
   async makePdf(): Promise<Uint8Array | null> {
     return null
+  },
+  // A page in a browser is always the newest there is: it has nothing to update.
+  async updateStatus(): Promise<UpdateStatus> {
+    return { version: __APP_VERSION__, mode: 'browser', state: { kind: 'idle' }, asksPermission: false, outcome: null }
+  },
+  async checkForUpdates(): Promise<void> {},
+  async downloadUpdate(): Promise<void> {},
+  async cancelUpdate(): Promise<void> {},
+  async installUpdate(): Promise<boolean> {
+    return false
+  },
+  async openDownloadPage(): Promise<void> {
+    window.open(RELEASES_PAGE, '_blank', 'noopener')
+  },
+  onUpdateStatus() {
+    return () => {}
   }
 }
 

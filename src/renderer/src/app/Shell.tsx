@@ -4,6 +4,8 @@ import { useApp } from './appStore'
 import { AboutDialog, NoticeToast, SaveFirstDialog, SettingsDialog } from './dialogs'
 import { newProject, openProject, saveProject, startProjects, useProject } from './project'
 import { TOOLS } from './toolRegistry'
+import { UpdateDialog } from './UpdateDialog'
+import { checkIfAtRest, startUpdates } from './updateStore'
 
 /** The keys of the menu commands. They are left alone while a dialog is open. */
 function useShortcuts(openSettings: () => void): void {
@@ -79,17 +81,26 @@ export function Shell(): ReactNode {
   const setTool = useApp((s) => s.setTool)
   const active = TOOLS.find((t) => t.id === toolId) ?? TOOLS[0]
   const Active = active.component
-  const [dialog, setDialog] = useState<'settings' | 'about' | null>(null)
+  const [dialog, setDialog] = useState<'settings' | 'about' | 'update' | null>(null)
   const [openSettings] = useState(() => () => setDialog('settings'))
   const { rail, fade } = useRail(active.id)
 
   useEffect(() => startProjects(), [])
+  useEffect(() => startUpdates(), [])
   useShortcuts(openSettings)
   useWindowTitle()
 
   return (
     <div className="flex h-full flex-col">
-      <AppMenu onSettings={openSettings} onAbout={() => setDialog('about')} />
+      <AppMenu
+        onSettings={openSettings}
+        onAbout={() => setDialog('about')}
+        onCheckForUpdates={() => {
+          setDialog('update')
+          checkIfAtRest()
+        }}
+        onUpdates={() => setDialog('update')}
+      />
       <div className="flex min-h-0 flex-1">
         <nav
           ref={rail}
@@ -123,6 +134,7 @@ export function Shell(): ReactNode {
       </div>
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === 'update' && <UpdateDialog onClose={() => setDialog(null)} />}
       <SaveFirstDialog />
       <NoticeToast />
     </div>

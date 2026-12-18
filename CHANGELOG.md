@@ -1,0 +1,33 @@
+# What is new
+
+The newest version is at the top. Inside the app, Help > Check for updates shows the same notes.
+
+## 0.5.0
+
+- Eighteen new tools, in the bar on the left: Photo prep (with line art), Pattern maker, Generated art, Cut outline, Inlay maker, Layered art, Stencil bridges, Monogram maker, Signs, tags and patches, Slot and stand maker, Puzzle maker, Sound wave art, Star map, Photo placement, Jig layout, Kerf test and fit gauge, Settings log and Quote calculator.
+- The tumbler tool: names in bulk (one file per name from a list), QR codes as artwork, keep-out zones for handles and seams, an artwork check before export, proof pictures and turntable clips, and a seam test band in place of the rotary test line.
+- The app now updates itself. It looks for a newer version when it starts and tells you. You choose when to download it and when to restart; nothing is installed without your say.
+- Help > Check for updates looks straight away. The check at start can be switched off in Settings.
+- Only one copy of the installed app runs at a time. Starting it again brings the open window to the front.
+
+## 0.4.0
+
+- A menu bar along the top: File, View and Help.
+- Projects: save a job as one file, with its artwork inside, and open it again later. The last few projects are listed in the File menu.
+- The settings of the tumbler tool are back in two panels beside the preview. Each panel can be made wider, narrower or hidden.
+- A Settings window for what stays the same for every project.
+
+## 0.3.0
+
+- Pattern wrap: sliders for the randomness, with a number field for exact values.
+- Shapes can be kept apart, with a minimum gap between them.
+- A pattern can go only part of the way around the tumbler.
+- A colour for the graphics, beside the tumbler colour, in the 3D preview.
+
+## 0.2.0
+
+- Pattern wrap replaces Simple wrap: one shape or several, repeated over the tumbler as a grid, brick, half-drop, scatter or spiral. Every copy is corrected on its own.
+
+## 0.1.0
+
+- The first version: corrects artwork for tapered tumblers on a rotary, as a logo or as a wrap all the way round, with a flat and a 3D preview, tumbler presets and a design template to draw in.

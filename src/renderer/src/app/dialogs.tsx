@@ -4,6 +4,7 @@ import { Button } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 import { answerQuestion, dismissNotice, useProject } from './project'
 import { TOOLS } from './toolRegistry'
+import { UpdateLine, UpdateSettings } from './UpdateDialog'
 
 /** What stays the same for every project, tool by tool. */
 export function SettingsDialog(props: { onClose: () => void }): ReactNode {
@@ -32,6 +33,7 @@ export function SettingsDialog(props: { onClose: () => void }): ReactNode {
           </div>
         )
       })}
+      <UpdateSettings />
     </Dialog>
   )
 }
@@ -55,6 +57,7 @@ export function AboutDialog(props: { onClose: () => void }): ReactNode {
         <div>
           <div className="text-[15px] font-semibold">Engraving Tools</div>
           <div className="tabular text-[12.5px] text-muted">Version {__APP_VERSION__}</div>
+          <UpdateLine />
         </div>
       </div>
       <p className="m-0 text-[12.5px] leading-snug text-muted">Helper tools for laser engraving.</p>

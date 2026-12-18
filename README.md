@@ -1,22 +1,23 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others draw a cut line around artwork, make signs, tags and patches from a list, lay out jigs for batches of flat items, measure the kerf of a material, and keep a log of settings that worked.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others prepare photos, make patterns and generated art, cut outlines, inlays, layered art, stencils, monograms, signs and tags, stands, puzzles, sound wave art and star maps, place artwork on an item from a photo of it, lay out jigs, measure the kerf of a material, keep a log of settings that worked, and price a job.
 
-## Run it
+## Get the app
 
-Needs Node 22.12 or newer (built and tested on Node 26).
+The app is for Windows. Download it from the [latest release](https://github.com/JiriAU/engraving-tools/releases/latest):
 
-```
-npm install
-npm run dev        start the app with live reload
-npm test           run the unit tests
-npm run typecheck  check types
-npm run smoke      build, start the app and check it end to end (in a profile of its own; your settings are not touched)
-                   (on Linux without a screen: xvfb-run -a npm run smoke)
-npm run dist       build the installer and portable exe into dist/
-```
+- **Engraving-Tools-Setup-…exe** installs the app. This is the one to pick: it keeps itself up to date.
+- **Engraving-Tools-…-portable.exe** runs without installing, for example from a USB stick. It cannot update itself.
 
-If `npm run dev` reports "Electron uninstall", the Electron runtime was not downloaded during install. Run `node node_modules/electron/install.js` once.
+Windows may say it does not know the app ("Windows protected your PC"), because the installer is not signed. Choose **More info**, then **Run anyway**.
+
+## Updates
+
+The installed app looks for a newer version when it starts. When there is one, a small marker appears at the top right. Click it to see what changed, then choose **Download** and, when that is done, **Restart now**. Nothing is downloaded or installed until you say so, and your settings and projects stay as they are.
+
+- **Help > Check for updates** looks straight away.
+- The check at start can be switched off under **File > Settings**.
+- What changed in each version is listed in [What is new](CHANGELOG.md).
 
 ## The window
 
@@ -24,7 +25,7 @@ Along the top is the menu bar, with the name of the open project in the middle. 
 
 - **File**: New project (Ctrl+N), Open project (Ctrl+O), the projects opened or saved last, Save project (Ctrl+S), Save project as (Ctrl+Shift+S), Settings (Ctrl+,) and Exit.
 - **View**: show or hide the left panel (Ctrl+1) and the right panel (Ctrl+2), and Reset panel layout.
-- **Help**: About, with the version.
+- **Help**: Check for updates, and About, with the version.
 
 ### Projects
 
@@ -36,7 +37,7 @@ Projects belong to the tumbler tool. While another tool is on screen the project
 
 ### Settings
 
-Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults. Below them are the quote calculator's settings: the currency, the tax, and who quotes are from.
+Settings belong to the app, not to a project: opening, saving or starting a project leaves them as they are. They are the units, whether sizes are diameters or circumferences, the drawing program, the image resolution, which way the rim points, the mirror setting, the rotary's support span and the smallest line the laser draws. The ones needed while working are in the panels as well; Settings has them all in one place, with a button to restore the defaults. Below them are the quote calculator's settings: the currency, the tax, and who quotes are from. At the end, Updates has the switch for checking when the app starts and a button to check now.
 
 ### Panels
 
@@ -429,64 +430,6 @@ The currency, the tax and its name, who quotes are from, how long a quoted price
 
 The estimate from artwork leaves out speeding up, slowing down and the moves between shapes, so it comes out short. After a job has run, type what it really took into "It really took" and press Learn: later estimates are multiplied by how much longer the last eight timed jobs took than estimated. How close the estimate comes to xTool Studio's own time has not been tried on a machine; until a few jobs have been timed, the typed-in time is the one to trust.
 
-## Code layout
+## For developers
 
-```
-src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files, PDFs
-src/shared                 the bridge between the two, as types
-src/renderer/src/core      calculations, no interface code
-  geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones
-  bezier/                  curve warping and the seam clipper
-  qr/                      QR codes: encoding and merged vector outlines
-  kerf/                    the kerf test piece
-  shape/                   growing, shrinking and joining shapes (the only code that uses Clipper), curve fitting, cut outlines, inlays, stencils, artwork on a keep-out zone
-  text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
-  monogram/                circle, interlocking and split monograms, and frames for them
-  tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
-  stands/                  bases, feet and easels for flat signs, with slots for the kerf
-  puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
-  soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
-  jig/                     pocket grids for batches of flat items
-  materials.ts             measured materials: thickness and kerf
-  settingsLog.ts           the settings log: entries, search, import and export
-  svg/                     reading, flattening, warping and writing SVG
-  raster/                  image warping, photos as greys, tone and sharpening, dots, cropping, and writing PNG
-  lineart/                 a photo as vector marks: halftone dots, hatch, crosshatch, a spiral, stipple
-  preflight/               the artwork check: duplicates, overlaps, open fills, thin parts, coarse pictures, lines
-  patterns/                patterns for a sheet whose two side edges meet: the eight kinds, and the sheet as shapes or as lines
-  genart/                  single generated pieces: mandalas, spirograph curves, mazes, Celtic knots, and the outputs they share
-  layered/                 a design split into stacked sheets: frames, alignment holes, spacers, hidden numbers
-  starmap/                 the sky for a place and moment: the star list, clock times and time zones, places, the chart
-  placement/               a photo straightened by four marks, the camera behind it, thick items, artwork in its place, a sample photo
-  quote/                   pricing a job, machine time from a drawing, times as typed, money, the price list and saved quotes, the customer's sheet
-  proof/                   proof pictures: where the camera stands, sheets of views, the timing of a clip
-  video/                   writing MP4 and WebM files around encoded video
-src/renderer/src/tools     one folder per tool
-  tapered-tumbler/panels/  one file per section of the side panels
-  tapered-tumbler/preview/ the flat and 3D previews; stage.ts is the 3D tumbler apart from the window, shared with proof.ts
-  tapered-tumbler/project* what a project file holds for this tool
-  photo-prep/              photos cropped, adjusted and turned into dots or into line art
-  pattern-maker/           seamless patterns for a tumbler or a flat sheet
-  generated-art/           mandalas, spirographs, mazes and knots
-  cut-outline/             a cut line and hanging hole around artwork
-  inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
-  layered-art/             layered art and its 3D stack
-  stencil-maker/           stencils with bridges for the islands
-  monogram-maker/          monograms from initials or a name
-  tag-maker/               signs, tags and patches from a list
-  stand-maker/             slotted bases, feet and easels for signs
-  puzzle-maker/            jigsaw puzzles over a picture
-  sound-wave/              sound wave art: reading and playing a recording, picking the part to use
-  star-map/                star maps
-  photo-placement/         artwork placed on an item of any shape from a photo of it
-  jig-layout/              jigs for batches of flat items
-  kerf-gauge/              the kerf test and fit gauge
-  settings-log/            the settings log
-  quote-calculator/        quotes: what a job costs and what to ask for it
-src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
-src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
-tests/                     unit tests for everything under core, and for project files
-scripts/                   the smoke check, and scripts that make the app icon, the test font and the star map's star list
-```
-
-To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.
+How to run the app from the source code, how the code is laid out and how a version is released: see [DEVELOPMENT.md](DEVELOPMENT.md).

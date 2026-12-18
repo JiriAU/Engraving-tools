@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopApi } from '../shared/api'
+import type { UpdateStatus } from '../shared/updates'
 
 // Channel names are repeated here because a sandboxed preload cannot import local modules at runtime.
 const api: DesktopApi = {
@@ -25,7 +26,20 @@ const api: DesktopApi = {
   saveData: (file, json) => ipcRenderer.invoke('data:save', file, json),
   chooseFolder: (title) => ipcRenderer.invoke('folder:choose', title),
   writeToFolder: (folderId, fileName, data) => ipcRenderer.invoke('folder:write', folderId, fileName, data),
-  makePdf: (html) => ipcRenderer.invoke('pdf:make', html)
+  makePdf: (html) => ipcRenderer.invoke('pdf:make', html),
+  updateStatus: () => ipcRenderer.invoke('updates:status'),
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updates:download'),
+  cancelUpdate: () => ipcRenderer.invoke('updates:cancel'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  openDownloadPage: () => ipcRenderer.invoke('updates:openPage'),
+  onUpdateStatus: (handler) => {
+    const listener = (_event: unknown, status: UpdateStatus): void => handler(status)
+    ipcRenderer.on('updates:changed', listener)
+    return () => {
+      ipcRenderer.removeListener('updates:changed', listener)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

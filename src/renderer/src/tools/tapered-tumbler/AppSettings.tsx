@@ -43,7 +43,7 @@ export function TumblerAppSettings(): ReactNode {
         <SmallestLine />
       </Group>
       <div className="mt-1.5 flex justify-start border-t border-line pt-3">
-        <Button small disabled={!changed} onClick={restore} title="Set everything in this window back to what the app started with">
+        <Button small disabled={!changed} onClick={restore} title="Set the settings above back to what the app started with">
           Restore defaults
         </Button>
       </div>
