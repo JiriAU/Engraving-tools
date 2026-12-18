@@ -154,6 +154,20 @@ const MENU_ITEM = (menu, label) => `(async () => {
 const KEY = (init) => `window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...${JSON.stringify(init)} }))`
 const FIELD = (label) =>
   `[...document.querySelectorAll('label')].find((e) => e.textContent.trim() === ${JSON.stringify(label)})?.parentElement.querySelector('input')?.value`
+const TOOL = (short) => `Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).find((b) => b.textContent.trim() === ${JSON.stringify(short)}).click()`
+const BUTTON = (text) => `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === ${JSON.stringify(text)})`
+// Type into a text box or pick from a list the way a person would, so that the page hears of it.
+// (They start with a semicolon for the reason given above.)
+const TYPE = (label, value) => `;(() => {
+    const input = document.querySelector('input[aria-label=${JSON.stringify(label)}]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`
+const CHOOSE = (label, value) => `;(() => {
+    const select = document.querySelector('select[aria-label=${JSON.stringify(label)}]')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(value)})
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`
 const PANELS = `[...document.querySelectorAll('aside[data-panel]')].map((p) => p.dataset.panel + ':' + p.dataset.open).join(' ')`
 const PROJECT = `({
     name: document.querySelector('[data-project-name]')?.textContent,
@@ -179,7 +193,7 @@ try {
   check(
     'desktop bridge present',
     bridge ===
-      'clearRecentProjects,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveFile,savePresets,saveProject,setUnsaved',
+      'clearRecentProjects,loadData,loadPresets,onCloseRequest,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved',
     bridge
   )
   check('page has no Node access', (await evaluate('typeof require + typeof process')) === 'undefinedundefined')
@@ -355,6 +369,40 @@ try {
     return [opened, title, mm, inches, back, !!document.querySelector('dialog[open]')].join(',')
   })()`)
   check('settings window changes the units and restores them', settings === 'true,Settings,89,3.504,89,false', settings)
+
+  // ---------------------------------------------------------------- the other tools
+  // The kerf tool: draw the test piece, enter a result, save it as a material and remove it again.
+  const kerf = await evaluate(`(async () => {
+    ${TOOL('Kerf')}
+    ${WAIT(500)}
+    const drawn = document.querySelectorAll('svg[aria-label="Kerf test piece"] path').length
+    const sections = [...document.querySelectorAll('section[data-section]')].map((s) => s.dataset.section).join(',')
+    ${TYPE('Material', 'Smoke check material')}
+    ${CHOOSE('Top row, X', '4')}
+    ${CHOOSE('Side row, Y', '5')}
+    ${WAIT(300)}
+    const kerfs = [...document.querySelectorAll('aside .tabular.text-accent')].map((e) => e.textContent).join(',')
+    ${BUTTON('Save kerf for this material')}.click()
+    ${WAIT(500)}
+    const stored = JSON.parse((await window.desktop.loadData('materials')) ?? '{}').materials ?? []
+    const saved = stored.some((m) => m.name === 'Smoke check material' && m.kerfX === 0.15 && m.kerfY === 0.2)
+    return [drawn, sections, kerfs, saved].join('|')
+  })()`)
+  check(
+    'kerf tool draws its test piece and saves a material',
+    kerf === '3|kerf-gauge.piece,kerf-gauge.fit,kerf-gauge.materials|0.15 mm,0.20 mm|true',
+    kerf
+  )
+  await shot('tool-kerf')
+  await evaluate(`(async () => {
+    document.querySelector('button[title="Remove Smoke check material"]')?.click()
+    ${WAIT(300)}
+  })()`)
+
+  await evaluate(`(async () => {
+    ${TOOL('Tumbler')}
+    ${WAIT(500)}
+  })()`)
 
   // ---------------------------------------------------------------- projects
   let state = await evaluate(PROJECT)

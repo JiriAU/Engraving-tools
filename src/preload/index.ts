@@ -20,7 +20,9 @@ const api: DesktopApi = {
     return () => {
       ipcRenderer.removeListener('window:closeRequest', listener)
     }
-  }
+  },
+  loadData: (file) => ipcRenderer.invoke('data:load', file),
+  saveData: (file, json) => ipcRenderer.invoke('data:save', file, json)
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

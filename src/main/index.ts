@@ -3,6 +3,7 @@ import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/pr
 import { basename, dirname, join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
 import {
+  type DataFile,
   type FileFilter,
   IPC,
   type OpenFileOptions,
@@ -173,6 +174,16 @@ async function writeProject(path: string, text: string): Promise<void> {
   }
 }
 
+/** Each list has a file of its own, so one build of the app cannot reset another's data through a shared store. */
+const DATA_FILES: Record<DataFile, string> = {
+  materials: 'materials.json'
+}
+
+function dataPath(file: unknown): string {
+  if (typeof file !== 'string' || !Object.hasOwn(DATA_FILES, file)) throw new Error('Unknown data file.')
+  return join(app.getPath('userData'), DATA_FILES[file as DataFile])
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.openFile, async (event, options: OpenFileOptions): Promise<OpenedFile | null> => {
     const win = BrowserWindow.fromWebContents(event.sender)
@@ -298,6 +309,23 @@ function registerIpc(): void {
   ipcMain.handle(IPC.setUnsaved, (event, value: unknown): void => {
     if (value === true) unsaved.add(event.sender.id)
     else unsaved.delete(event.sender.id)
+  })
+
+  ipcMain.handle(IPC.loadData, async (_event, file: unknown): Promise<string | null> => {
+    const path = dataPath(file)
+    try {
+      return await readFile(path, 'utf8')
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle(IPC.saveData, async (_event, file: unknown, json: string): Promise<void> => {
+    const path = dataPath(file)
+    if (typeof json !== 'string' || json.length > 20_000_000) throw new Error('The data could not be saved.')
+    JSON.parse(json)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, json, 'utf8')
   })
 }
 

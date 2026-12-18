@@ -1,4 +1,5 @@
-import { CupSoda } from 'lucide-react'
+import { CupSoda, Ruler } from 'lucide-react'
+import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
 import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { TaperedTumblerTool } from '../tools/tapered-tumbler/TaperedTumblerTool'
@@ -20,5 +21,13 @@ export const TOOLS: ToolDefinition[] = [
     component: TaperedTumblerTool,
     project: tumblerProject,
     settings: TumblerAppSettings
+  },
+  {
+    id: 'kerf-gauge',
+    name: 'Kerf test and fit gauge',
+    short: 'Kerf',
+    description: 'Measure how much the laser burns away in a material, and save it for tools that cut joints.',
+    icon: Ruler,
+    component: KerfGaugeTool
   }
 ]

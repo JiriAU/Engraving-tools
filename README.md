@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary. The second measures the kerf of a material.
 
 ## Run it
 
@@ -91,22 +91,33 @@ The envelope frame, under "Distort it in Illustrator instead" at the end of Expo
 
 The 3D preview draws the tumbler with a wall a few millimetres thick. That is for looks only; the calculation uses the outside surface. The tumbler colour and the graphics colour above the preview are for looks too: set them to your coating and to what the engraving leaves behind. They are saved with the project. Images keep their own colours.
 
+## Kerf test and fit gauge
+
+A laser burns away a thin strip of material, the kerf, so a cut slot comes out wider than it was drawn. This tool measures the kerf for a material so that other cutting tools can draw joints that fit.
+
+1. Enter the material and its measured thickness, and save the test piece. It is a plate with a row of slots along the top (X) and another down the side (Y), each slot a little narrower than the one before, and a loose tab. Red lines are cut; blue numbers are scored.
+2. Cut it, push the tab edge-on into the slots, and pick the slot that fits snugly in each row. The app shows the kerf across and along the sheet, which can differ when the beam is not round.
+3. Save it. Materials are kept in `materials.json` in the app's user data folder, next to the tumbler presets.
+
 ## Code layout
 
 ```
-src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets file
+src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files
 src/shared                 the bridge between the two, as types
 src/renderer/src/core      calculations, no interface code
   geometry/                tumbler profile, machine model, the four mappings, pattern layouts
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
+  kerf/                    the kerf test piece
+  materials.ts             measured materials: thickness and kerf
   svg/                     reading, flattening, warping and writing SVG
   raster/                  image warping and PNG resolution
 src/renderer/src/tools     one folder per tool
   tapered-tumbler/panels/  one file per section of the side panels
   tapered-tumbler/project* what a project file holds for this tool
-src/renderer/src/ui        shared controls, the menu, the dialog, the side panel
-src/renderer/src/app       menu bar, projects, settings window, panel layout and the tool list
+  kerf-gauge/              the kerf test and fit gauge
+src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
+src/renderer/src/app       menu bar, projects, settings window, panel layout, the tool list, and what tools share (units, materials)
 tests/                     unit tests for everything under core, and for project files
 ```
 

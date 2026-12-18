@@ -55,6 +55,8 @@ export interface RecentProject {
   /** the folder the file is in, to tell two files of the same name apart */
   folder: string
 }
+/** Lists the app keeps in its user data folder, each in a file of its own. */
+export type DataFile = 'materials'
 
 export interface DesktopApi {
   openFile(options: OpenFileOptions): Promise<OpenedFile | null>
@@ -81,6 +83,9 @@ export interface DesktopApi {
    * Returns the function that stops listening.
    */
   onCloseRequest(handler: () => void): () => void
+  /** Resolves to the file's text, or null when it does not exist yet. */
+  loadData(file: DataFile): Promise<string | null>
+  saveData(file: DataFile, json: string): Promise<void>
 }
 
 export const IPC = {
@@ -95,5 +100,7 @@ export const IPC = {
   recentProjects: 'project:recent',
   clearRecentProjects: 'project:clearRecent',
   setUnsaved: 'window:setUnsaved',
-  closeRequest: 'window:closeRequest'
+  closeRequest: 'window:closeRequest',
+  loadData: 'data:load',
+  saveData: 'data:save'
 } as const

@@ -5,6 +5,7 @@
  */
 
 import {
+  type DataFile,
   type DesktopApi,
   type OpenFileOptions,
   type OpenedFile,
@@ -16,6 +17,7 @@ import {
 } from '../../../shared/api'
 
 const PRESETS_KEY = 'engraving-tools:tumbler-presets'
+const DATA_PREFIX = 'engraving-tools:data:'
 
 /** The browser's own file picker. */
 function pick(options: OpenFileOptions, multiple: boolean): Promise<OpenedFile[]> {
@@ -79,6 +81,12 @@ const web: DesktopApi = {
   async setUnsaved(): Promise<void> {},
   onCloseRequest() {
     return () => {}
+  },
+  async loadData(file: DataFile): Promise<string | null> {
+    return localStorage.getItem(DATA_PREFIX + file)
+  },
+  async saveData(file: DataFile, json: string): Promise<void> {
+    localStorage.setItem(DATA_PREFIX + file, json)
   }
 }
 

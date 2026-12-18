@@ -1,7 +1,7 @@
 /**
  * A tiny built-in stroke font for numbers on generated test pieces (ruler
- * labels, slot widths). It needs no font file, so test pieces work before any
- * font support exists. Each glyph is a few polylines on a 4 x 6 grid, drawn as
+ * labels, slot numbers), with the letters X and Y for marking directions. It
+ * needs no font file, so test pieces work before any font support exists. Each glyph is a few polylines on a 4 x 6 grid, drawn as
  * single lines that a laser engraves as hairlines.
  */
 
@@ -136,6 +136,28 @@ const GLYPHS: Record<string, Glyph> = {
       [2.25, 6],
       [1.75, 6],
       [1.75, 5.5]
+    ]
+  ],
+  // Two letters, for marking the directions on test pieces.
+  X: [
+    [
+      [0, 0],
+      [4, 6]
+    ],
+    [
+      [4, 0],
+      [0, 6]
+    ]
+  ],
+  Y: [
+    [
+      [0, 0],
+      [2, 3],
+      [4, 0]
+    ],
+    [
+      [2, 3],
+      [2, 6]
     ]
   ],
   ' ': []
