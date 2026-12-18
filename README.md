@@ -178,6 +178,19 @@ A stand for a flat sign, plaque or photo, drawn for the sign you measured: give 
 
 The saved files hold red cut lines only: the parts of the stand side by side in one file, and the sign with its tongue in a second one, to put the artwork on.
 
+## Puzzle maker
+
+Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
+
+- **Picture**: a photo (JPG, PNG and the like) or a drawing from an SVG file is engraved first, and the pieces are cut through it. A photo fills the puzzle and runs a millimetre over its edge; a drawing is fitted inside. One button gives the puzzle the shape of the picture. Without a picture the file holds the cut lines only, for a board that already has its picture.
+- **Pieces**: ask for a number of pieces, and columns and rows are chosen so that the pieces are as near to square as the puzzle allows, or set columns and rows yourself.
+- **Style**: classic knobs, chunky knobs that are larger and rounder for a few big pieces, or waves without knobs for pieces that lie side by side. Knobs are sized by the shorter side of a piece, and differ a little from edge to edge in where they sit, how they lean and which way they point. Variety sets how much.
+- **Cut number**: all the differences come from this one number, so the same number gives the same puzzle again. "Another cut" picks a new one.
+- **Every line once**: an edge two pieces share is drawn once, as part of a long line that runs across the whole puzzle, so nothing is cut twice.
+- **Order of cutting**: lines across in red, lines down in orange and the edge in purple, each on a layer of its own. Cut in that order, no piece is free before its last cut, so none shifts. xTool Studio plans the order inside a layer itself and does not follow the order of a file, so choose to process by layer there and put the three layers in that order. Switched off, every line is red.
+- **Kerf**: every piece comes out smaller by the kerf, which cannot be drawn away when a line is cut once. The tool warns when pieces are under 12 mm or the necks of the knobs come out thinner than 1.5 mm.
+- **Frame or tray**: a frame around the puzzle, or a frame and the board to glue under it, in a second file. The opening is drawn for the kerf, so the puzzle has the room around it that you ask for.
+
 ## Jig layout
 
 For flat items made in batches, such as coasters, tags and keyrings. Give the bed size and the item (a circle, a rectangle or a drawn SVG outline), and the tool fits a grid of pockets on the bed. The bed defaults to the xTool S1's working area: 498 × 319 mm with the 40 W module, 498 × 330 mm with the 20 W module (from xTool's S1 user guide).
@@ -220,6 +233,7 @@ src/renderer/src/core      calculations, no interface code
   text/                    fonts and text as outlines (the only code that uses fontkit), straight and arc lines, lists of names, added fonts
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   stands/                  bases, feet and easels for flat signs, with slots for the kerf
+  puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   jig/                     pocket grids for batches of flat items
   materials.ts             measured materials: thickness and kerf
   settingsLog.ts           the settings log: entries, search, import and export
@@ -233,6 +247,7 @@ src/renderer/src/tools     one folder per tool
   stencil-maker/           stencils with bridges for the islands
   tag-maker/               signs, tags and patches from a list
   stand-maker/             slotted bases, feet and easels for signs
+  puzzle-maker/            jigsaw puzzles over a picture
   jig-layout/              jigs for batches of flat items
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log

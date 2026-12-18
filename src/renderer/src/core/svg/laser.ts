@@ -9,6 +9,13 @@
 import type { FlatGroup, FlatNode, PathStyle } from './types'
 
 export const CUT_COLOR = '#ff0000'
+/**
+ * Two more colours for cut lines, for a file whose cuts have to be made in a
+ * set order. Laser software plans the order inside a layer itself, so each
+ * step gets a colour, and with it a layer, that can be put in order there.
+ */
+export const CUT_SECOND_COLOR = '#ff8000'
+export const CUT_LAST_COLOR = '#b400ff'
 export const SCORE_COLOR = '#0000ff'
 export const ENGRAVE_COLOR = '#000000'
 /** Lines that only show where things go. Their layer is set to be ignored at the laser. */
@@ -19,8 +26,8 @@ function line(color: string): PathStyle {
 }
 
 /** A line the laser cuts through. */
-export function cutStyle(): PathStyle {
-  return line(CUT_COLOR)
+export function cutStyle(color: string = CUT_COLOR): PathStyle {
+  return line(color)
 }
 
 /** A line the laser marks without cutting through. */

@@ -1,8 +1,9 @@
-import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, Tags } from 'lucide-react'
+import { CupSoda, LayoutGrid, NotebookPen, Presentation, Puzzle, Ruler, Scissors, SprayCan, SquaresSubtract, Tags } from 'lucide-react'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
 import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
 import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
+import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
 import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
 import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
 import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
@@ -42,7 +43,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Inlay maker',
     short: 'Inlay',
     description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
-    icon: Puzzle,
+    icon: SquaresSubtract,
     component: InlayMakerTool
   },
   {
@@ -68,6 +69,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
     icon: Presentation,
     component: StandMakerTool
+  },
+  {
+    id: 'puzzle-maker',
+    name: 'Puzzle maker',
+    short: 'Puzzle',
+    description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
+    icon: Puzzle,
+    component: PuzzleMakerTool
   },
   {
     id: 'jig-layout',

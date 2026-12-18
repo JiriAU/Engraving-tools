@@ -699,6 +699,53 @@ try {
   )
   await shot('tool-stand')
 
+  // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
+  const puzzle = await evaluate(`(async () => {
+    ${TOOL('Puzzle')}
+    ${WAIT(500)}
+    const pieces = document.body.textContent.includes('8 across and 6 down')
+    const lines = document.querySelectorAll('svg[aria-label="The puzzle"] path').length
+    document.querySelector('button[data-sample]').click()
+    let picture = false
+    for (let i = 0; i < 40 && !picture; i++) {
+      ${WAIT(250)}
+      picture = !!document.querySelector('svg[aria-label="The puzzle"] image')
+    }
+    ${RADIO('Style', 'Wavy')}.click()
+    ${WAIT(300)}
+    const wavy = document.body.textContent.includes('do not lock together')
+    ${RADIO('Style', 'Classic')}.click()
+    ${WAIT(300)}
+    const classic = !document.body.textContent.includes('do not lock together')
+    ${RADIO('Show', 'Tray')}.click()
+    ${WAIT(300)}
+    const tray = document.querySelectorAll('svg[aria-label="The frame"] path').length
+    ${RADIO('Show', 'Puzzle')}.click()
+    const save = ${BUTTON('Save 2 files…')}
+    if (!save || save.disabled) return ['no save button', pieces, lines, picture, wavy, classic, tray].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    return [pieces, lines, picture, wavy, classic, tray, status.startsWith('Saved 2 files in ')].join('|')
+  })()`)
+  const puzzleFiles = readdirSync(exportDir).filter((f) => f.startsWith('sample picture puzzle')).sort()
+  const puzzleTexts = puzzleFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'puzzle maker cuts a picture into pieces, each step in its colour, and saves the tray too',
+    puzzle === 'true|3|true|true|true|2|true' &&
+      puzzleFiles.join(',') === 'sample picture puzzle tray.svg,sample picture puzzle.svg' &&
+      puzzleTexts[0].includes('id="frame"') &&
+      puzzleTexts[0].includes('id="board"') &&
+      puzzleTexts[1].includes('<image') &&
+      ['id="cut-across"', 'id="cut-down"', 'id="cut-edge"', '#ff0000', '#ff8000', '#b400ff'].every((t) => puzzleTexts[1].includes(t)),
+    `${puzzle}; ${puzzleFiles.join(', ')}`
+  )
+  await shot('tool-puzzle')
+
   // The settings log: write an entry, find it by searching, and delete it again.
   const logged = await evaluate(`(async () => {
     ${TOOL('Log')}
