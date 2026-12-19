@@ -76,6 +76,7 @@ src/renderer/src/core      calculations, no interface code
   namepuzzle/              name puzzles: letters from a font set touching or apart, loose parts joined, board, pocket, finger notches, knobs
   streetmap/               street maps: OpenStreetMap data read from Overpass (osm.ts), a sample town, streets grown by kind and clipped to a shape
   topo/                    topographic maps: terrain tiles (terrain.ts: tiles to fetch, terrarium heights, sampling), contours by marching squares, layers, sample hills
+  ornament/                cross-slot ornaments: built-in shapes, half slots to the middle, hanger tab, narrow-wall check, pieces crossed for 3D
   crate/                   stackable crates: finger joints, stacking tabs and pockets, hand holes, slats, a lid; parts packed onto sheets
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
@@ -119,6 +120,7 @@ src/renderer/src/tools     one folder per tool
   name-puzzle/             name puzzles: board, letters and base as three files
   street-map/              street maps, fetched through the main process (map:fetch, cached in userData/map-cache)
   topo-map/                topographic maps, heights fetched through the main process, the stack in 3D (layered art's Stack3D)
+  ornament-maker/          cross-slot ornaments from built-in shapes or artwork, in 3D (the crate maker's Crate3D)
   crate-maker/             stackable crates, and the crates in 3D
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use

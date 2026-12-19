@@ -442,6 +442,16 @@ The landscape of a place as contour layers to cut and stack: each layer is the l
 - **Files**: one SVG a layer, "topo layer 01 of 10.svg" up, with the outline of the layer above scored on it to glue by, and the layer's number scored where the next layer hides it. The 3D view shows the stack before cutting.
 - **Credit**: the elevation sources ask for credit (such as "data courtesy of the U.S. Geological Survey"); every file carries it.
 
+## Cross-slot ornaments
+
+A shape cut twice, each with a half slot down its middle, that slot together at right angles into a 3D ornament.
+
+- **Shape**: a tree, a star, a bauble or a heart, or artwork of your own from an SVG file (cut on its outline or a set distance round it, and engraved on both pieces if wanted), at the height you give.
+- **Slots**: the first piece is slotted from the top down to the middle of the shape, the second from the bottom up to it. The slots are as wide as the material plus the fit, drawn for the kerf. The tool warns where the shape is too narrow beside a slot, and says whether the ornament stands on its own or should hang.
+- **Hanger**: a round tab with a hole on top of the second piece, to hang it by.
+- **3D**: the two pieces crossed, as they go together.
+- **Save**: one file with the pair, or several pairs across the bed.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
