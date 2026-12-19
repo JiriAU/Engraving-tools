@@ -2,6 +2,10 @@
 
 The newest version is at the top. Inside the app, Help > Check for updates shows the same notes.
 
+## 0.6.0
+
+- A new tool, Crate maker: stackable crates with finger joints, and tabs that lock a stack together. A lid, hand holes and slatted walls if you like. The parts of as many crates as you need are laid out on sheets the size of the laser bed.
+
 ## 0.5.0
 
 - Eighteen new tools, in the bar on the left: Photo prep (with line art), Pattern maker, Generated art, Cut outline, Inlay maker, Layered art, Stencil bridges, Monogram maker, Signs, tags and patches, Slot and stand maker, Puzzle maker, Sound wave art, Star map, Photo placement, Jig layout, Kerf test and fit gauge, Settings log and Quote calculator.

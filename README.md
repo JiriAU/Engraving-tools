@@ -1,6 +1,6 @@
 # Engraving Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others prepare photos, make patterns and generated art, cut outlines, inlays, layered art, stencils, monograms, signs and tags, stands, puzzles, sound wave art and star maps, place artwork on an item from a photo of it, lay out jigs, measure the kerf of a material, keep a log of settings that worked, and price a job.
+A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others prepare photos, make patterns and generated art, cut outlines, inlays, layered art, stencils, monograms, signs and tags, stands, stackable crates, puzzles, sound wave art and star maps, place artwork on an item from a photo of it, lay out jigs, measure the kerf of a material, keep a log of settings that worked, and price a job.
 
 ## Get the app
 
@@ -313,6 +313,21 @@ A stand for a flat sign, plaque or photo, drawn for the sign you measured: give 
 - **Material**: a material measured with the kerf tool brings its thickness and kerf; otherwise type them in.
 
 The saved files hold red cut lines only: the parts of the stand side by side in one file, and the sign with its tongue in a second one, to put the artwork on.
+
+## Crate maker
+
+A stackable crate cut from sheet material: two sides, two ends and a base, joined by finger joints along every edge. Give its length, width and height, measured inside or outside, and the thickness and kerf of the material.
+
+- **Stacking**: tabs on top of the walls go up into pockets under the crate above, so a stack cannot slide apart. The walls stand on each other and carry the weight; the tabs stop just short of the floor above. A lid for the top crate has notches for the tabs. Without tabs, a plate glued under the lid keeps it in place.
+- **Joints**: the fingers come out about as wide as you ask, evened out along each edge. Every part is drawn larger by half the kerf, so it comes out at its size, and Fit makes all the joints a little looser or tighter. A material measured with the kerf tool brings its thickness and kerf.
+- **Hand holes**: in the ends or in all four walls, as wide and high as you ask, and as far below the top edge. Under about 75 × 25 mm the tool says they are tight for a hand.
+- **Slats**: the two sides, or all four walls, as boards with gaps between them. The top board is made higher where it has to hold a hand hole.
+- **Sheets**: the parts of as many crates as you need are laid out on sheets the size of the laser bed (an xTool S1, or a size you type), turned where that fits more on a sheet. Each sheet is saved as a file of its own, with red lines to cut.
+- **3D**: one crate, crates stacked, or the panels pulled apart to show how they go together. Drag to turn it.
+
+The tool warns when the base is more than 100 times wider than the material is thick, as it can then bow under a heavy load.
+
+To put a crate together, lay the base down, push the two sides onto it from the front and the back, then the ends from the left and the right. Glue the joints; the tabs stay dry.
 
 ## Puzzle maker
 

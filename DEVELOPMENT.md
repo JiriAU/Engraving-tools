@@ -58,6 +58,7 @@ src/renderer/src/core      calculations, no interface code
   monogram/                circle, interlocking and split monograms, and frames for them
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   stands/                  bases, feet and easels for flat signs, with slots for the kerf
+  crate/                   stackable crates: finger joints, stacking tabs and pockets, hand holes, slats, a lid; parts packed onto sheets
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
   jig/                     pocket grids for batches of flat items
@@ -89,6 +90,7 @@ src/renderer/src/tools     one folder per tool
   monogram-maker/          monograms from initials or a name
   tag-maker/               signs, tags and patches from a list
   stand-maker/             slotted bases, feet and easels for signs
+  crate-maker/             stackable crates, and the crates in 3D
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use
   star-map/                star maps

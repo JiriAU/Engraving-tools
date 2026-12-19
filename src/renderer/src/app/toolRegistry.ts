@@ -1,4 +1,5 @@
-import { AudioLines, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { CrateMakerTool } from '../tools/crate-maker/CrateMakerTool'
 import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
 import { GeneratedArtTool } from '../tools/generated-art/GeneratedArtTool'
 import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
@@ -119,6 +120,14 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
     icon: Presentation,
     component: StandMakerTool
+  },
+  {
+    id: 'crate-maker',
+    name: 'Crate maker',
+    short: 'Crate',
+    description: 'A stackable crate with finger joints, hand holes and slats if you like, its parts laid out on sheets to cut.',
+    icon: Boxes,
+    component: CrateMakerTool
   },
   {
     id: 'puzzle-maker',

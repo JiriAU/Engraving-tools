@@ -877,6 +877,53 @@ try {
   )
   await shot('tool-stand')
 
+  // The crate maker: crates in 3D, stacked, one and pulled apart, and the parts of two crates saved as one file a sheet.
+  const PANELS3D = `document.querySelector('[aria-label="The crate in 3D"]')?.dataset.panels`
+  const crate = await evaluate(`(async () => {
+    ${TOOL('Crate')}
+    ${WAIT(500)}
+    ${UNTIL(`${PANELS3D}`)}
+    const stacked = ${PANELS3D}
+    ${RADIO('Crates', 'One')}.click()
+    ${WAIT(300)}
+    const one = ${PANELS3D}
+    ${RADIO('Crates', 'Apart')}.click()
+    ${WAIT(300)}
+    const apart = ${PANELS3D}
+    const holds = document.querySelector('aside').textContent.includes('6.0 litres')
+    ${RADIO('Show', 'Sheets')}.click()
+    ${WAIT(400)}
+    const lines = document.querySelectorAll('svg[aria-label="The parts on sheets"] path').length
+    ${ENTER('Crates to cut', 2)}
+    ${WAIT(400)}
+    const save = ${BUTTON('Save 3 files…')}
+    if (!save || save.disabled) return ['no save button', stacked, one, apart, holds, lines].join('|')
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+      if (status) break
+    }
+    // back to how the tool starts
+    ${ENTER('Crates to cut', 1)}
+    ${RADIO('Show', '3D')}.click()
+    ${WAIT(300)}
+    ${RADIO('Crates', 'Stacked')}.click()
+    ${WAIT(300)}
+    return [stacked, one, apart, holds, lines > 5, status.startsWith('Saved 3 files in ')].join('|')
+  })()`)
+  const crateFiles = readdirSync(exportDir).filter((f) => /^crate sheet \d of 3\.svg$/.test(f)).sort()
+  const crateTexts = crateFiles.map((f) => readFileSync(join(exportDir, f), 'utf8'))
+  check(
+    'crate maker shows crates stacked, one and apart, and saves two crates as three sheets',
+    crate === '10|5|5|true|true|true' &&
+      crateFiles.length === 3 &&
+      crateTexts.every((f) => f.includes('id="cut"') && f.includes('#ff0000') && f.includes('Parts for 2 stackable crates') && f.includes('width="498mm"')),
+    `${crate}; ${crateFiles.join(', ')}`
+  )
+  await shot('tool-crate')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}
