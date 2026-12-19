@@ -1,4 +1,4 @@
-import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags, TreePine } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -243,6 +243,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'The landscape of a place as contour layers to cut and stack, from open elevation data, with the stack in 3D before cutting.',
     icon: Mountain,
     component: toolPart(() => import('../tools/topo-map/TopoMapTool'), 'TopoMapTool')
+  },
+  {
+    id: 'ornament-maker',
+    group: 'cut',
+    name: 'Cross-slot ornaments',
+    short: 'Ornament',
+    description: 'A shape cut twice with half slots that slide together at right angles into a 3D tree, star, bauble or your own artwork.',
+    icon: TreePine,
+    component: toolPart(() => import('../tools/ornament-maker/OrnamentMakerTool'), 'OrnamentMakerTool')
   },
   {
     id: 'puzzle-maker',

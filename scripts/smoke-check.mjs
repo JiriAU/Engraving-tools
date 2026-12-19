@@ -1401,6 +1401,32 @@ try {
   })()`)
   if (topoLive === 'yes') await shot('tool-topo-live')
 
+  // Cross-slot ornaments: a built-in star slotted twice, seen in 3D, and saved.
+  const ornament = await evaluate(`(async () => {
+    ${TOOL('Ornament')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('ornament maker has no ' + what); b.click() }
+    tap(${RADIO('Shape', 'Star')}, 'Star')
+    ${UNTIL(`!!document.querySelector('[data-ornament]')`)}
+    const facts = document.querySelector('[data-ornament]')?.textContent ?? ''
+    tap(${RADIO('Show', '3D')}, '3D')
+    ${WAIT(800)}
+    const solid = !!document.querySelector('[aria-label="The ornament in 3D"]')
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save the ornament'), 'Save')
+    let saved = ''
+    for (let i = 0; i < 40 && !saved; i++) {
+      ${WAIT(250)}
+      saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Shape', 'Tree')}, 'Tree')
+    ${WAIT(400)}
+    const tree = document.querySelector('[data-ornament]')?.textContent ?? ''
+    return [facts.includes('Slots3.05 mm wide'), solid, saved, tree.includes('on its own')].join('|')
+  })()`)
+  const ornamentFile = existsSync(join(exportDir, 'star ornament.svg')) ? readFileSync(join(exportDir, 'star ornament.svg'), 'utf8') : ''
+  check('cross-slot ornaments slots a star twice, shows it in 3D and saves it', /^true\|true\|Saved star ornament\.svg\|true$/.test(ornament) && ornamentFile.includes('id="cut"'), ornament)
+  await shot('tool-ornament')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}
