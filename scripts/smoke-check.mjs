@@ -1234,6 +1234,44 @@ try {
   )
   await shot('tool-big-sign')
 
+  // Packaging dielines: a tuck-end box saved, a pillow box drawn, and a gift box saved as base and lid.
+  const dielines = await evaluate(`(async () => {
+    ${TOOL('Dielines')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('dieline maker has no ' + what); b.click() }
+    tap(${RADIO('Kind of box', 'Tuck end')}, 'Tuck end')
+    ${UNTIL(`!!document.querySelector('[data-box]')`)}
+    const facts = document.querySelector('[data-box]')?.textContent ?? ''
+    const status = async () => {
+      let text = ''
+      for (let i = 0; i < 40 && !text; i++) {
+        ${WAIT(250)}
+        text = document.querySelector('[role="status"]')?.textContent ?? ''
+      }
+      return text
+    }
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save the box'), 'Save the box')
+    const tuckSaved = await status()
+    tap(${RADIO('Kind of box', 'Pillow')}, 'Pillow')
+    ${WAIT(300)}
+    const pillow = document.querySelector('[data-box]')?.textContent ?? ''
+    tap(${RADIO('Kind of box', 'Gift box')}, 'Gift box')
+    ${WAIT(300)}
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save 2 files…'), 'Save 2 files')
+    const giftSaved = await status()
+    tap(${RADIO('Kind of box', 'Tuck end')}, 'Tuck end again')
+    ${WAIT(300)}
+    return [facts.includes('Tuck box'), tuckSaved.startsWith('Saved'), pillow.includes('Pillow box'), giftSaved].join('|')
+  })()`)
+  const tuckFile = existsSync(join(exportDir, 'tuck box.svg')) ? readFileSync(join(exportDir, 'tuck box.svg'), 'utf8') : ''
+  const lidFile = existsSync(join(exportDir, 'gift box lid.svg')) ? readFileSync(join(exportDir, 'gift box lid.svg'), 'utf8') : ''
+  check(
+    'packaging dielines draws tuck-end, pillow and gift boxes and saves them with cut and score lines',
+    /^true\|true\|true\|Saved 2 files/.test(dielines) && tuckFile.includes('id="cut"') && tuckFile.includes('id="score"') && lidFile.includes('id="cut"') && !tuckFile.includes('logo-space'),
+    dielines
+  )
+  await shot('tool-dielines')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -207,6 +207,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A design larger than the bed split into pieces with jigsaw, dovetail or straight joins, one file a piece with its part of the artwork.',
     icon: Proportions,
     component: toolPart(() => import('../tools/sign-splitter/SignSplitterTool'), 'SignSplitterTool')
+  },
+  {
+    id: 'dieline-maker',
+    group: 'cut',
+    name: 'Packaging dielines',
+    short: 'Dielines',
+    description: 'Tuck-end, pillow and gift boxes for card, sized to what goes in, with cut and score lines and a space for a logo.',
+    icon: PackageOpen,
+    component: toolPart(() => import('../tools/dieline-maker/DielineMakerTool'), 'DielineMakerTool')
   },
   {
     id: 'puzzle-maker',

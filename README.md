@@ -410,6 +410,17 @@ A sign larger than the laser bed, split into pieces that each fit the bed and jo
 - **Joins**: jigsaw knobs, dovetails, or straight joins. Straight joins hold best with a backing board: its joins are set off by half a piece from the front's, so the backing bridges every join. Columns and rows can be given, or left at as few as fit the bed. Joins are drawn for the kerf, and Fit makes them looser or tighter.
 - **Pieces**: each piece is saved as its own file, "sign piece 01 of 04.svg" and so on, with the artwork and pictures cut to that piece (engrave), its outline (cut), and scored marks across the joins to line the pieces up. Pieces are not turned in the files. The preview numbers the pieces as the files do.
 
+## Packaging dielines
+
+Card boxes drawn flat, sized to what goes in, with red lines to cut and blue lines to score for the folds.
+
+- **Tuck end**: four walls glued at a tab, a lid at each end whose tuck slides in over two dust flaps, and a thumb notch to open the top. Reverse tuck puts the top lid on the back and the bottom lid on the front (the usual box); straight tuck puts both on the back. The tuck's length can be given, or left to fit the box.
+- **Pillow**: two curved walls whose ends fold in along curved scores, closed without glue but for the one tab. Give its width, length and depth in the middle; the depth is about what it comes out at, as card bends its own way.
+- **Gift box**: a tray and a lid that fits over it with a little room, each with corner tabs glued inside the short walls. It keeps its own size.
+- **Card**: sizes are inside sizes, and each fold takes up about the card's thickness, so the walls are drawn larger by it.
+- **Logo**: a space on the front (on the lid of a gift box) is shown in green. Open an SVG logo and it is fitted into the space and saved to engrave with the box.
+- **Check and save**: each piece is checked against the bed, and saved as a file of its own: "tuck box.svg", "pillow box.svg", or "gift box base.svg" and "gift box lid.svg".
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
