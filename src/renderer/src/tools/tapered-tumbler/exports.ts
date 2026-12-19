@@ -1,7 +1,9 @@
 /** Building and saving the files the tool produces. */
 
 import { boxIsEmpty } from '../../core/bezier/cubic'
-import type { Layout } from '../../core/geometry/layout'
+import { type Layout, type LayoutInput, computeLayout } from '../../core/geometry/layout'
+import { type SizeScale, sizeFileName, sizeFor } from '../../core/geometry/sizeSet'
+import type { PendingImage } from '../../core/svg/patternWarp'
 import { setPngDpi } from '../../core/raster/png'
 import { replaceImages, warpGroup } from '../../core/svg/document'
 import { contentBox } from '../../core/svg/flatten'
@@ -15,7 +17,8 @@ import { platform } from '../../platform'
 import { nameStyle } from './names'
 import type { Pipeline } from './pipeline'
 import { type ImageDots, warpImage } from './rasterClient'
-import type { Settings } from './store'
+import type { TumblerPreset } from './presets'
+import { type Settings, toLayoutInput } from './store'
 
 /** xTool Studio and XCS read SVG user units as 96 per inch. */
 const LASER_DPI = 96
@@ -69,9 +72,13 @@ function dotsOf(s: Settings): ImageDots | null {
  */
 async function withImages(vectors: FlatGroup, p: Pipeline, s: Settings, o: Orientation): Promise<FlatGroup> {
   if (!p.layout || !p.input) throw new Error('There is nothing to export yet.')
+  return imagesFor(vectors, p.pending, p.input, p.layout, s, o)
+}
+
+async function imagesFor(vectors: FlatGroup, pending: PendingImage[], input: LayoutInput, layout: Layout, s: Settings, o: Orientation): Promise<FlatGroup> {
   const done = new Map<FlatImage, FlatImage | null>()
-  for (const image of p.pending) {
-    done.set(image.node, await warpImage(image, p.input, p.layout.clip, o, s.output.pngDpi, 2, dotsOf(s)))
+  for (const image of pending) {
+    done.set(image.node, await warpImage(image, input, layout.clip, o, s.output.pngDpi, 2, dotsOf(s)))
   }
   return replaceImages(vectors, (img) => done.get(img) ?? null)
 }
@@ -122,6 +129,64 @@ export async function exportNames(p: Pipeline, s: Settings, onProgress: (done: n
     await new Promise((r) => setTimeout(r, 0))
   }
   return `${rows.length} ${rows.length === 1 ? 'file' : 'files'} in ${folder.name}`
+}
+
+/** What a size set saved: a line for the status, and the tumblers that could not be done and why. */
+export interface SizeSetResult {
+  saved: string
+  failed: { tumbler: string; reason: string }[]
+  warnings: { tumbler: string; text: string }[]
+}
+
+/**
+ * Size sets: the job saved once for each chosen tumbler into a folder the user chooses,
+ * each file corrected for its own tumbler and named after it. A tumbler the design cannot
+ * be laid out on is skipped and reported. Resolves to null when no folder was chosen.
+ */
+export async function exportSizeSet(
+  p: Pipeline,
+  s: Settings,
+  tumblers: TumblerPreset[],
+  scale: SizeScale,
+  onProgress: (done: number, total: number) => void
+): Promise<SizeSetResult | null> {
+  if (!p.layout || !p.input || !p.drawFor) throw new Error('There is nothing to export yet.')
+  if (tumblers.length === 0) throw new Error('Choose at least one saved tumbler.')
+  const folder = await platform.chooseFolder('Choose a folder for the files')
+  if (!folder) return null
+  const base = baseName(p)
+  const result: SizeSetResult = { saved: '', failed: [], warnings: [] }
+  let count = 0
+  onProgress(0, tumblers.length)
+  for (let i = 0; i < tumblers.length; i++) {
+    const tumbler = tumblers[i]
+    try {
+      const target = toLayoutInput({ ...s, profile: tumbler.profile }, p.input.pattern.shapes)
+      const sized = sizeFor(p.input, target, scale)
+      const layout = computeLayout(sized.input)
+      for (const text of [...sized.warnings, ...layout.warnings]) result.warnings.push({ tumbler: tumbler.name, text })
+      const drawn = p.drawFor(layout)
+      const o = orient(layout.bounds, s.output.rim, s.output.mirror)
+      const root = await imagesFor(drawn.vectors, drawn.pending, sized.input, layout, s, o)
+      const title = sizeFileName(base, tumbler.name)
+      const svg = serializeSvg(root, {
+        widthMm: o.width,
+        heightMm: o.height,
+        toCanvas: o.matrix,
+        dpi: LASER_DPI,
+        title,
+        comment: `${describe(layout, o)} Tumbler: ${tumbler.name}.`
+      })
+      await platform.writeToFolder(folder.id, `${title}.svg`, svg)
+      count++
+    } catch (e) {
+      result.failed.push({ tumbler: tumbler.name, reason: e instanceof Error ? e.message : String(e) })
+    }
+    onProgress(i + 1, tumblers.length)
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  result.saved = `${count} ${count === 1 ? 'file' : 'files'} in ${folder.name}`
+  return result
 }
 
 export async function exportSvg(p: Pipeline, s: Settings): Promise<string | null> {

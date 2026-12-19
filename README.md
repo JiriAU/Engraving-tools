@@ -80,6 +80,7 @@ Right panel:
 - **Artwork**: open an SVG, PNG or JPG. It is fitted to the artwork size given under Design. Convert text to outlines first. A pattern takes any number of files, one shape each.
   "Make a QR code" makes the artwork instead: a link, some text or Wi-Fi details as a QR code, placed like a logo. Touching squares are merged into single shapes. By default the background is engraved and the squares stay coated, which suits dark coatings that engrave light. The panel warns when the squares get too small to engrave cleanly or the code reaches too far round the tumbler to scan. What the code says is not kept in the settings; a project saved with a code holds the finished code as its artwork.
 - **Names in bulk** (folded away at first): the same job once per name from a list. See "Names in bulk" below.
+- **Other tumbler sizes** (under Export): the same job once per saved tumbler. See "Other tumbler sizes" below.
 - **Design template** (folded away at first): save a blank file at the artwork size, with guides, to draw in. For a pattern it is the size of one shape.
 - **Artwork check** (folded away at first): looks through the artwork for what will not engrave the way it looks. Its heading shows how many warnings there are. See "Artwork check" below.
 - **Export**: save the distorted SVG or PNG. "At the laser" lists what to set on the machine and the size the file should have after importing; if the size differs, the import scale is wrong.
@@ -134,6 +135,16 @@ Personalised cups are the same job repeated with one word changed. Under Names i
 - **Checks**: the preview shows any name from the list, with a shortcut to the longest. The section warns about letters the font has no shape for, and names that reach outside the artwork area.
 
 The list and the font choice are saved with the project; the outlines are made again from them. Text is straight for now, not on an arc. Names go on a logo or a continuous wrap, not on a pattern wrap.
+
+### Other tumbler sizes
+
+The same design for a whole range of cups (say a 20, 30 and 40 oz) in one go. Save each tumbler under Tumbler first (the save button beside "Saved tumblers"). Then, under Export, tick the tumblers in "Other tumbler sizes", choose how the design changes size, and save: you choose a folder, and every tumbler gets its own file, corrected for its own taper and named after it (`badge 30 oz.svg`).
+
+- **Same size**: the design is the same number of millimetres on every cup, at the same distance from the rim.
+- **Same share of the height**: the design and its distance from the rim grow and shrink with the height of the cup, so it sits the same way on each.
+- **Same share of the way round**: the design covers the same part of the way round on every cup, and keeps its place on it.
+
+A logo, a continuous wrap and a pattern wrap all work; with names in bulk, the name in the preview is used. A cup the design does not fit is left out and the section says why. The rotary diameter and tilt to type in differ from cup to cup and are written in each file's description.
 
 ### Artwork check
 

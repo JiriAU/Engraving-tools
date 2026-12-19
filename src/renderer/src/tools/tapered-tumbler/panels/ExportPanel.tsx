@@ -17,6 +17,7 @@ import { useSettings } from '../store'
 import { type UnitInfo, degrees, useUnits } from '../units'
 import { DrawingProgram, ImageResolution, MirrorToggle, RimPoints } from './fields'
 import { Group, LayoutWarnings, SaveStatus, useSaver } from './shared'
+import { SizeSetPanel } from './SizeSetPanel'
 
 /** Comparison with the Embrace Making trapezoid, for a logo on a single taper. */
 function EmbraceComparison(props: { layout: Layout; u: UnitInfo }): ReactNode {
@@ -175,6 +176,8 @@ export function ExportPanel(): ReactNode {
         <Download size={14} /> {saver.busy === 'png' ? 'Saving…' : shownName ? `Save “${shownName}” as PNG` : 'Save as PNG'}
       </Button>
       <SaveStatus status={saver.status} />
+
+      <SizeSetPanel />
 
       {layout && (
         <Group title="At the laser">

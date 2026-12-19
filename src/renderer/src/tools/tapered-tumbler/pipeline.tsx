@@ -4,7 +4,7 @@
  * once here and shared with the panels and previews.
  */
 
-import { type ReactNode, createContext, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { type Layout, type LayoutInput, computeLayout } from '../../core/geometry/layout'
 import { type PatternShape, shapeSize } from '../../core/geometry/pattern'
 import { surfaceScale } from '../../core/geometry/surfaceScale'
@@ -63,6 +63,16 @@ export interface Pipeline {
   zoneHits: boolean[]
   /** what the artwork check found in the loaded artwork; null while there is none to check */
   check: Preflight | null
+  /**
+   * The same job drawn for another layout, such as the same design on another tumbler:
+   * warped paths and the images still to warp. With names in bulk, the name in the preview.
+   */
+  drawFor: ((layout: Layout) => DrawnFor) | null
+}
+
+export interface DrawnFor {
+  vectors: FlatGroup
+  pending: PendingImage[]
 }
 
 /** Names in bulk: what the list and the font come to for the current job. */
@@ -105,7 +115,8 @@ const EMPTY: Pipeline = {
   fixedWarped: null,
   names: NO_NAMES,
   zoneHits: [],
-  check: null
+  check: null,
+  drawFor: null
 }
 
 const Context = createContext<Pipeline>(EMPTY)
@@ -238,6 +249,27 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       segments: fixed.segments + name.segments
     }
   }, [base.layout, fixed, names.placed])
+
+  // Size sets: the job warped for a layout other than the one on screen.
+  const drawFor = useCallback(
+    (layout: Layout): DrawnFor => {
+      if (layout.pattern) {
+        const docs = items.length > 0 ? items.map((item) => item.doc) : [testMotif(layout.designW)]
+        const warped = warpPattern(docs, layout, box)
+        return { vectors: warped.root, pending: warped.images }
+      }
+      const children: FlatGroup['children'] = []
+      const doc = artwork ? artwork.doc : namesOn ? null : testPattern(layout.designW, layout.designH)
+      if (doc) children.push(...warpGroup(placeDocument(doc, layout.designW, layout.designH, oneFit, oneBox).root, layout).root.children)
+      if (namesOn && chosen.font && rows[shown]) {
+        const name = placeName(chosen.font, rows[shown], style, { width: layout.designW, height: layout.designH })
+        children.push(...warpGroup(name.group, layout).root.children)
+      }
+      const vectors: FlatGroup = { type: 'group', children }
+      return { vectors, pending: collectImages(vectors).map((node) => ({ node, map: layout.map, spec: null })) }
+    },
+    [items, artwork, namesOn, oneFit, oneBox, box, chosen.font, rows, shown, style]
+  )
 
   // Images are warped in a worker; the result arrives a moment after the paths.
   // Results are kept in drawing order. While a new set is being made the previous one stays on
@@ -378,9 +410,10 @@ export function PipelineProvider(props: { children: ReactNode }): ReactNode {
       fixedWarped: fixed.warped,
       names,
       zoneHits,
-      check
+      check,
+      drawFor
     }
-  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names, zoneHits, check])
+  }, [base, vector, fixed, raster, rasterBusy, artwork, items, namesOn, names, zoneHits, check, drawFor])
 
   return <Context.Provider value={value}>{props.children}</Context.Provider>
 }

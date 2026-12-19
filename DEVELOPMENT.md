@@ -56,7 +56,8 @@ Work that can take more than a frame (about 16 ms) on a large design or photo be
 src/main, src/preload      Electron shell: window, file dialogs, project files, recent list, presets and data files, PDFs, updates
 src/shared                 the bridge between the two, as types; the update states and texts
 src/renderer/src/core      calculations, no interface code
-  geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones
+  geometry/                tumbler profile, machine model, the four mappings, pattern layouts, keep-out zones,
+                           size sets (sizeSet.ts: one design moved to another tumbler)
   bezier/                  curve warping and the seam clipper
   qr/                      QR codes: encoding and merged vector outlines
   kerf/                    the kerf test piece

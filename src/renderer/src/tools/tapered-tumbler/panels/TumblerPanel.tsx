@@ -124,7 +124,7 @@ export function TumblerPanel(): ReactNode {
             <NumberInput value={p.baseD} onChange={(baseD) => s.patchProfile({ baseD })} factor={dFactor} unit={u.unit} decimals={u.decimals} step={u.step} min={1} />
           </Field>
           <Field label="Height">
-            <NumberInput value={p.height} onChange={(height) => s.patchProfile({ height })} factor={u.factor} unit={u.unit} decimals={u.decimals} step={u.step} min={1} />
+            <NumberInput ariaLabel="Height" value={p.height} onChange={(height) => s.patchProfile({ height })} factor={u.factor} unit={u.unit} decimals={u.decimals} step={u.step} min={1} />
           </Field>
           <Field label="Height measured">
             <Segmented

@@ -430,6 +430,70 @@ try {
   })()`)
   check('roller rotary offers the seam test band', band)
 
+  // Size sets: two saved tumblers, the second taller, and the badge saved for both at once.
+  const sizeSet = await evaluate(`(async () => {
+    const savePreset = async (name) => {
+      document.querySelector('button[title="Save these dimensions as a preset"]').click()
+      ${WAIT(200)}
+      const input = document.querySelector('input[aria-label="Preset name"]')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, name)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      ${WAIT(100)}
+      ${BUTTON('Save')}.click()
+      ${WAIT(300)}
+    }
+    await savePreset('Smoke 20 oz')
+    ${ENTER('Height', 240)}
+    ${WAIT(300)}
+    await savePreset('Smoke 40 oz')
+    const pick = (name) => {
+      const select = document.querySelector('select[aria-label="Saved tumblers"]')
+      const value = [...select.options].find((o) => o.textContent === name).value
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    pick('Smoke 20 oz')
+    ${WAIT(300)}
+    const label = (text) => Array.from(document.querySelectorAll('[data-size-set] label')).find((l) => l.textContent.trim() === text)
+    if (!label('Smoke 20 oz') || !label('Smoke 40 oz')) return 'no tumblers to pick'
+    label('Smoke 20 oz').click()
+    label('Smoke 40 oz').click()
+    ${CHOOSE('Design size on other tumblers', 'height')}
+    ${WAIT(200)}
+    const save = ${BUTTON('Save a file for each tumbler (2)')}
+    if (!save || save.disabled) return 'no save button'
+    save.click()
+    let status = ''
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      status = Array.from(document.querySelectorAll('[role="status"]')).map((e) => e.textContent).find((t) => t.startsWith('Saved 2 files')) ?? ''
+      if (status) break
+    }
+    document.querySelector('[data-size-set]')?.scrollIntoView({ block: 'center' })
+    return status
+  })()`)
+  await shot('size-sets')
+  // tidy up: the presets go again, and the tumbler is the one the job started with
+  await evaluate(`(async () => {
+    for (const name of ['Smoke 40 oz', 'Smoke 20 oz']) {
+      const select = document.querySelector('select[aria-label="Saved tumblers"]')
+      const value = [...select.options].find((o) => o.textContent === name).value
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      ${WAIT(200)}
+      document.querySelector('button[title="Delete the selected preset"]').click()
+      ${WAIT(200)}
+    }
+  })()`)
+  // the files start with the artwork's name and end with the tumbler's
+  const sizeFiles = [' Smoke 20 oz.svg', ' Smoke 40 oz.svg'].map((end) => join(exportDir, readdirSync(exportDir).find((f) => f.endsWith(end)) ?? 'missing'))
+  const sizeWidths = sizeFiles.map((f) => (existsSync(f) ? Number(/width="([\d.]+)mm"/.exec(readFileSync(f, 'utf8'))?.[1] ?? 0) : 0))
+  check(
+    'size sets save the design for every chosen tumbler, each its own size',
+    sizeSet.startsWith('Saved 2 files') && sizeWidths[0] > 0 && sizeWidths[1] > sizeWidths[0] * 1.2,
+    `${sizeSet}; widths ${sizeWidths.join(', ')}`
+  )
+
   // Pattern wrap: the image loaded above becomes the shape that is repeated. The count the app
   // states is the reference. A copy cut at the seam is drawn as two groups, the second with
   // "-b" after its name.
