@@ -1135,6 +1135,40 @@ try {
   )
   await shot('tool-frame')
 
+  // The gear maker: a pair that meshes, a third gear and a rack added and taken away, and the gears saved.
+  const gearsMade = await evaluate(`(async () => {
+    ${TOOL('Gears')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('gear maker has no ' + what); b.click() }
+    const facts = () => document.querySelector('[data-gears]')?.textContent ?? ''
+    const pair = facts().includes('Centres 1 to 281.0 mm') && facts().includes('Ratio1 : 2')
+    const drawn = document.querySelectorAll('svg[aria-label="The gears meshing"] path').length
+    tap(${BUTTON('Add a gear')}, 'Add a gear')
+    ${WAIT(300)}
+    const three = facts().includes('Centres 2 to 3')
+    tap(document.querySelector('button[aria-label="Take gear 3 away"]'), 'Take gear 3 away')
+    ${WAIT(300)}
+    const back = !facts().includes('Centres 2 to 3')
+    tap(${RADIO('Show', 'Sheets')}, 'Show Sheets')
+    ${WAIT(300)}
+    tap(${BUTTON('Save the gears')}, 'Save the gears')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Show', 'Meshing')}, 'Show Meshing')
+    ${WAIT(200)}
+    return [pair, drawn >= 3, three, back, status.startsWith('Saved ')].join('|')
+  })()`)
+  const gearFile = existsSync(join(exportDir, 'gears.svg')) ? readFileSync(join(exportDir, 'gears.svg'), 'utf8') : ''
+  check(
+    'gear maker meshes a pair, adds and takes away a gear, and saves the gears and plate',
+    gearsMade === 'true|true|true|true|true' && gearFile.includes('id="cut"') && gearFile.includes('81 mm apart'),
+    gearsMade
+  )
+  await shot('tool-gears')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

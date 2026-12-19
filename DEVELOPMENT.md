@@ -69,6 +69,7 @@ src/renderer/src/core      calculations, no interface code
   dividers/                slotted divider grids for a room inside a crate, box or drawer, tabs and wall slots
   hinge/                   living hinges: staggered cuts for a bend, test strips, hinges kept as bending well
   frame/                   picture frames in layers: window, rebate layers, back with a keyhole, turn buttons
+  gears/                   involute gears and racks, centre distances, meshing turns, the plate for a train
   crate/                   stackable crates: finger joints, stacking tabs and pockets, hand holes, slats, a lid; parts packed onto sheets
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
@@ -105,6 +106,7 @@ src/renderer/src/tools     one folder per tool
   divider-maker/           divider grids, the room typed in or read from the crate and box makers' settings
   hinge-maker/             living hinges, with the kept hinges (kept.ts, hinges.json)
   frame-maker/             picture frames, front engraving, and a stand handed to the stand maker
+  gear-maker/              gear trains, a rack and a plate, meshing picture with a turn slider
   crate-maker/             stackable crates, and the crates in 3D
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use

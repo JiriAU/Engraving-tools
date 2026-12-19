@@ -381,6 +381,16 @@ A frame built from stacked sheets, sized to the photo: a front with a window, la
 - **The front**: one or two lines scored round the window, and text engraved in the bottom of the frame in a font of your choice.
 - **Files**: the front is a file of its own, with its engraving; the rebate layers, the back and the turn buttons are laid out on sheets the size of the laser bed. The 3D view shows the frame put together or its layers pulled apart.
 
+## Gear maker
+
+Gears with true involute teeth that mesh, and racks, with holes for dowels or bearings, drawn for the kerf.
+
+- **Teeth**: the module sets the size of the teeth (the pitch diameter over the number of teeth; gears that mesh share it), with a pressure angle of 20° as usual or up to 30° for stronger teeth. Backlash leaves play between the teeth of two gears, so wood gears turn freely.
+- **A train**: one gear, or up to six that mesh one after the other in a row, each with its own number of teeth. The tool gives each gear's pitch and outside diameter, the distance between the centres, m × (z1 + z2) / 2, and the ratio from the first gear to the last, and warns when a gear has so few teeth that it may catch.
+- **Plate**: a plate with holes for the dowels at the right distances, the holes a little smaller than the gears' so the dowels sit tight in the plate and the gears turn on them.
+- **Rack**: a straight rack that meshes with the first gear, as many teeth long as you ask.
+- **Meshing**: the picture shows the gears in their places with the plate behind; the Turn slider turns them, to see them mesh. Every part is drawn larger by half the kerf, so the teeth come out at their size.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

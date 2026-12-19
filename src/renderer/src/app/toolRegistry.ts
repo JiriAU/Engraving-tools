@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -180,6 +180,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A frame of stacked layers with a rebate for the glass, the photo and the back, sized to the photo, with a keyhole to hang it.',
     icon: SquareUser,
     component: toolPart(() => import('../tools/frame-maker/FrameMakerTool'), 'FrameMakerTool')
+  },
+  {
+    id: 'gear-maker',
+    group: 'cut',
+    name: 'Gear maker',
+    short: 'Gears',
+    description: 'Involute gears and racks that mesh, with holes for dowels and a plate that holds a train of gears at the right distances.',
+    icon: Cog,
+    component: toolPart(() => import('../tools/gear-maker/GearMakerTool'), 'GearMakerTool')
   },
   {
     id: 'puzzle-maker',
