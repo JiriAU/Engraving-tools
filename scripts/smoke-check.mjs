@@ -1526,6 +1526,35 @@ try {
   )
   await shot('tool-image-trace')
 
+  // Sheet nesting: the sample parts, four brackets, packed and saved with the tag's engraving.
+  const nested = await evaluate(`(async () => {
+    ${TOOL('Nesting')}
+    ${WAIT(500)}
+    const facts = () => document.querySelector('[data-nest]')?.textContent ?? ''
+    document.querySelector('button[data-sample]')?.click()
+    ${UNTIL(`facts().includes('Parts placed4')`)}
+    const first = facts()
+    ${ENTER('How many of bracket', 4)}
+    ${UNTIL(`facts().includes('Parts placed7')`)}
+    ${WAIT(300)}
+    const more = facts()
+    const save = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim().startsWith('Save the sheet') || /^Save \\d+ sheets/.test(b.textContent.trim()))
+    save?.click()
+    let saved = ''
+    for (let i = 0; i < 40 && !saved.startsWith('Saved'); i++) {
+      ${WAIT(250)}
+      saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    return [first.match(/Sheets(\\d+)/)?.[1], more.match(/Sheets(\\d+)/)?.[1], more.match(/Parts placed(\\d+)/)?.[1], saved].join('|')
+  })()`)
+  const nestFile = existsSync(join(exportDir, 'nested parts.svg')) ? readFileSync(join(exportDir, 'nested parts.svg'), 'utf8') : ''
+  check(
+    'sheet nesting packs parts of any shape onto a sheet and keeps their engraving',
+    /^1\|1\|7\|Saved nested parts\.svg$/.test(nested) && (nestFile.match(/stroke="#ff0000"/g) ?? []).length >= 7 && nestFile.includes('fill="#000000"'),
+    nested
+  )
+  await shot('tool-sheet-nesting')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

@@ -263,6 +263,18 @@ Pictures inside the SVG are outlined as their whole rectangle. To follow the sha
 
 The cut line is worked out on straight-sided shapes with the Clipper library (curves are cut into pieces within 0.02 mm), then turned back into smooth curves within another 0.02 mm, so the file has a few clean curves rather than thousands of tiny lines.
 
+## Sheet nesting
+
+Cut parts of any shape packed onto as few sheets as possible, one file a sheet. Add SVG files of parts (or try the sample parts), give each part a count, and set the sheet. Every part keeps what is drawn on it (engraving, scoring) as it is moved and turned, in its own colours, so the layers in xTool Studio stay as they were.
+
+- **Parts**: closed lines in a cut colour (red, orange or purple) are the edges of the material, and a cut-out hole is a hole; everything else in the file is laid on top. A drawing with no cut lines is taken as solid. With "Each separate piece in a file is a part" on, a file that holds several parts (a sheet saved earlier, say) is split up, each piece taking what is drawn on it.
+- **Sheet**: width and height (an xTool S1's 498 × 319 mm to start), a margin along the edges and the gap between parts.
+- **Turns**: never (to keep the grain of wood or a pattern the same way), half way round, by quarters (to start), by eighths, or every 15°. Finer turns pack tighter and take longer.
+- **Holes**: small parts go inside the holes cut out of large ones, unless that is switched off.
+- The tool says how many sheets it takes, how much of them the parts use, and how full the last sheet is.
+
+The packing works on the true shapes, not their boxes: an L takes the corner of another. Each part, at each turn, is laid on a fine grid (about 0.4 mm on a 498 × 319 sheet), grown by half the gap so that the gap is never less than asked; parts go on largest first, each at the first place from the top where it fits, at the turn that leaves it highest up, on the first sheet with room.
+
 ## Inlay maker
 
 Open a design (an SVG) and get the files for a wood inlay: a pocket in the base, and a plug for every colour of the design, each drawn for the kerf of the material it is cut from, so that the cut parts press together.

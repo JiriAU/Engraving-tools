@@ -76,6 +76,7 @@ src/renderer/src/core      calculations, no interface code
   dieline/                 card boxes flat: tuck-end, pillow and gift boxes, cut outlines and score lines, logo space
   namepuzzle/              name puzzles: letters from a font set touching or apart, loose parts joined, board, pocket, finger notches, knobs
   streetmap/               street maps: OpenStreetMap data read from Overpass (osm.ts), a sample town, streets grown by kind and clipped to a shape
+  nest/                    sheet nesting: parts read from drawings (cut lines even-odd), true-shape packing on a grid with free runs per row
   trace/                   image trace: threshold or k-means colours, speck removal, pixel-edge outlines, smoothing, curves
   topo/                    topographic maps: terrain tiles (terrain.ts: tiles to fetch, terrarium heights, sampling), contours by marching squares, layers, sample hills
   ornament/                cross-slot ornaments: built-in shapes, half slots to the middle, hanger tab, narrow-wall check, pieces crossed for 3D
@@ -106,6 +107,7 @@ src/renderer/src/tools     one folder per tool
   generated-art/           mandalas, spirographs, mazes and knots
   cut-outline/             a cut line and hanging hole around artwork
   image-trace/             a JPG or PNG traced into outlines, black and white or a layer a colour
+  sheet-nesting/           parts from SVG files packed onto sheets, turned to fit
   inlay-maker/             pocket and plugs for an inlay, adjusted for kerf
   layered-art/             layered art and its 3D stack
   stencil-maker/           stencils with bridges for the islands

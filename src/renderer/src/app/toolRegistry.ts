@@ -1,4 +1,4 @@
-import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, PenTool, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags, TreePine } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, PenTool, Puzzle, Ruler, Scissors, Shapes, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags, TreePine } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -108,6 +108,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
     icon: Scissors,
     component: toolPart(() => import('../tools/cut-outline/CutOutlineTool'), 'CutOutlineTool')
+  },
+  {
+    id: 'sheet-nesting',
+    group: 'cut',
+    name: 'Sheet nesting',
+    short: 'Nesting',
+    description: 'Cut parts of any shape from SVG files packed onto as few sheets as possible, turned to fit, each with its engraving.',
+    icon: Shapes,
+    component: toolPart(() => import('../tools/sheet-nesting/SheetNestingTool'), 'SheetNestingTool')
   },
   {
     id: 'inlay-maker',
