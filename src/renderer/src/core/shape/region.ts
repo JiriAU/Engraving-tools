@@ -44,6 +44,11 @@ export function regionOf(subpaths: Subpath[], fillRule: 'nonzero' | 'evenodd' = 
   return booleanOpD(ClipType.Union, rings, null, rule(fillRule), PRECISION)
 }
 
+/** The area rings enclose, filled even-odd: a ring inside another is a hole, whichever way either runs. */
+export function evenOddRegion(rings: Ring[]): Region {
+  return booleanOpD(ClipType.Union, rings.filter((r) => r.length >= 3), null, FillRule.EvenOdd, PRECISION)
+}
+
 /** Everything covered by any of the regions. */
 export function unite(...regions: Region[]): Region {
   return booleanOpD(ClipType.Union, regions.flat(), null, FillRule.NonZero, PRECISION)

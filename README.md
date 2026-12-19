@@ -391,6 +391,16 @@ Gears with true involute teeth that mesh, and racks, with holes for dowels or be
 - **Rack**: a straight rack that meshes with the first gear, as many teeth long as you ask.
 - **Meshing**: the picture shows the gears in their places with the plate behind; the Turn slider turns them, to see them mesh. Every part is drawn larger by half the kerf, so the teeth come out at their size.
 
+## Slice form
+
+A 3D shape cut into flat slices in two directions that slot into each other crosswise, into a model that looks solid.
+
+- **The shape**: a sphere, an egg, a heart or a ring made in the tool, or a model read from an STL file (as 3D printing sites and programs save), standing up or lying on its back. Give its largest size.
+- **Slices**: how many across the model (the A slices) and how many from front to back (the b slices). Where two cross, the A slice has a slot from the top down to the middle and the b slice one from the bottom up, so the b slices go on from above. Slots are drawn for the kerf, and Fit makes them looser or tighter.
+- **Numbers**: each slice is numbered with scored figures (A1 is the leftmost, b1 the frontmost), so the model can be put together.
+- **Checks**: the tool warns when a slice falls into separate pieces (glue each into its place), when slices are very narrow, and when a model's surface has holes.
+- **Sheets and 3D**: the slices are laid out on sheets the size of the laser bed, and the 3D view shows the model put together or with the b slices lifted. Slicing is done in the background, so a large model does not hold up the window.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

@@ -18,6 +18,8 @@ import type { Homography } from '../core/placement/homography'
 import { type Picture, straighten } from '../core/placement/straighten'
 import { regionBounds } from '../core/shape/region'
 import { type Inlay, type InlayColour, type InlayFileOptions, type InlayFiles, type InlayOptions, inlay, inlayFiles, inlayPreview } from '../core/shape/inlay'
+import type { BuiltIn, Mesh } from '../core/sliceform/mesh'
+import { type SliceForm, makeSliceForm, sliceSheets } from '../core/sliceform/sliceform'
 import { type Lettering, type StarMap, type StarMapOptions, starMap } from '../core/starmap/chart'
 import type { FlatGroup, Rect } from '../core/svg/types'
 import { type FontSource, type TextFont, openFont } from '../core/text/font'
@@ -101,7 +103,37 @@ export interface BoxMade {
   sheets: { made: CrateSheets; preview: { group: FlatGroup; bounds: Rect } } | { error: string }
 }
 
+export interface SliceFormJob {
+  builtIn: BuiltIn | null
+  /** the model read from a file, when it is not one made in the tool */
+  mesh: Kept<Mesh> | null
+  yUp: boolean
+  size: number
+  across: number
+  along: number
+  material: { thickness: number; kerf: number }
+  fit: number
+  sheet: SheetOptions
+}
+
+export interface SliceFormMade {
+  form: SliceForm
+  sheets: { made: CrateSheets; preview: { group: FlatGroup; bounds: Rect } } | { error: string }
+}
+
 export const JOBS = {
+  sliceForm(job: Unkept<SliceFormJob>): SliceFormMade {
+    const shape = job.mesh ? { mesh: job.mesh, yUp: job.yUp } : { builtIn: job.builtIn ?? 'sphere' }
+    const form = makeSliceForm({ shape, size: job.size, across: job.across, along: job.along, material: job.material, fit: job.fit })
+    try {
+      const made = sliceSheets(form, job.material.kerf, job.fit, job.sheet)
+      return { form, sheets: { made, preview: sheetsPreview(made) } }
+    } catch (e) {
+      return { form, sheets: { error: e instanceof Error ? e.message : String(e) } }
+    }
+  },
+
+
   box(job: Unkept<BoxJob>): BoxMade {
     const made = makeBox(job.options)
     try {
@@ -163,7 +195,9 @@ export const JOBS = {
 
 export type JobName = keyof typeof JOBS
 /** What a tool sends for a job: its input, with Kept in place of the large parts. */
-export type JobInput<N extends JobName> = N extends 'box'
+export type JobInput<N extends JobName> = N extends 'sliceForm'
+  ? SliceFormJob
+  : N extends 'box'
   ? BoxJob
   : N extends 'starMap'
   ? StarMapJob

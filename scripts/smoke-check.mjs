@@ -1169,6 +1169,41 @@ try {
   )
   await shot('tool-gears')
 
+  // The slice form: a sphere sliced in the background and shown in 3D, a heart, and the slices saved with their numbers.
+  const slices = await evaluate(`(async () => {
+    ${TOOL('Slices')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('slice form has no ' + what); b.click() }
+    const panels = () => document.querySelector('[aria-label="The slice form in 3D"]')?.dataset.panels
+    ${UNTIL(`panels() === '12'`)}
+    const sphere = panels()
+    ${CHOOSE('Shape', 'heart')}
+    ${UNTIL(`(document.querySelector('[data-slice-form]')?.textContent ?? '').includes('× 150.0') === false && panels() === '12'`)}
+    const facts = document.querySelector('[data-slice-form]')?.textContent ?? ''
+    ${CHOOSE('Shape', 'sphere')}
+    ${WAIT(300)}
+    tap(${RADIO('Show', 'Sheets')}, 'Show Sheets')
+    ${UNTIL(`!!document.querySelector('svg[aria-label="The slices on sheets"]')`)}
+    const scored = document.querySelectorAll('svg[aria-label="The slices on sheets"] path').length > 12
+    tap(Array.from(document.querySelectorAll('button')).find((b) => /^Save (the slices|\\d+ files…)$/.test(b.textContent.trim())), 'Save')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Show', '3D')}, 'Show 3D')
+    ${WAIT(200)}
+    return [sphere, facts.includes('Slices12'), scored, status.startsWith('Saved ')].join('|')
+  })()`)
+  const sliceName = ['slice form.svg', 'slice form 1 of 2.svg'].find((n) => existsSync(join(exportDir, n)))
+  const sliceFile = sliceName ? readFileSync(join(exportDir, sliceName), 'utf8') : ''
+  check(
+    'slice form slices a sphere and a heart in the background, shows them in 3D and saves numbered slices',
+    slices === '12|true|true|true' && sliceFile.includes('id="cut"') && sliceFile.includes('id="score"'),
+    slices
+  )
+  await shot('tool-slices')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

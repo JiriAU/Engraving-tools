@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -189,6 +189,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Involute gears and racks that mesh, with holes for dowels and a plate that holds a train of gears at the right distances.',
     icon: Cog,
     component: toolPart(() => import('../tools/gear-maker/GearMakerTool'), 'GearMakerTool')
+  },
+  {
+    id: 'slice-form',
+    group: 'cut',
+    name: 'Slice form',
+    short: 'Slices',
+    description: 'A 3D shape, made in the tool or read from an STL file, cut into numbered flat slices that slot together crosswise.',
+    icon: Globe,
+    component: toolPart(() => import('../tools/slice-form/SliceFormTool'), 'SliceFormTool')
   },
   {
     id: 'puzzle-maker',
