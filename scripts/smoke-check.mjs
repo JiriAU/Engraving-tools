@@ -1064,6 +1064,42 @@ try {
   )
   await shot('tool-dividers')
 
+  // The living hinge maker: a hinge worked out for a bend, test strips, the hinge saved, and kept as one that bent well.
+  const hinge = await evaluate(`(async () => {
+    ${TOOL('Hinge')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('hinge maker has no ' + what); b.click() }
+    const facts = document.querySelector('[data-hinge]')?.textContent ?? ''
+    const rows = facts.includes('Rows of cuts19')
+    const cutLines = document.querySelectorAll('svg[aria-label="The hinge"] path').length
+    tap(${RADIO('Show', 'Test strips')}, 'Show Test strips')
+    ${WAIT(300)}
+    const strips = !!document.querySelector('svg[aria-label="The test strips"]')
+    tap(${RADIO('Show', 'Panel')}, 'Show Panel')
+    tap(${BUTTON('Save the hinge')}, 'Save the hinge')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    ${TYPE('Hinge material', 'Smoke birch')}
+    ${WAIT(100)}
+    tap(${BUTTON('Keep this hinge')}, 'Keep this hinge')
+    ${UNTIL(`!!document.querySelector('[data-kept-hinges]')`)}
+    const kept = (document.querySelector('[data-kept-hinges]')?.textContent ?? '').includes('Smoke birch')
+    const forget = document.querySelector('button[aria-label="Forget the hinge for Smoke birch"]')
+    if (forget) forget.click()
+    ${WAIT(200)}
+    return [rows, cutLines > 0, strips, status.startsWith('Saved '), kept, !document.querySelector('[data-kept-hinges]')].join('|')
+  })()`)
+  const hingeFileText = existsSync(join(exportDir, 'living hinge.svg')) ? readFileSync(join(exportDir, 'living hinge.svg'), 'utf8') : ''
+  check(
+    'hinge maker works out a hinge for a bend, shows test strips, saves it and keeps one that bent well',
+    hinge === 'true|true|true|true|true|true' && hingeFileText.includes('id="cut"') && hingeFileText.includes('id="cut-edge"'),
+    hinge
+  )
+  await shot('tool-hinge')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

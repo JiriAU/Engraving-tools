@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -162,6 +162,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A grid of dividers that slot into each other crosswise, sized to the inside of a crate, box or drawer.',
     icon: Grid3x3,
     component: toolPart(() => import('../tools/divider-maker/DividerMakerTool'), 'DividerMakerTool')
+  },
+  {
+    id: 'hinge-maker',
+    group: 'cut',
+    name: 'Living hinge maker',
+    short: 'Hinge',
+    description: 'Cuts that let plywood or MDF bend, worked out for a radius and an angle, with test strips and the hinges that bent well kept.',
+    icon: Spline,
+    component: toolPart(() => import('../tools/hinge-maker/HingeMakerTool'), 'HingeMakerTool')
   },
   {
     id: 'puzzle-maker',

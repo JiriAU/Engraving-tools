@@ -185,7 +185,8 @@ const DATA_FILES: Record<DataFile, string> = {
   fonts: 'fonts.json',
   'tag-templates': 'tag-templates.json',
   prices: 'prices.json',
-  quotes: 'quotes.json'
+  quotes: 'quotes.json',
+  hinges: 'hinges.json'
 }
 
 /** Folders the user chose for a batch of files, by the id the window was given for each. */

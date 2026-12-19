@@ -360,6 +360,16 @@ A grid of dividers that slot into each other crosswise, an egg-crate grid, to so
 - **Ends**: loose, standing inside the walls with a little play, or with a tab on each end that goes through a slot in the wall. The wall slots are saved in a file of their own: each wall's inside in green, to line up with the wall, and the slots in red.
 - **Sheets**: the dividers of as many sets as you need are laid out on sheets the size of the laser bed. The 3D view shows the grid put together, or the cross dividers lifted to show how it goes together.
 
+## Living hinge maker
+
+Rows of cuts that let plywood or MDF bend, worked out for the radius and the angle it has to bend round.
+
+- **The bend**: give the inside radius and the angle. The part that bends is made as long as the arc along the middle of the material, (radius + half the thickness) × the angle in radians, and a picture shows the bend from the side.
+- **The panel**: how wide it is across the bend, and how long the flat parts before and after the bend are. The saved file is the whole panel: the hinge cuts in red, to cut first, and the outline in purple, to cut last, so the panel stays put while the cuts are made.
+- **Cuts**: staggered straight cuts, every other row shifted half a step. The row spacing, the cut length and the bridge left between two cuts decide how tight it bends. The tool says how far each row has to turn, and warns of strips that burn through, tight bends, and bridges that twist off.
+- **Test strips**: five strips with the rows closer and wider apart than the ones chosen, told apart by one to five small holes at one end, to find what bends in your material.
+- **Keep what bent well**: keep the cuts that worked with the material and the tightest radius they bent round. Kept hinges for the thickness in use are listed under the cuts, and one click puts them back. They are kept in a file of their own (hinges.json), as the measured materials are.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
