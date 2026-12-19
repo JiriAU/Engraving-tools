@@ -2,6 +2,14 @@
 
 The newest version is at the top. Inside the app, Help > Check for updates shows the same notes.
 
+## 0.7.0
+
+- Faster: tools open when you first use them, and heavy drawing work runs in the background, so the window keeps answering.
+- The tool bar is organised in groups (Tumbler, Artwork, Cut and build, Workshop) that fold away. Right-click a tool to pin or hide it, and press Ctrl+K to open a tool by typing its name.
+- Fourteen new tools: Box and drawer maker, Dividers, Living hinge maker, Picture frame maker, Gear maker, Slice form, Big sign splitter, Packaging dielines, Name puzzle, Street map, Topographic map, Cross-slot ornaments, Image trace and Sheet nesting.
+- The tumbler tool saves one design for several saved tumblers at once (Export > Other tumbler sizes), each file corrected for its own tumbler.
+- Street map and Topographic map fetch their data from the internet the first time, and keep it for later.
+
 ## 0.6.0
 
 - The app is now called Laser Tools. Updating keeps your settings, projects and shortcuts.
