@@ -4,6 +4,7 @@ import { Button } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 import { answerQuestion, dismissNotice, useProject } from './project'
 import { TOOLS } from './toolRegistry'
+import { ToolBarSettings } from './ToolRail'
 import { UpdateLine, UpdateSettings } from './UpdateDialog'
 
 /** What stays the same for every project, tool by tool. */
@@ -35,6 +36,7 @@ export function SettingsDialog(props: { onClose: () => void }): ReactNode {
           </div>
         )
       })}
+      <ToolBarSettings />
       <UpdateSettings />
     </Dialog>
   )

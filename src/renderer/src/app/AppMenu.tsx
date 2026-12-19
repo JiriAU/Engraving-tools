@@ -14,6 +14,8 @@ import {
   saveProject,
   useProject
 } from './project'
+import { FINDER_SHORTCUT } from './ToolFinder'
+import { TOOL_GROUPS, TOOLS } from './toolRegistry'
 import { UpdatePill } from './UpdateDialog'
 
 const SEPARATOR: MenuEntry = { kind: 'separator' }
@@ -27,6 +29,8 @@ function shortFolder(folder: string): string {
 /** The bar along the top of the window: the menus, the name of the project, and the way into the settings. */
 export function AppMenu(props: {
   onSettings: () => void
+  /** open a tool by typing its name */
+  onFindTool: () => void
   onAbout: () => void
   /** look for a newer version and show how that goes */
   onCheckForUpdates: () => void
@@ -42,6 +46,7 @@ export function AppMenu(props: {
   const resetLayout = useApp((s) => s.resetLayout)
   // re-read when the tool changes
   useApp((s) => s.toolId)
+  const setTool = useApp((s) => s.setTool)
   const noProjects = !activeTool().project || busy !== null
 
   const file: MenuEntry[] = [
@@ -83,6 +88,14 @@ export function AppMenu(props: {
       entries: [
         { kind: 'item', label: 'Left panel', checked: panels.left.open, shortcut: PANEL_SHORTCUT.left, onSelect: () => togglePanel('left') },
         { kind: 'item', label: 'Right panel', checked: panels.right.open, shortcut: PANEL_SHORTCUT.right, onSelect: () => togglePanel('right') },
+        SEPARATOR,
+        { kind: 'item', label: 'Open a tool…', shortcut: FINDER_SHORTCUT, onSelect: props.onFindTool },
+        ...TOOL_GROUPS.flatMap((group): MenuEntry[] => [
+          { kind: 'heading', label: group.name },
+          ...TOOLS.filter((t) => t.group === group.id).map(
+            (t): MenuEntry => ({ kind: 'item', label: t.name, checked: t.id === activeTool().id, title: t.description, onSelect: () => setTool(t.id) })
+          )
+        ]),
         SEPARATOR,
         {
           kind: 'item',

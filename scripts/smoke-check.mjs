@@ -175,7 +175,7 @@ const MENU_ITEM = (menu, label) => `(async () => {
 const KEY = (init) => `window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...${JSON.stringify(init)} }))`
 const FIELD = (label) =>
   `[...document.querySelectorAll('label')].find((e) => e.textContent.trim() === ${JSON.stringify(label)})?.parentElement.querySelector('input')?.value`
-const TOOL = (short) => `Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).find((b) => b.textContent.trim() === ${JSON.stringify(short)}).click()`
+const TOOL = (short) => `Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]')).find((b) => b.textContent.trim() === ${JSON.stringify(short)}).click()`
 const BUTTON = (text) => `Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === ${JSON.stringify(text)})`
 // Type into a text box or pick from a list the way a person would, so that the page hears of it.
 // (They start with a semicolon for the reason given above.)
@@ -565,6 +565,63 @@ try {
     'updates: the switch in Settings is kept, and Help > Check for updates opens its window',
     updates === `true,false,false,true,Updates,${packaged ? 'installed' : 'dev'},false`,
     updates
+  )
+
+  // The tool bar: tools in groups that fold, a tool opened by typing its name, and tools pinned and hidden.
+  const bar = await evaluate(`(async () => {
+    const rail = 'nav[aria-label="Tools"]'
+    const groups = [...document.querySelectorAll(rail + ' button[data-group]')].map((b) => b.dataset.group).join(',')
+    document.querySelector(rail + ' button[data-group="workshop"]').click()
+    ${WAIT(200)}
+    const folded = !document.querySelector(rail + ' button[data-tool-id="quote-calculator"]') && document.querySelector(rail + ' button[data-group="workshop"]').textContent.includes('+5')
+    document.querySelector(rail + ' button[data-group="workshop"]').click()
+    ${WAIT(200)}
+    const unfolded = !!document.querySelector(rail + ' button[data-tool-id="quote-calculator"]')
+
+    ${KEY({ key: 'k', code: 'KeyK', ctrlKey: true })}
+    ${WAIT(300)}
+    const finder = document.querySelector('dialog[open] h2')?.textContent
+    ${TYPE('Tool to open', 'night sky')}
+    ${WAIT(200)}
+    const found = [...document.querySelectorAll('dialog[open] [role="option"]')].map((o) => o.id.replace('tool-finder-', '')).join(',')
+    document.querySelector('input[aria-label="Tool to open"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    ${WAIT(600)}
+    const opened = document.querySelector(rail + ' [aria-current="page"]')?.dataset.toolId + ':' + !!document.querySelector('dialog[open]')
+
+    const menuOf = async (id) => {
+      const b = document.querySelector(rail + ' button[data-tool-id="' + id + '"]')
+      const box = b.getBoundingClientRect()
+      b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 10, clientY: box.top + 10 }))
+      ${WAIT(200)}
+    }
+    const choose = async (label) => {
+      ;[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.textContent.includes(label)).click()
+      ${WAIT(200)}
+    }
+    await menuOf('puzzle-maker')
+    await choose('Pin to the top')
+    const top = [...document.querySelectorAll(rail + ' button')].slice(0, 2).map((b) => b.dataset.group ?? b.dataset.toolId).join(',')
+    await menuOf('jig-layout')
+    await choose('Hide from the bar')
+    const hidden = !document.querySelector(rail + ' button[data-tool-id="jig-layout"]')
+
+    // Settings shows the choices, and puts the bar back
+    ${KEY({ key: ',', code: 'Comma', ctrlKey: true })}
+    ${WAIT(400)}
+    const inSettings = !document.querySelector('[data-show-tool="jig-layout"]').checked + ':' + document.querySelector('[data-pin-tool="puzzle-maker"]').getAttribute('aria-pressed')
+    ;[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Show every tool, none pinned').click()
+    ${WAIT(200)}
+    ;[...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Done').click()
+    ${WAIT(300)}
+    const back = !!document.querySelector(rail + ' button[data-tool-id="jig-layout"]') + ':' + !document.querySelector(rail + ' button[data-group="pinned"]')
+    ${TOOL('Tumbler')}
+    ${WAIT(400)}
+    return [groups, folded, unfolded, finder, found, opened, top, hidden, inSettings, back].join(' | ')
+  })()`)
+  check(
+    'tool bar: groups fold, Ctrl+K opens a tool by name, tools are pinned and hidden and come back in Settings',
+    bar === 'tumbler,artwork,cut,workshop | true | true | Open a tool | star-map | star-map:false | pinned,puzzle-maker | true | true:true | true:true',
+    bar
   )
 
   // ---------------------------------------------------------------- the other tools

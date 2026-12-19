@@ -25,8 +25,16 @@ The installed app looks for a newer version when it starts. When there is one, a
 Along the top is the menu bar, with the name of the open project in the middle. A dot in front of the name means it has changes that are not saved.
 
 - **File**: New project (Ctrl+N), Open project (Ctrl+O), the projects opened or saved last, Save project (Ctrl+S), Save project as (Ctrl+Shift+S), Settings (Ctrl+,) and Exit.
-- **View**: show or hide the left panel (Ctrl+1) and the right panel (Ctrl+2), and Reset panel layout.
+- **View**: show or hide the left panel (Ctrl+1) and the right panel (Ctrl+2), Open a tool (Ctrl+K), every tool by group, and Reset panel layout.
 - **Help**: Check for updates, and About, with the version.
+
+### The tool bar
+
+The tools are down the left, in groups: Tumbler, Artwork, Cut and build, and Workshop. Click a group's heading to fold it away; it stays folded the next time. When the bar holds more than fits, it fades at the end that has more, with an arrow to scroll by.
+
+- **Ctrl+K** opens a tool by typing: a few letters of its name or of what it does, then Enter.
+- **Right-click a tool** to pin it to the top of the bar, or to hide it from the bar.
+- **File > Settings** lists every tool, to show or hide it and to pin it, and puts the bar back as it was. A hidden tool is still in the View menu and found with Ctrl+K.
 
 ### Projects
 

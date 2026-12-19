@@ -134,7 +134,7 @@ try {
 
   // Open every tool in turn, twice: the first time loads it, the second only shows it again.
   await evaluate(WATCH)
-  const tools = await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).map((b) => b.textContent.trim())`)
+  const tools = await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]')).map((b) => b.textContent.trim())`)
   for (const round of ['first time', 'again']) {
     console.log(`\nOpening each tool (${round}): time to the tool drawn, and the longest stretch the window could not answer`)
     for (const tool of [...tools.slice(1), tools[0]]) {
@@ -142,7 +142,7 @@ try {
         const before = { ...window.__busy }
         const from = document.querySelector('[data-tool]').dataset.tool
         const t0 = performance.now()
-        Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).find((b) => b.textContent.trim() === ${JSON.stringify(tool)}).click()
+        Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]')).find((b) => b.textContent.trim() === ${JSON.stringify(tool)}).click()
         await new Promise((r) => setTimeout(r, 0))
         const t1 = await ${SETTLED('from')}
         await new Promise((r) => setTimeout(r, 300))
@@ -160,7 +160,7 @@ try {
   for (const tool of tools) {
     const r = await evaluate(`(async () => {
       const from = document.querySelector('[data-tool]').dataset.tool
-      Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).find((b) => b.textContent.trim() === ${JSON.stringify(tool)}).click()
+      Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]')).find((b) => b.textContent.trim() === ${JSON.stringify(tool)}).click()
       await ${SETTLED('from')}
       const sample = document.querySelector('[data-tool] button[data-sample]')
       if (sample) {
@@ -211,12 +211,12 @@ try {
     await send('Page.enable')
     if (profileTool) {
       // from another tool, so that the one profiled is drawn afresh
-      await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Tools"] button'))[0].click()`)
+      await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]'))[0].click()`)
       await new Promise((r) => setTimeout(r, 500))
       await send('Profiler.start')
       await evaluate(`(async () => {
         const from = document.querySelector('[data-tool]').dataset.tool
-        Array.from(document.querySelectorAll('nav[aria-label="Tools"] button')).find((b) => b.textContent.trim() === ${JSON.stringify(profileTool)}).click()
+        Array.from(document.querySelectorAll('nav[aria-label="Tools"] button[data-tool-id]')).find((b) => b.textContent.trim() === ${JSON.stringify(profileTool)}).click()
         await ${SETTLED('from')}
       })()`)
     } else {

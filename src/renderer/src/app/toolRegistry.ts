@@ -1,16 +1,25 @@
 import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
-import { type ToolDefinition, toolPart } from './tool'
+import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
-export type { ToolDefinition } from './tool'
+export type { ToolDefinition, ToolGroup } from './tool'
+
+/** The groups of the tool bar, in their order. */
+export const TOOL_GROUPS: ToolGroup[] = [
+  { id: 'tumbler', name: 'Tumbler' },
+  { id: 'artwork', name: 'Artwork' },
+  { id: 'cut', name: 'Cut and build' },
+  { id: 'workshop', name: 'Workshop' }
+]
 
 /**
- * Every tool in the app. To add one, create a folder under tools/ and add an
- * entry here; the sidebar, the File menu and the Settings window pick it up.
+ * Every tool in the app, group by group in the order of the tool bar. To add one, create a folder
+ * under tools/ and add an entry here; the tool bar, the menus and the Settings window pick it up.
  */
 export const TOOLS: ToolDefinition[] = [
   {
     id: 'tapered-tumbler',
+    group: 'tumbler',
     name: 'Tapered tumbler',
     short: 'Tumbler',
     description: 'Correct artwork for engraving on tapered tumblers with a rotary.',
@@ -20,15 +29,8 @@ export const TOOLS: ToolDefinition[] = [
     settings: toolPart(() => import('../tools/tapered-tumbler/AppSettings'), 'TumblerAppSettings')
   },
   {
-    id: 'photo-prep',
-    name: 'Photo prep',
-    short: 'Photo',
-    description: 'Crop a photo, set its tone and turn it into dots, or into line art of dots, lines or a spiral, for the tumbler or for flat work.',
-    icon: Contrast,
-    component: toolPart(() => import('../tools/photo-prep/PhotoPrepTool'), 'PhotoPrepTool')
-  },
-  {
     id: 'pattern-maker',
+    group: 'tumbler',
     name: 'Pattern maker',
     short: 'Pattern',
     description: 'Honeycomb, scales, waves and other patterns that go right round a tumbler without a visible seam.',
@@ -36,7 +38,17 @@ export const TOOLS: ToolDefinition[] = [
     component: toolPart(() => import('../tools/pattern-maker/PatternMakerTool'), 'PatternMakerTool')
   },
   {
+    id: 'photo-prep',
+    group: 'artwork',
+    name: 'Photo prep',
+    short: 'Photo',
+    description: 'Crop a photo, set its tone and turn it into dots, or into line art of dots, lines or a spiral, for the tumbler or for flat work.',
+    icon: Contrast,
+    component: toolPart(() => import('../tools/photo-prep/PhotoPrepTool'), 'PhotoPrepTool')
+  },
+  {
     id: 'generated-art',
+    group: 'artwork',
     name: 'Generated art',
     short: 'Art',
     description: 'Mandalas, spirograph curves, mazes and Celtic knots from a few settings, as single pieces to engrave, score or cut.',
@@ -44,39 +56,8 @@ export const TOOLS: ToolDefinition[] = [
     component: toolPart(() => import('../tools/generated-art/GeneratedArtTool'), 'GeneratedArtTool')
   },
   {
-    id: 'cut-outline',
-    name: 'Cut outline',
-    short: 'Outline',
-    description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
-    icon: Scissors,
-    component: toolPart(() => import('../tools/cut-outline/CutOutlineTool'), 'CutOutlineTool')
-  },
-  {
-    id: 'inlay-maker',
-    name: 'Inlay maker',
-    short: 'Inlay',
-    description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
-    icon: SquaresSubtract,
-    component: toolPart(() => import('../tools/inlay-maker/InlayMakerTool'), 'InlayMakerTool')
-  },
-  {
-    id: 'layered-art',
-    name: 'Layered art',
-    short: 'Layers',
-    description: 'A design split into sheets, one a colour, that are cut and stacked, with a shared frame or alignment holes and a 3D view of the stack.',
-    icon: Layers,
-    component: toolPart(() => import('../tools/layered-art/LayeredArtTool'), 'LayeredArtTool')
-  },
-  {
-    id: 'stencil-maker',
-    name: 'Stencil bridges',
-    short: 'Stencil',
-    description: 'A stencil of lettering or artwork, with bridges that keep the middles of letters from falling out.',
-    icon: SprayCan,
-    component: toolPart(() => import('../tools/stencil-maker/StencilMakerTool'), 'StencilMakerTool')
-  },
-  {
     id: 'monogram-maker',
+    group: 'artwork',
     name: 'Monogram maker',
     short: 'Monogram',
     description: 'Initials shaped into a circle, interlocking letters, or a large letter split by a name, with a ring or wreath around.',
@@ -84,39 +65,8 @@ export const TOOLS: ToolDefinition[] = [
     component: toolPart(() => import('../tools/monogram-maker/MonogramMakerTool'), 'MonogramMakerTool')
   },
   {
-    id: 'tag-maker',
-    name: 'Signs, tags and patches',
-    short: 'Tags',
-    description: 'Shapes with text, a border and holes, made one at a time or in bulk from a list, laid out on a sheet.',
-    icon: Tags,
-    component: toolPart(() => import('../tools/tag-maker/TagMakerTool'), 'TagMakerTool')
-  },
-  {
-    id: 'stand-maker',
-    name: 'Slot and stand maker',
-    short: 'Stand',
-    description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
-    icon: Presentation,
-    component: toolPart(() => import('../tools/stand-maker/StandMakerTool'), 'StandMakerTool')
-  },
-  {
-    id: 'crate-maker',
-    name: 'Crate maker',
-    short: 'Crate',
-    description: 'A stackable crate with finger joints, hand holes and slats if you like, its parts laid out on sheets to cut.',
-    icon: Boxes,
-    component: toolPart(() => import('../tools/crate-maker/CrateMakerTool'), 'CrateMakerTool')
-  },
-  {
-    id: 'puzzle-maker',
-    name: 'Puzzle maker',
-    short: 'Puzzle',
-    description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
-    icon: Puzzle,
-    component: toolPart(() => import('../tools/puzzle-maker/PuzzleMakerTool'), 'PuzzleMakerTool')
-  },
-  {
     id: 'sound-wave',
+    group: 'artwork',
     name: 'Sound wave art',
     short: 'Wave',
     description: 'A recording as a waveform to engrave or cut: bars, an outline or a ring, with a line of text and a QR code that plays it.',
@@ -125,6 +75,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'star-map',
+    group: 'artwork',
     name: 'Star map',
     short: 'Stars',
     description: 'The night sky over a place at a date and time, as a round chart with constellation lines and lines of text, to engrave.',
@@ -132,7 +83,80 @@ export const TOOLS: ToolDefinition[] = [
     component: toolPart(() => import('../tools/star-map/StarMapTool'), 'StarMapTool')
   },
   {
+    id: 'cut-outline',
+    group: 'cut',
+    name: 'Cut outline',
+    short: 'Outline',
+    description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
+    icon: Scissors,
+    component: toolPart(() => import('../tools/cut-outline/CutOutlineTool'), 'CutOutlineTool')
+  },
+  {
+    id: 'inlay-maker',
+    group: 'cut',
+    name: 'Inlay maker',
+    short: 'Inlay',
+    description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
+    icon: SquaresSubtract,
+    component: toolPart(() => import('../tools/inlay-maker/InlayMakerTool'), 'InlayMakerTool')
+  },
+  {
+    id: 'layered-art',
+    group: 'cut',
+    name: 'Layered art',
+    short: 'Layers',
+    description: 'A design split into sheets, one a colour, that are cut and stacked, with a shared frame or alignment holes and a 3D view of the stack.',
+    icon: Layers,
+    component: toolPart(() => import('../tools/layered-art/LayeredArtTool'), 'LayeredArtTool')
+  },
+  {
+    id: 'stencil-maker',
+    group: 'cut',
+    name: 'Stencil bridges',
+    short: 'Stencil',
+    description: 'A stencil of lettering or artwork, with bridges that keep the middles of letters from falling out.',
+    icon: SprayCan,
+    component: toolPart(() => import('../tools/stencil-maker/StencilMakerTool'), 'StencilMakerTool')
+  },
+  {
+    id: 'tag-maker',
+    group: 'cut',
+    name: 'Signs, tags and patches',
+    short: 'Tags',
+    description: 'Shapes with text, a border and holes, made one at a time or in bulk from a list, laid out on a sheet.',
+    icon: Tags,
+    component: toolPart(() => import('../tools/tag-maker/TagMakerTool'), 'TagMakerTool')
+  },
+  {
+    id: 'stand-maker',
+    group: 'cut',
+    name: 'Slot and stand maker',
+    short: 'Stand',
+    description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
+    icon: Presentation,
+    component: toolPart(() => import('../tools/stand-maker/StandMakerTool'), 'StandMakerTool')
+  },
+  {
+    id: 'crate-maker',
+    group: 'cut',
+    name: 'Crate maker',
+    short: 'Crate',
+    description: 'A stackable crate with finger joints, hand holes and slats if you like, its parts laid out on sheets to cut.',
+    icon: Boxes,
+    component: toolPart(() => import('../tools/crate-maker/CrateMakerTool'), 'CrateMakerTool')
+  },
+  {
+    id: 'puzzle-maker',
+    group: 'cut',
+    name: 'Puzzle maker',
+    short: 'Puzzle',
+    description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
+    icon: Puzzle,
+    component: toolPart(() => import('../tools/puzzle-maker/PuzzleMakerTool'), 'PuzzleMakerTool')
+  },
+  {
     id: 'photo-placement',
+    group: 'workshop',
     name: 'Photo placement',
     short: 'Place',
     description: 'Place artwork on an item of any shape from a phone photo of it, straightened and set to true size by a marker.',
@@ -141,6 +165,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'jig-layout',
+    group: 'workshop',
     name: 'Jig layout',
     short: 'Jig',
     description: 'A jig with a pocket for each flat item, and a template that marks where the artwork goes.',
@@ -149,6 +174,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'kerf-gauge',
+    group: 'workshop',
     name: 'Kerf test and fit gauge',
     short: 'Kerf',
     description: 'Measure how much the laser burns away in a material, and save it for tools that cut joints.',
@@ -157,6 +183,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'settings-log',
+    group: 'workshop',
     name: 'Settings log',
     short: 'Log',
     description: 'A notebook of laser settings you have tried, on what, and how they came out.',
@@ -165,6 +192,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     id: 'quote-calculator',
+    group: 'workshop',
     name: 'Quote calculator',
     short: 'Quote',
     description: 'What to ask for a job: material, machine time, your own time, markup and tax, for one item and for the batch.',

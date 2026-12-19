@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { type BarChoices, cleanChoices } from './toolList'
 
 export type PanelSide = 'left' | 'right'
 
@@ -26,6 +27,13 @@ interface AppStore {
   sections: Record<string, boolean>
   /** look for a newer version of the app when it starts */
   checkOnStart: boolean
+  /** the tool bar: pinned and hidden tools, folded groups */
+  bar: BarChoices
+  /** Keep a tool at the top of the bar, or put it back in its group. */
+  setPinned(id: string, pinned: boolean): void
+  /** Leave a tool out of the bar, or show it again. */
+  setHidden(id: string, hidden: boolean): void
+  setFolded(groupId: string, folded: boolean): void
   setCheckOnStart(on: boolean): void
   setTool(id: string): void
   setPanel(side: PanelSide, patch: Partial<PanelState>): void
@@ -58,6 +66,10 @@ export const useApp = create<AppStore>()(
       panels: PANEL_DEFAULTS,
       sections: {},
       checkOnStart: true,
+      bar: { pinned: [], hidden: [], folded: [] },
+      setPinned: (id, pinned) => set((s) => ({ bar: { ...s.bar, pinned: pinned ? [...s.bar.pinned.filter((x) => x !== id), id] : s.bar.pinned.filter((x) => x !== id) } })),
+      setHidden: (id, hidden) => set((s) => ({ bar: { ...s.bar, hidden: hidden ? [...s.bar.hidden.filter((x) => x !== id), id] : s.bar.hidden.filter((x) => x !== id) } })),
+      setFolded: (groupId, folded) => set((s) => ({ bar: { ...s.bar, folded: folded ? [...s.bar.folded.filter((x) => x !== groupId), groupId] : s.bar.folded.filter((x) => x !== groupId) } })),
       setCheckOnStart: (checkOnStart) => set({ checkOnStart }),
       setTool: (toolId) => set({ toolId }),
       setPanel: (side, patch) =>
@@ -72,9 +84,9 @@ export const useApp = create<AppStore>()(
     {
       name: 'engraving-tools:app',
       version: 1,
-      // The version stays 1 although checkOnStart was added later: an app from before it simply
+      // The version stays 1 although checkOnStart and bar were added later: an app from before it simply
       // does not know it, and a newer number would make that app throw the saved layout away.
-      partialize: (s) => ({ toolId: s.toolId, panels: s.panels, sections: s.sections, checkOnStart: s.checkOnStart }),
+      partialize: (s) => ({ toolId: s.toolId, panels: s.panels, sections: s.sections, checkOnStart: s.checkOnStart, bar: s.bar }),
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<AppStore>
         const sections: Record<string, boolean> = {}
@@ -87,7 +99,8 @@ export const useApp = create<AppStore>()(
             right: cleanPanel(s.panels?.right, PANEL_DEFAULTS.right)
           },
           sections,
-          checkOnStart: typeof s.checkOnStart === 'boolean' ? s.checkOnStart : current.checkOnStart
+          checkOnStart: typeof s.checkOnStart === 'boolean' ? s.checkOnStart : current.checkOnStart,
+          bar: cleanChoices(s.bar)
         }
       }
     }

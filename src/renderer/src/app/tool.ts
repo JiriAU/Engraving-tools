@@ -23,8 +23,16 @@ export interface ToolProject {
   suggestName(): string
 }
 
+/** A group of tools in the tool bar. */
+export interface ToolGroup {
+  id: string
+  name: string
+}
+
 export interface ToolDefinition {
   id: string
+  /** the id of its group in the tool bar (TOOL_GROUPS) */
+  group: string
   name: string
   /** short label for the sidebar */
   short: string
