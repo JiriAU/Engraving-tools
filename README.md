@@ -421,6 +421,17 @@ Card boxes drawn flat, sized to what goes in, with red lines to cut and blue lin
 - **Logo**: a space on the front (on the lid of a gift box) is shown in green. Open an SVG logo and it is fitted into the space and saved to engrave with the box.
 - **Check and save**: each piece is checked against the bed, and saved as a file of its own: "tuck box.svg", "pillow box.svg", or "gift box base.svg" and "gift box lid.svg".
 
+## Name puzzle
+
+A child's name as chunky letter pieces that drop into a board, with a base glued underneath.
+
+- **The name**: type it and choose a font from the computer (a bold, rounded one lasts best), and the height of the capitals. The letters touch, running a little into each other so the name reads as one shape (where two overlap, the later letter is whole), or stand apart with board between.
+- **Loose parts**: a part of a letter that stands on its own, such as the dot of an i, is joined to the letter by a bar, or left out.
+- **Board**: a rectangle round the name, or a shape that follows it. Finger notches in the board under each letter, or a knob's place marked on each letter, let small hands lift the letters out.
+- **Fit**: the pocket and the letters are drawn for the kerf, with room round each letter so it goes back in easily.
+- **Checks**: the tool warns about letters thinner than 4 mm in places, letters cut in two by their neighbour, and a board that does not fit the bed.
+- **Files**: "Emma board.svg" (the pocket cut first, the outline last), "Emma letters.svg" and "Emma base.svg" (with the letters engraved to match them to, if wanted). Glue the board on the base with the middles of letters such as O and A in their places.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

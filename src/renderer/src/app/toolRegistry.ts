@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -216,6 +216,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Tuck-end, pillow and gift boxes for card, sized to what goes in, with cut and score lines and a space for a logo.',
     icon: PackageOpen,
     component: toolPart(() => import('../tools/dieline-maker/DielineMakerTool'), 'DielineMakerTool')
+  },
+  {
+    id: 'name-puzzle',
+    group: 'cut',
+    name: 'Name puzzle',
+    short: 'Name puzzle',
+    description: "A child's name as letter pieces that drop into a board, with a base underneath and finger notches or knobs.",
+    icon: Baby,
+    component: toolPart(() => import('../tools/name-puzzle/NamePuzzleTool'), 'NamePuzzleTool')
   },
   {
     id: 'puzzle-maker',

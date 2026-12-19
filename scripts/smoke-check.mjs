@@ -1272,6 +1272,43 @@ try {
   )
   await shot('tool-dielines')
 
+  // The name puzzle: a name from a font on the computer as letters in a board, apart and touching, saved as board, letters and base.
+  const namePuzzle = await evaluate(`(async () => {
+    ${TOOL('Name puzzle')}
+    const tap = (b, what) => { if (!b) throw new Error('name puzzle has no ' + what); b.click() }
+    let letters = ''
+    for (let i = 0; i < 60 && !letters; i++) {
+      ${WAIT(250)}
+      letters = document.querySelector('[data-name-puzzle]')?.dataset.namePuzzle ?? ''
+    }
+    tap(${RADIO('Letters', 'Apart')}, 'Apart')
+    tap(${RADIO('Board', 'Round the name')}, 'Round the name')
+    tap(${RADIO('Lifting out', 'Knobs')}, 'Knobs')
+    ${WAIT(500)}
+    const apart = document.querySelector('[data-name-puzzle]')?.dataset.namePuzzle ?? ''
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save 3 files…'), 'Save 3 files')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Letters', 'Touching')}, 'Touching')
+    tap(${RADIO('Board', 'Rectangle')}, 'Rectangle')
+    tap(${RADIO('Lifting out', 'Finger notches')}, 'Finger notches')
+    ${WAIT(500)}
+    return [letters, apart, status].join('|')
+  })()`)
+  const npRead = (n) => (existsSync(join(exportDir, n)) ? readFileSync(join(exportDir, n), 'utf8') : '')
+  const npBoard = npRead('Emma board.svg')
+  const npLetters = npRead('Emma letters.svg')
+  const npBase = npRead('Emma base.svg')
+  check(
+    'name puzzle sets a name as letters in a board and saves the board, letters and base',
+    /^4\|4\|Saved 3 files/.test(namePuzzle) && npBoard.includes('id="cut-last"') && npLetters.includes('id="cut"') && npBase.includes('id="engrave"'),
+    namePuzzle
+  )
+  await shot('tool-name-puzzle')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

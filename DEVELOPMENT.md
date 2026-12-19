@@ -73,6 +73,7 @@ src/renderer/src/core      calculations, no interface code
   sliceform/               slice forms: STL reading, cutting meshes and solids by a plane (mesh.ts), slots, numbers, sheets
   split/                   big signs split into pieces that fit the bed: jigsaw, dovetail and straight joins, backing board, art and marks per piece
   dieline/                 card boxes flat: tuck-end, pillow and gift boxes, cut outlines and score lines, logo space
+  namepuzzle/              name puzzles: letters from a font set touching or apart, loose parts joined, board, pocket, finger notches, knobs
   crate/                   stackable crates: finger joints, stacking tabs and pockets, hand holes, slats, a lid; parts packed onto sheets
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
@@ -113,6 +114,7 @@ src/renderer/src/tools     one folder per tool
   slice-form/              slice forms from shapes made in the tool or STL files, sliced in the background
   sign-splitter/           big signs split into pieces, each piece saved as its own file
   dieline-maker/           packaging dielines, with a logo fitted into the logo space
+  name-puzzle/             name puzzles: board, letters and base as three files
   crate-maker/             stackable crates, and the crates in 3D
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use
