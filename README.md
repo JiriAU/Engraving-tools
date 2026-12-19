@@ -4,7 +4,7 @@ A desktop app with helper tools for laser engraving. The first tool corrects art
 
 ## Get the app
 
-The app is for Windows. Download it from the [latest release](https://github.com/JiriAU/engraving-tools/releases/latest):
+The app is for Windows. Download it from the [latest release](https://github.com/JiriAU/laser-tools/releases/latest):
 
 - **Engraving-Tools-Setup-…exe** installs the app. This is the one to pick: it keeps itself up to date.
 - **Engraving-Tools-…-portable.exe** runs without installing, for example from a USB stick. It cannot update itself.

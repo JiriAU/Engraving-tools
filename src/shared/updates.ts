@@ -4,7 +4,7 @@
  */
 
 /** Where the installers are published. Must match `build.publish` in package.json. */
-export const RELEASES_PAGE = 'https://github.com/JiriAU/engraving-tools/releases/latest'
+export const RELEASES_PAGE = 'https://github.com/JiriAU/laser-tools/releases/latest'
 
 /**
  * The kind of copy that is running, as far as updating goes.

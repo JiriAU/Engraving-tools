@@ -43,7 +43,7 @@
     "publish": {
       "provider": "github",
       "owner": "JiriAU",
-      "repo": "engraving-tools"
+      "repo": "laser-tools"
     },
     "win": {
       "target": [
