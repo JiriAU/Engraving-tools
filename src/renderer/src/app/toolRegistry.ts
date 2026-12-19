@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -198,6 +198,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A 3D shape, made in the tool or read from an STL file, cut into numbered flat slices that slot together crosswise.',
     icon: Globe,
     component: toolPart(() => import('../tools/slice-form/SliceFormTool'), 'SliceFormTool')
+  },
+  {
+    id: 'sign-splitter',
+    group: 'cut',
+    name: 'Big sign splitter',
+    short: 'Big sign',
+    description: 'A design larger than the bed split into pieces with jigsaw, dovetail or straight joins, one file a piece with its part of the artwork.',
+    icon: Proportions,
+    component: toolPart(() => import('../tools/sign-splitter/SignSplitterTool'), 'SignSplitterTool')
   },
   {
     id: 'puzzle-maker',

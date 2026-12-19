@@ -401,6 +401,15 @@ A 3D shape cut into flat slices in two directions that slot into each other cros
 - **Checks**: the tool warns when a slice falls into separate pieces (glue each into its place), when slices are very narrow, and when a model's surface has holes.
 - **Sheets and 3D**: the slices are laid out on sheets the size of the laser bed, and the 3D view shows the model put together or with the b slices lifted. Slicing is done in the background, so a large model does not hold up the window.
 
+## Big sign splitter
+
+A sign larger than the laser bed, split into pieces that each fit the bed and join back into the whole sign.
+
+- **The design**: open an SVG (its artwork and any pictures in it), and give the width it should have on the sign.
+- **Board**: a rectangle round the design (with room round it and rounded corners if wanted), or the design's own outline.
+- **Joins**: jigsaw knobs, dovetails, or straight joins. Straight joins hold best with a backing board: its joins are set off by half a piece from the front's, so the backing bridges every join. Columns and rows can be given, or left at as few as fit the bed. Joins are drawn for the kerf, and Fit makes them looser or tighter.
+- **Pieces**: each piece is saved as its own file, "sign piece 01 of 04.svg" and so on, with the artwork and pictures cut to that piece (engrave), its outline (cut), and scored marks across the joins to line the pieces up. Pieces are not turned in the files. The preview numbers the pieces as the files do.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

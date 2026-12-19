@@ -1204,6 +1204,36 @@ try {
   )
   await shot('tool-slices')
 
+  // The big sign splitter: the sample sign split to fit the bed, dovetails, a backing, and every piece saved with its art.
+  const bigSign = await evaluate(`(async () => {
+    ${TOOL('Big sign')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('sign splitter has no ' + what); b.click() }
+    tap(document.querySelector('button[data-sample]'), 'sample')
+    ${UNTIL(`!!document.querySelector('[data-pieces]')`)}
+    const pieces = document.querySelector('[data-pieces]')?.dataset.pieces
+    const facts = document.querySelector('[data-sign]')?.textContent ?? ''
+    tap(${RADIO('Joins', 'Dovetail')}, 'Joins Dovetail')
+    ${WAIT(300)}
+    const dovetails = document.querySelector('[data-pieces]')?.dataset.pieces
+    tap(Array.from(document.querySelectorAll('button')).find((b) => /^Save \\d+ files…$/.test(b.textContent.trim())), 'Save')
+    let status = ''
+    for (let i = 0; i < 60 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Joins', 'Jigsaw')}, 'Joins Jigsaw')
+    ${WAIT(200)}
+    return [pieces, facts.includes('Sign900.0 × 360.0 mm'), dovetails, status].join('|')
+  })()`)
+  const piece1 = existsSync(join(exportDir, 'sign piece 01 of 04.svg')) ? readFileSync(join(exportDir, 'sign piece 01 of 04.svg'), 'utf8') : ''
+  check(
+    'big sign splitter splits the sample to fit the bed and saves each piece with its art and marks',
+    /^5\|true\|4\|Saved 4 files/.test(bigSign) && piece1.includes('id="cut"') && piece1.includes('id="artwork"') && piece1.includes('id="marks"'),
+    bigSign
+  )
+  await shot('tool-big-sign')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}
