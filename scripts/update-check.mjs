@@ -1,7 +1,7 @@
 // Tries an update for real, from finding it to the app coming back as the newer version.
 //
 // It never touches the real app: it builds two throwaway versions under another name and app id
-// ("Engraving Tools Update Test"), so they install beside the real app, keep their data in a
+// ("Laser Tools Update Test"), so they install beside the real app, keep their data in a
 // folder of their own, and update from a small server on this computer instead of from GitHub.
 //
 //   node scripts/update-check.mjs          the whole trial
@@ -16,7 +16,7 @@
 //      then it updates and must come back as 0.0.2
 //   4. uninstalls the throwaway app and removes its folders
 //
-// For a few minutes "Engraving Tools Update Test" is in Windows' list of installed apps.
+// For a few minutes "Laser Tools Update Test" is in Windows' list of installed apps.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -29,7 +29,7 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 const TRIAL_ID = 'com.engravingtools.updatetest'
 const TRIAL_NAME = 'engraving-tools-update-test'
-const TRIAL_PRODUCT = 'Engraving Tools Update Test'
+const TRIAL_PRODUCT = 'Laser Tools Update Test'
 const OLD = '0.0.1'
 const NEW = '0.0.2'
 const FEED_PORT = 8377
@@ -80,7 +80,8 @@ function build(version) {
     // the name decides the data folder and the updater's cache folder; the version is what the app says it is
     extraMetadata: { name: TRIAL_NAME, version },
     publish: { provider: 'generic', url: `http://127.0.0.1:${FEED_PORT}/` },
-    win: { ...pkg.build.win, target: ['nsis'] },
+    // the real app keeps its old program name; the throwaway one is named after itself
+    win: { ...pkg.build.win, target: ['nsis'], executableName: TRIAL_PRODUCT },
     nsis: {
       ...pkg.build.nsis,
       artifactName: 'Update-Test-Setup-${version}.${ext}',

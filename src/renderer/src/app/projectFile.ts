@@ -40,11 +40,11 @@ export function readProjectFile(text: string): ProjectContent {
   try {
     parsed = JSON.parse(text.replace(/^﻿/, ''))
   } catch {
-    throw new Error('This is not an Engraving Tools project file.')
+    throw new Error('This is not a Laser Tools project file.')
   }
-  if (!isRecord(parsed) || parsed.format !== PROJECT_FORMAT) throw new Error('This is not an Engraving Tools project file.')
+  if (!isRecord(parsed) || parsed.format !== PROJECT_FORMAT) throw new Error('This is not a Laser Tools project file.')
   if (typeof parsed.version !== 'number' || parsed.version > PROJECT_VERSION) {
-    throw new Error('This project was saved by a newer version of Engraving Tools. Update the app to open it.')
+    throw new Error('This project was saved by a newer version of Laser Tools. Update the app to open it.')
   }
   if (typeof parsed.tool !== 'string' || !isRecord(parsed.data)) throw new Error('This project file is damaged.')
   return { tool: parsed.tool, data: parsed.data }

@@ -55,12 +55,12 @@ export function AboutDialog(props: { onClose: () => void }): ReactNode {
           <Zap size={20} strokeWidth={2.5} />
         </div>
         <div>
-          <div className="text-[15px] font-semibold">Engraving Tools</div>
+          <div className="text-[15px] font-semibold">Laser Tools</div>
           <div className="tabular text-[12.5px] text-muted">Version {__APP_VERSION__}</div>
           <UpdateLine />
         </div>
       </div>
-      <p className="m-0 text-[12.5px] leading-snug text-muted">Helper tools for laser engraving. Free software under the GNU General Public License, version 3.</p>
+      <p className="m-0 text-[12.5px] leading-snug text-muted">Helper tools for laser engraving and cutting. Free software under the GNU General Public License, version 3.</p>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12.5px] text-muted">
         {TOOLS.map((tool) => (
           <li key={tool.id}>

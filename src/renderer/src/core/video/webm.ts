@@ -76,8 +76,8 @@ export function webmFile(video: WebmVideo): Uint8Array {
   const info = element(
     ID.info,
     element(0x2ad7b1, number(TICK_NS)),
-    element(0x4d80, ascii('Engraving Tools')),
-    element(0x5741, ascii('Engraving Tools')),
+    element(0x4d80, ascii('Laser Tools')),
+    element(0x5741, ascii('Laser Tools')),
     element(0x4489, float64((samples.length * 1000) / video.rate))
   )
   const colour = video.colour

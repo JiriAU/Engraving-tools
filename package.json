@@ -1,7 +1,7 @@
 {
   "name": "engraving-tools",
   "version": "0.5.0",
-  "description": "Helper tools for laser engraving: tapered tumbler graphic correction and more",
+  "description": "Helper tools for laser engraving and cutting",
   "license": "GPL-3.0-only",
   "private": true,
   "main": "./out/main/index.js",
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "com.engravingtools.app",
-    "productName": "Engraving Tools",
+    "productName": "Laser Tools",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -50,15 +50,16 @@
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "Engraving Tools"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Engraving-Tools-Setup-${version}.${ext}"
+      "artifactName": "Laser-Tools-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Engraving-Tools-${version}-portable.${ext}"
+      "artifactName": "Laser-Tools-${version}-portable.${ext}"
     }
   },
   "devDependencies": {

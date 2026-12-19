@@ -1,4 +1,4 @@
-# Working on Engraving Tools
+# Working on Laser Tools
 
 For people who change the code. How to use the app is in [README.md](README.md).
 
@@ -22,7 +22,7 @@ If `npm run dev` reports "Electron uninstall", the Electron runtime was not down
 
 To check a packed build end to end: `node scripts/smoke-check.mjs "dist/win-unpacked/Engraving Tools.exe"`.
 
-To try an update for real: `node scripts/update-check.mjs`. It builds two throwaway versions under another name ("Engraving Tools Update Test"), installs the older one for the current user into a temporary folder, lets it update itself from a small server on this computer, and uninstalls it again. The real app, its settings and GitHub are not involved. It takes several minutes.
+To try an update for real: `node scripts/update-check.mjs`. It builds two throwaway versions under another name ("Laser Tools Update Test"), installs the older one for the current user into a temporary folder, lets it update itself from a small server on this computer, and uninstalls it again. The real app, its settings and GitHub are not involved. It takes several minutes.
 
 ## Releasing a version
 
@@ -41,6 +41,7 @@ Things to know:
 - The portable exe cannot update itself; it offers the download page.
 - Versions before 0.5.0 have no updater and must be replaced by hand once.
 - Leave old releases on GitHub: the updater downloads only the parts of the installer that changed, and falls back to the whole file when the older release is gone.
+- The app was called Engraving Tools until 0.6.0. Only the names people see changed: the program file (`Engraving Tools.exe`, set by `build.win.executableName`), the package name, the app id, the data folder, the storage keys and the project format keep the old name. That way an installed copy updates in place: the installer renames its shortcuts but leaves them pointing at the same program file, so they, taskbar pins and the saved settings all carry on.
 - The updater writes what it does to `update.log` in the app's data folder (`%APPDATA%\engraving-tools`).
 
 ## Code layout

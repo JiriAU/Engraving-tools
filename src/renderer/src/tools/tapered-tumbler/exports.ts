@@ -45,7 +45,7 @@ function describe(layout: Layout, o: Orientation): string {
     ? `pattern of ${layout.pattern.count} shapes${covered < 360 ? ` over ${covered} deg of the tumbler` : ''}`
     : layout.variant
   return (
-    `Engraving Tools - tapered tumbler, ${what}, ${layout.mapping} mapping. ` +
+    `Laser Tools - tapered tumbler, ${what}, ${layout.mapping} mapping. ` +
     `Size ${mm(o.width)} x ${mm(o.height)} mm. ` +
     `Rotary diameter ${mm(layout.dRef)} mm (perimeter ${mm(Math.PI * layout.dRef)} mm). Tilt ${tilt} deg.`
   )

@@ -27,8 +27,8 @@ const repo = `${owner}/${repoName}`
 const tag = `v${version}`
 const stampPath = join(dist, 'build-info.json')
 
-const installer = `Engraving-Tools-Setup-${version}.exe`
-const files = [installer, `${installer}.blockmap`, 'latest.yml', `Engraving-Tools-${version}-portable.exe`]
+const installer = `Laser-Tools-Setup-${version}.exe`
+const files = [installer, `${installer}.blockmap`, 'latest.yml', `Laser-Tools-${version}-portable.exe`]
 
 /** Run a program and give back what it printed, or null when it failed. */
 function run(program, args) {
@@ -141,7 +141,7 @@ function publish(dryRun) {
   writeFileSync(notesFile, notes)
   const paths = files.map((f) => join(dist, f))
   // a draft has no tag yet and no installed copy can see it
-  execFileSync('gh', ['release', 'create', tag, '-R', repo, '--target', head, '--draft', '--title', `Engraving Tools ${version}`, '--notes-file', notesFile, ...paths], {
+  execFileSync('gh', ['release', 'create', tag, '-R', repo, '--target', head, '--draft', '--title', `Laser Tools ${version}`, '--notes-file', notesFile, ...paths], {
     cwd: root,
     stdio: 'inherit'
   })

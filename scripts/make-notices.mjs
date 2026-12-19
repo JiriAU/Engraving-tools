@@ -123,9 +123,9 @@ const sections = [...found.keys()]
   })
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true }))
 
-const header = `Third-party notices for Engraving Tools
+const header = `Third-party notices for Laser Tools
 
-Engraving Tools is free software under the GNU General Public License, version 3
+Laser Tools is free software under the GNU General Public License, version 3
 (LICENSE.txt). It is built on the libraries and data below, each listed with its
 licence as its authors ask. Electron's own licences are in LICENSE.electron.txt
 and LICENSES.chromium.html, next to the app.

@@ -22,7 +22,7 @@ import { quittingForUpdate, startUpdates } from './updates'
 
 const MAX_OPEN_BYTES = 200 * 1024 * 1024
 const MAX_RECENT = 8
-const PROJECT_FILTERS: FileFilter[] = [{ name: 'Engraving Tools project', extensions: [PROJECT_EXTENSION] }]
+const PROJECT_FILTERS: FileFilter[] = [{ name: 'Laser Tools project', extensions: [PROJECT_EXTENSION] }]
 
 /** Windows, by the id of their page, where closing now would lose work. */
 const unsaved = new Set<number>()
@@ -48,7 +48,7 @@ function createWindow(): void {
     minWidth: 1080,
     minHeight: 680,
     show: false,
-    title: 'Engraving Tools',
+    title: 'Laser Tools',
     icon,
     backgroundColor: '#0f1114',
     webPreferences: {

@@ -71,7 +71,7 @@ export function AppMenu(props: {
   )
   if (isDesktop) file.push(SEPARATOR, { kind: 'item', label: 'Exit', shortcut: 'Alt+F4', onSelect: () => void closeWindow() })
 
-  const help: MenuEntry[] = [{ kind: 'item', label: 'About Engraving Tools', onSelect: props.onAbout }]
+  const help: MenuEntry[] = [{ kind: 'item', label: 'About Laser Tools', onSelect: props.onAbout }]
   // only the desktop app is installed, so only it has anything to update
   if (isDesktop) help.unshift({ kind: 'item', label: 'Check for updates…', onSelect: props.onCheckForUpdates }, SEPARATOR)
 
@@ -97,7 +97,7 @@ export function AppMenu(props: {
 
   return (
     <header className="relative z-30 flex h-8 shrink-0 items-center border-b border-line bg-panel pr-1.5">
-      <div className="flex w-[76px] shrink-0 justify-center" title="Engraving Tools">
+      <div className="flex w-[76px] shrink-0 justify-center" title="Laser Tools">
         <div className="flex h-5 w-5 items-center justify-center rounded bg-accent text-accent-ink">
           <Zap size={12} strokeWidth={2.75} />
         </div>

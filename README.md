@@ -1,13 +1,13 @@
-# Engraving Tools
+# Laser Tools
 
-A desktop app with helper tools for laser engraving. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others prepare photos, make patterns and generated art, cut outlines, inlays, layered art, stencils, monograms, signs and tags, stands, stackable crates, puzzles, sound wave art and star maps, place artwork on an item from a photo of it, lay out jigs, measure the kerf of a material, keep a log of settings that worked, and price a job.
+A desktop app with helper tools for laser engraving and cutting. The first tool corrects artwork for tapered tumblers on a rotary, and can repeat a job for every name in a list. The others prepare photos, make patterns and generated art, cut outlines, inlays, layered art, stencils, monograms, signs and tags, stands, stackable crates, puzzles, sound wave art and star maps, place artwork on an item from a photo of it, lay out jigs, measure the kerf of a material, keep a log of settings that worked, and price a job.
 
 ## Get the app
 
 The app is for Windows. Download it from the [latest release](https://github.com/JiriAU/laser-tools/releases/latest):
 
-- **Engraving-Tools-Setup-…exe** installs the app. This is the one to pick: it keeps itself up to date.
-- **Engraving-Tools-…-portable.exe** runs without installing, for example from a USB stick. It cannot update itself.
+- **Laser-Tools-Setup-…exe** installs the app. This is the one to pick: it keeps itself up to date.
+- **Laser-Tools-…-portable.exe** runs without installing, for example from a USB stick. It cannot update itself.
 
 Windows may say it does not know the app ("Windows protected your PC"), because the installer is not signed. Choose **More info**, then **Run anyway**.
 
@@ -18,6 +18,7 @@ The installed app looks for a newer version when it starts. When there is one, a
 - **Help > Check for updates** looks straight away.
 - The check at start can be switched off under **File > Settings**.
 - What changed in each version is listed in [What is new](CHANGELOG.md).
+- Before version 0.6.0 the app was called Engraving Tools. Updating from an older version keeps your settings, projects and shortcuts.
 
 ## The window
 
@@ -447,7 +448,7 @@ The estimate from artwork leaves out speeding up, slowing down and the moves bet
 
 ## Licence
 
-Engraving Tools is free software under the [GNU General Public License, version 3](LICENSE). You may use it, also for paid work, change it and share it. A changed version that is shared must stay under the same licence, with its source. The star data has licences of its own, listed under Star map, and the licences of the libraries the app is built on come with it in THIRD-PARTY-NOTICES.txt.
+Laser Tools is free software under the [GNU General Public License, version 3](LICENSE). You may use it, also for paid work, change it and share it. A changed version that is shared must stay under the same licence, with its source. The star data has licences of its own, listed under Star map, and the licences of the libraries the app is built on come with it in THIRD-PARTY-NOTICES.txt.
 
 ## For developers
 

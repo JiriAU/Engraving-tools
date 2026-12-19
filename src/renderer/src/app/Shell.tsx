@@ -72,7 +72,7 @@ function useWindowTitle(): void {
   const name = useProject((s) => s.name)
   const dirty = useProject((s) => s.dirty)
   useEffect(() => {
-    document.title = name ? `${dirty ? '● ' : ''}${name} – Engraving Tools` : 'Engraving Tools'
+    document.title = name ? `${dirty ? '● ' : ''}${name} – Laser Tools` : 'Laser Tools'
   }, [name, dirty])
 }
 

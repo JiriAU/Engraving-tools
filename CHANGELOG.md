@@ -4,6 +4,7 @@ The newest version is at the top. Inside the app, Help > Check for updates shows
 
 ## 0.6.0
 
+- The app is now called Laser Tools. Updating keeps your settings, projects and shortcuts.
 - A new tool, Crate maker: stackable crates with finger joints, and tabs that lock a stack together. A lid, hand holes and slatted walls if you like. The parts of as many crates as you need are laid out on sheets the size of the laser bed.
 
 ## 0.5.0

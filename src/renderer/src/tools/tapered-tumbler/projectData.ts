@@ -178,7 +178,7 @@ export function readProjectData(data: unknown): ReadProject {
   if (!isRecord(data) || !isRecord(data.settings)) throw new Error('This project file is damaged: its settings are missing.')
   const version = isNumber(data.settingsVersion) ? data.settingsVersion : SETTINGS_VERSION
   if (version > SETTINGS_VERSION) {
-    throw new Error('This project was saved by a newer version of Engraving Tools. Update the app to open it.')
+    throw new Error('This project was saved by a newer version of Laser Tools. Update the app to open it.')
   }
   const artwork: ProjectArtwork[] = []
   const problems: string[] = []

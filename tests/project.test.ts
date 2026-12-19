@@ -75,10 +75,10 @@ describe('project file', () => {
   })
 
   it('says so when the file is something else', () => {
-    expect(() => readProjectFile('<svg xmlns="http://www.w3.org/2000/svg"/>')).toThrow(/not an Engraving Tools project/)
-    expect(() => readProjectFile('{"some":"json"}')).toThrow(/not an Engraving Tools project/)
-    expect(() => readProjectFile('[]')).toThrow(/not an Engraving Tools project/)
-    expect(() => readProjectFile('')).toThrow(/not an Engraving Tools project/)
+    expect(() => readProjectFile('<svg xmlns="http://www.w3.org/2000/svg"/>')).toThrow(/not a Laser Tools project/)
+    expect(() => readProjectFile('{"some":"json"}')).toThrow(/not a Laser Tools project/)
+    expect(() => readProjectFile('[]')).toThrow(/not a Laser Tools project/)
+    expect(() => readProjectFile('')).toThrow(/not a Laser Tools project/)
   })
 
   it('refuses a file from a newer version instead of misreading it', () => {

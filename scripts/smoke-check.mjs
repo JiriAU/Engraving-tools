@@ -1888,7 +1888,7 @@ try {
   state = await evaluate(PROJECT)
   check('a recent project opens with its settings and artwork', opened === 'true,95,80,true,Roller', opened)
   check('it is named and unchanged', state.name === 'Smoke badge.etproj' && !state.changed && state.notice === 'Opened Smoke badge.etproj', JSON.stringify(state))
-  check('the window title names it', (await evaluate('document.title')) === 'Smoke badge.etproj – Engraving Tools')
+  check('the window title names it', (await evaluate('document.title')) === 'Smoke badge.etproj – Laser Tools')
   await shot('7-project')
 
   const savedState = await evaluate(`(async () => {
