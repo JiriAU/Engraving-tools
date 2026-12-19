@@ -981,6 +981,49 @@ try {
   )
   await shot('tool-crate')
 
+  // The box maker: a box with a lift-off and a sliding lid, a carcass with drawers and a lantern in 3D, worked out
+  // in the background, and the parts of a box saved.
+  const BOX3D = `document.querySelector('[aria-label$=" in 3D"]')?.dataset.panels`
+  const boxes = await evaluate(`(async () => {
+    ${TOOL('Box')}
+    const tap = (b, what) => { if (!b) throw new Error('box maker has no ' + what); b.click() }
+    ${WAIT(500)}
+    ${UNTIL(`${BOX3D} === '7'`)}
+    const lift = ${BOX3D}
+    tap(${RADIO('Lid', 'Sliding')}, 'Lid Sliding')
+    ${UNTIL(`${BOX3D} === '12'`)}
+    const slide = ${BOX3D}
+    tap(${RADIO('What to make', 'Drawers')}, 'What to make Drawers')
+    ${UNTIL(`${BOX3D} === '20'`)}
+    const drawers = ${BOX3D} + ':' + (document.querySelector('[data-box-parts]')?.textContent ?? 'none').includes('3 × drawer front')
+    tap(${RADIO('What to make', 'Lantern')}, 'What to make Lantern')
+    ${UNTIL(`${BOX3D} === '7'`)}
+    const lantern = ${BOX3D}
+    tap(${RADIO('What to make', 'Box')}, 'What to make Box')
+    ${WAIT(300)}
+    tap(${RADIO('Lid', 'Lift-off')}, 'Lid Lift-off')
+    ${UNTIL(`${BOX3D} === '7'`)}
+    tap(${RADIO('Show', 'Sheets')}, 'Show Sheets')
+    ${WAIT(400)}
+    const lines = document.querySelectorAll('svg[aria-label="The parts on sheets"] path').length
+    tap(${BUTTON('Save the parts')}, 'Save the parts')
+    let status = ''
+    for (let i = 0; i < 80 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Show', '3D')}, 'Show 3D')
+    ${WAIT(300)}
+    return [lift, slide, drawers, lantern, lines > 5, status.startsWith('Saved ')].join('|')
+  })()`)
+  const boxFile = existsSync(join(exportDir, 'box parts.svg')) ? readFileSync(join(exportDir, 'box parts.svg'), 'utf8') : ''
+  check(
+    'box maker makes a box with either lid, drawers and a lantern, and saves the parts',
+    boxes === '7|12|20:true|7|true|true' && boxFile.includes('id="cut"') && boxFile.includes('Parts for a box'),
+    boxes
+  )
+  await shot('tool-box')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

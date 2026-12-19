@@ -338,6 +338,17 @@ The tool warns when the base is more than 100 times wider than the material is t
 
 To put a crate together, lay the base down, push the two sides onto it from the front and the back, then the ends from the left and the right. Glue the joints; the tabs stay dry.
 
+## Box and drawer maker
+
+Boxes, sets of drawers and lanterns cut from sheet material, joined by finger joints along every edge. Give the length, width and height, measured inside or outside, and the thickness and kerf of the material. Each kind keeps its own size, so switching between them does not lose one.
+
+- **Box**: a base and four walls, open as a tray or with a lid. A lift-off lid is a plate with a smaller one glued under it, which drops inside the walls. A sliding lid runs in grooves made of strips glued inside the walls, a rail under it and a lip over it; the front wall is lower so the lid slides out over it, and the lid has a finger hole to pull it.
+- **Drawers**: a carcass open at the front, with up to 8 drawers that slide in one above the other. Play sets the room round each drawer (about 1 mm slides well), and each drawer front has a finger hole. The tool says when the drawers would come out too low for their finger holes.
+- **Lantern**: four walls with a pattern cut through them (honeycomb, cells, scales or round holes), a solid frame round each pattern, and a base with a hole for a tea light. The top is open or has a round vent. Small bits of pattern that would fall out are left out, and the tool warns when the bars are thin or there is less than 60 mm above the flame.
+- **Joints**: the fingers come out about as wide as you ask, evened out along each edge. Every part is drawn larger by half the kerf, so it comes out at its size, and Fit makes all the joints a little looser or tighter. A material measured with the kerf tool brings its thickness and kerf.
+- **Sheets**: the parts of as many as you need are laid out on sheets the size of the laser bed (an xTool S1, or a size you type). Each sheet is saved as a file of its own, with red lines to cut.
+- **3D**: the box put together, or its parts pulled apart to show how they go together; drawers slide out to the front. Drag to turn it.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

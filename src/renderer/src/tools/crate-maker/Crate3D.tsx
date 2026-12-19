@@ -49,7 +49,7 @@ function toScene(v: Vec3): THREE.Vector3 {
 }
 
 /** The crates in 3D, standing on a floor that takes their shadow. Drag to turn them, scroll to come nearer. */
-export function Crate3D(props: { panels: PlacedPanel[]; thickness: number; label: string }): ReactNode {
+export function Crate3D(props: { panels: Pick<PlacedPanel, 'face' | 'origin' | 'u' | 'v' | 'w'>[]; thickness: number; label: string }): ReactNode {
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const framed = useRef(0)

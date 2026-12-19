@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -144,6 +144,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'A stackable crate with finger joints, hand holes and slats if you like, its parts laid out on sheets to cut.',
     icon: Boxes,
     component: toolPart(() => import('../tools/crate-maker/CrateMakerTool'), 'CrateMakerTool')
+  },
+  {
+    id: 'box-maker',
+    group: 'cut',
+    name: 'Box and drawer maker',
+    short: 'Box',
+    description: 'Closed boxes with a lift-off or sliding lid, a carcass with drawers that slide, and lanterns with a pattern cut through the walls.',
+    icon: Package,
+    component: toolPart(() => import('../tools/box-maker/BoxMakerTool'), 'BoxMakerTool')
   },
   {
     id: 'puzzle-maker',

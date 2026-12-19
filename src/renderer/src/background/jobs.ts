@@ -8,6 +8,8 @@
  * To add a job: write it here, as a plain function of core/ code, and call it from a tool with
  * useBackground (client.ts).
  */
+import { type BoxOptions, type MadeBox, boxPieces, makeBox } from '../core/box/box'
+import { type CrateSheets, crateSheets, type SheetOptions, sheetsPreview } from '../core/crate/sheets'
 import { computeLayout, surfaceScale } from '../core/geometry'
 import type { LayoutInput } from '../core/geometry/layout'
 import { type LayerFiles, type Layered, type LayeredOptions, frontView, layerFiles, layered } from '../core/layered/layered'
@@ -86,7 +88,30 @@ export interface PatternJob {
   tumbler: LayoutInput | null
 }
 
+export interface BoxJob {
+  options: BoxOptions
+  /** how many to cut */
+  count: number
+  sheet: SheetOptions
+}
+
+export interface BoxMade {
+  made: MadeBox
+  /** the parts on sheets, or why they could not be laid out */
+  sheets: { made: CrateSheets; preview: { group: FlatGroup; bounds: Rect } } | { error: string }
+}
+
 export const JOBS = {
+  box(job: Unkept<BoxJob>): BoxMade {
+    const made = makeBox(job.options)
+    try {
+      const sheets = crateSheets(boxPieces(made, job.count, job.options.material.kerf, job.options.fit), job.sheet)
+      return { made, sheets: { made: sheets, preview: sheetsPreview(sheets) } }
+    } catch (e) {
+      return { made, sheets: { error: e instanceof Error ? e.message : String(e) } }
+    }
+  },
+
   starMap(job: Unkept<StarMapJob>): StarMap {
     const font = job.font ? fontOf(job.font) : null
     const letter: Lettering | null = font ? (text, h) => setLine(font, text, h) : null
@@ -138,7 +163,9 @@ export const JOBS = {
 
 export type JobName = keyof typeof JOBS
 /** What a tool sends for a job: its input, with Kept in place of the large parts. */
-export type JobInput<N extends JobName> = N extends 'starMap'
+export type JobInput<N extends JobName> = N extends 'box'
+  ? BoxJob
+  : N extends 'starMap'
   ? StarMapJob
   : N extends 'flatPhoto'
     ? FlatPhotoJob
