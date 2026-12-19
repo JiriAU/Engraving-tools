@@ -237,6 +237,16 @@ Single pieces made from rules and a few settings: mandalas, spirograph curves, m
 - **Knot**: Celtic knotwork as a panel or bent round into a ring. Bands cross on the slant and turn back at the edges, going over and under in turn; where a band goes under, it stops short of the one on top by the gap. The tool says how many separate bands the knot has and how many crossings. For a ring it says how many cells round keep the cells square.
 - **Output**: engraved (filled shapes in black), outlined (only the edges, as black lines of a thickness), scored (thin blue lines: edges, or the middle lines of a spirograph or a maze) or cut out (red lines). A mandala that is cut out has to join up; the tool counts the pieces and warns. A maze that is cut out becomes a board with its paths cut away: with one way through there are no loops, so no wall stands loose and the board stays in one piece. Glue it on a second board for a ball maze.
 
+## Image trace
+
+A customer sends a JPG or PNG logo; cutting and clean engraving need outlines. Open the picture (or try the sample logo) and the tool traces it into curves, ready to engrave, cut or score. The tracing is the app's own code (no Potrace).
+
+- **Black and white**: everything darker than the threshold becomes one layer. The threshold is found from the picture unless you set it; "Trace the light parts instead" swaps them, for a white logo on a dark ground. A see-through part of a PNG counts as white.
+- **Colours**: the main colours are found (2 to 8, counting the background), and each becomes a layer of its own in its own colour. The colour round the edge of the picture is left out unless you keep it. Two colours that come out nearly the same are pointed out; fewer colours trace more cleanly.
+- **Clean up**: specks and pinholes smaller than an area (0.5 mm² to start) join what is around them. Edges are found between the pixels from their greys, so the soft edge of a logo gives a smooth line. Smoothing evens them out further (0 follows the picture as it is, 1 to 2 suits most logos), and the curve accuracy sets how closely the curves follow. Detail is the number of pixels on the picture's longest side that it is traced at (800 to start; more is slower).
+- **Size and save**: give the width; the height follows the picture. Save as filled shapes in their colours (to engrave), red outlines (to cut) or blue outlines (to score), in one file with a group a colour, or a file for each colour. A filled file opens in the inlay maker and in layered art as it is.
+- "Show the picture under them" lays the traced edges over the picture, to see where they run.
+
 ## Cut outline
 
 Open artwork (an SVG) and get a cut line a set distance around it, with a place to hang it from. This is the basis of keyrings, ornaments, earrings and badges. One design at a time.

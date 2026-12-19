@@ -1,4 +1,4 @@
-import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags, TreePine } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, PenTool, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags, TreePine } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -90,6 +90,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'The streets of a place from OpenStreetMap, main roads wider, in a circle, heart or an outline of your own, for coasters, frames and tumblers.',
     icon: MapIcon,
     component: toolPart(() => import('../tools/street-map/StreetMapTool'), 'StreetMapTool')
+  },
+  {
+    id: 'image-trace',
+    group: 'artwork',
+    name: 'Image trace',
+    short: 'Trace',
+    description: 'A JPG or PNG logo turned into clean outlines, black and white or a layer a colour, ready to engrave, cut or score.',
+    icon: PenTool,
+    component: toolPart(() => import('../tools/image-trace/ImageTraceTool'), 'ImageTraceTool')
   },
   {
     id: 'cut-outline',

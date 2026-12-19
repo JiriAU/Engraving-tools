@@ -1491,6 +1491,41 @@ try {
   check('cross-slot ornaments slots a star twice, shows it in 3D and saves it', /^true\|true\|Saved star ornament\.svg\|true$/.test(ornament) && ornamentFile.includes('id="cut"'), ornament)
   await shot('tool-ornament')
 
+  // Image trace: the sample logo, black and white and then in colours, saved whole and a file a colour.
+  const traced = await evaluate(`(async () => {
+    ${TOOL('Trace')}
+    ${WAIT(500)}
+    const facts = () => document.querySelector('[data-trace]')?.textContent ?? ''
+    document.querySelector('button[data-sample]')?.click()
+    ${UNTIL(`facts().includes('Colours traced')`)}
+    const bw = facts()
+    ${RADIO('Colours', 'Colours')}.click()
+    ${UNTIL(`/Colours traced[3-9]/.test(facts())`)}
+    const coloured = facts()
+    ${BUTTON('Save the outlines')}.click()
+    let saved = ''
+    for (let i = 0; i < 40 && !saved.startsWith('Saved'); i++) {
+      ${WAIT(250)}
+      saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim().startsWith('Save a file for each colour'))?.click()
+    let each = ''
+    for (let i = 0; i < 40 && !each.includes('files'); i++) {
+      ${WAIT(250)}
+      each = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    return [bw.match(/Colours traced(\\d+)/)?.[1], coloured.match(/Colours traced(\\d+)/)?.[1], saved, each].join('|')
+  })()`)
+  const traceFile = existsSync(join(exportDir, 'sample logo traced.svg')) ? readFileSync(join(exportDir, 'sample logo traced.svg'), 'utf8') : ''
+  check(
+    'image trace turns a picture into outlines, in black and white and a layer a colour',
+    /^1\|3\|Saved sample logo traced\.svg\|Saved 3 files/.test(traced) &&
+      traceFile.includes('id="colour-3"') &&
+      existsSync(join(exportDir, 'sample logo colour 3.svg')),
+    traced
+  )
+  await shot('tool-image-trace')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}
