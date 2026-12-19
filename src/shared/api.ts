@@ -61,6 +61,16 @@ export interface RecentProject {
 export type DataFile = 'materials' | 'settings-log' | 'fonts' | 'tag-templates' | 'prices' | 'quotes' | 'hinges'
 
 /** A folder the user chose to save a batch of files into. The id stands for it until the app closes. */
+/**
+ * Map data fetched over the internet by the app itself: the streets of a box
+ * of the earth from OpenStreetMap (an Overpass server), or one tile of
+ * elevations (Terrain Tiles on AWS, terrarium PNG). Answers are kept on disk,
+ * so the same place is not asked for twice.
+ */
+export type MapRequest =
+  | { kind: 'streets'; south: number; west: number; north: number; east: number }
+  | { kind: 'elevation'; z: number; x: number; y: number }
+
 export interface ChosenFolder {
   id: string
   /** the folder's name, for messages */
@@ -104,6 +114,8 @@ export interface DesktopApi {
    * and nothing it points to is fetched. Null where PDFs cannot be made (in a browser).
    */
   makePdf(html: string): Promise<Uint8Array | null>
+  /** Fetch map data (see MapRequest). Throws a readable message when offline or refused. */
+  fetchMap(request: MapRequest): Promise<Uint8Array>
   /** Where app updates stand. How the last restart-to-update went is told once, by the first call after it. */
   updateStatus(): Promise<UpdateStatus>
   /** Look for a newer version. Does nothing while a check, a download or an install is under way. */
@@ -140,6 +152,7 @@ export const IPC = {
   chooseFolder: 'folder:choose',
   writeToFolder: 'folder:write',
   makePdf: 'pdf:make',
+  fetchMap: 'map:fetch',
   updateStatus: 'updates:status',
   checkForUpdates: 'updates:check',
   downloadUpdate: 'updates:download',

@@ -476,6 +476,16 @@ The sky is worked out in the app: sidereal time and the slow turn of the sky ove
 
 Star data: the HYG database v4.0 by David Nash (astronexus.com), CC BY-SA 4.0, and constellation lines from ConstellationLines by Marc van der Sluys (doi:10.5281/zenodo.10401591), CC BY 4.0. `src/renderer/src/core/starmap/sky.json` is a shortened copy of the two (stars to magnitude 6.5, three numbers a star), under CC BY-SA 4.0 as HYG asks. `node scripts/make-star-data.mjs hygdata_v40.csv.gz ConstellationLines.csv` makes it again from the downloaded files. The tool and every saved file give the credit.
 
+## Street map
+
+The streets of a place from OpenStreetMap, main roads wider than side streets, in a circle, a rectangle, a heart or an outline of your own, for coasters, frames and tumblers.
+
+- **The place**: pick a town from the list, or give a latitude and longitude (paste them as a map site shows them), and how far the map reaches on the ground. "Fetch the streets" asks OpenStreetMap's public Overpass server over the internet; no other tool goes online so far, and this one only when the button is pressed. Each answer is kept on the computer for a month, so the same place is not fetched twice. Without the internet, try the sample town, or open map data saved from Overpass (JSON with geometry).
+- **Shape and size**: circle, rectangle, heart, or a closed outline from an SVG file, its width, a border ring engraved round the edge, and whether to cut the shape out.
+- **Streets**: a line width for each kind of street, from motorways down to paths (0 leaves a kind out), rivers and railways; lakes and wide rivers, and parks and woods, as filled areas in greys of their own, so they can be engraved lighter. Either the streets are engraved, or they stand and the ground round them is engraved.
+- **Save**: one SVG file, or hand it to the tumbler tool as a design. Drawing a large map is done in the background.
+- **Licence**: OpenStreetMap data is under the Open Database Licence. Every file says "© OpenStreetMap contributors"; when selling maps, say it where they are shown too.
+
 ## Photo placement
 
 For items of any shape, where a jig is not worth making: a slate, a cutting board, a piece of leather. Photograph the item from above with a marker of known size in the picture. The tool straightens the photo by the marker and sets it to true size, the artwork is placed on it, and the saved file carries the marker along as a guide, so that the artwork lands at the machine where it was put on the photo.

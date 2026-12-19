@@ -1,0 +1,381 @@
+import { ArrowRight, CloudDownload, Download, FolderOpen } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
+import { useApp } from '../../app/appStore'
+import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
+import { useAppUnits } from '../../app/units'
+import { keep, useBackground } from '../../background/client'
+import type { StreetMapJob } from '../../background/jobs'
+import { placeArtwork } from '../../core/shape/cutOutline'
+import { regionToCurves } from '../../core/shape/fitCurves'
+import { type Region, regionArea, regionOfArtwork } from '../../core/shape/region'
+import { PLACES, describeLatLon } from '../../core/starmap/places'
+import { OSM_CREDIT, OSM_LICENCE, ROAD_CLASSES, type RoadClass, boxAround, countOf, parseOverpass } from '../../core/streetmap/osm'
+import { sampleTown } from '../../core/streetmap/sample'
+import type { MapMode, MapShape, StreetMap } from '../../core/streetmap/streetmap'
+import { flattenSvg } from '../../core/svg/flatten'
+import { CUT_COLOR, cutStyle, engraveStyle } from '../../core/svg/laser'
+import { parseSvg } from '../../core/svg/parse'
+import { serializeSvg } from '../../core/svg/serialize'
+import type { FlatGroup, FlatNode, PathStyle } from '../../core/svg/types'
+import { errorText, platform } from '../../platform'
+import { Button, Field, Note, NumberInput, Readout, Segmented, Select, TextInput, Toggle } from '../../ui/controls'
+import { FlatPreview, LegendItem } from '../../ui/FlatPreview'
+import { useArtwork } from '../tapered-tumbler/artwork'
+import { useSettings as useTumbler } from '../tapered-tumbler/store'
+import { useStreetData, useStreetMap } from './store'
+
+/** xTool Studio reads SVG user units as 96 per inch. */
+const LASER_DPI = 96
+const SVG_FILTER = [{ name: 'SVG', extensions: ['svg'] }]
+const MAP_FILTER = [{ name: 'Overpass map data', extensions: ['json'] }]
+const PAGE = 2
+/** Water and parks are fills of their own colours, so the laser software puts each on a layer that can be set lighter. */
+const WATER_COLOR = '#333333'
+const PARK_COLOR = '#777777'
+
+const SHAPES: { value: MapShape; label: string }[] = [
+  { value: 'circle', label: 'Circle' },
+  { value: 'rectangle', label: 'Rectangle' },
+  { value: 'heart', label: 'Heart' },
+  { value: 'outline', label: 'Own outline' }
+]
+
+const ROADS: Record<RoadClass, string> = {
+  motorway: 'Motorways',
+  primary: 'Main roads',
+  secondary: 'Through roads',
+  street: 'Streets',
+  minor: 'Lanes and tracks',
+  path: 'Paths'
+}
+
+function mm(v: number): string {
+  return String(+v.toFixed(2))
+}
+
+const fill = (color: string): PathStyle => ({ ...engraveStyle(), fill: color })
+
+/** The map as a file's drawing: water, parks, the streets, and the outline cut last. */
+function mapGroup(map: StreetMap, cutOut: boolean): FlatGroup {
+  const children: FlatNode[] = []
+  const add = (id: string, label: string, region: Region, style: PathStyle): void => {
+    if (regionArea(region) > 0) children.push({ type: 'group', id, label, children: [{ type: 'path', subpaths: regionToCurves(region), style }] })
+  }
+  add('water', 'Water', map.water, fill(WATER_COLOR))
+  add('parks', 'Parks', map.parks, fill(PARK_COLOR))
+  add('engrave', 'Streets', map.engrave, engraveStyle())
+  if (cutOut) add('cut', 'Outline', map.shape, cutStyle())
+  return { type: 'group', children }
+}
+
+/** "-33.8688, 151.2093" as copied from a map site. */
+function parseLatLon(text: string): { lat: number; lon: number } | null {
+  const m = /(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/.exec(text)
+  if (!m) return null
+  const lat = Number(m[1])
+  const lon = Number(m[2])
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null
+}
+
+export function StreetMapTool(): ReactNode {
+  const s = useStreetMap()
+  const held = useStreetData()
+  const u = useAppUnits()
+  const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null)
+  const [busy, setBusy] = useState<'fetch' | 'use' | null>(null)
+  const [pasted, setPasted] = useState('')
+
+  const place = s.placeId === 'typed' ? null : PLACES.find((p) => p.id === s.placeId)
+  const centre = place ? { lat: place.lat, lon: place.lon } : { lat: s.lat, lon: s.lon }
+  const name = place ? place.name : describeLatLon(centre.lat, centre.lon)
+  const street = held.street
+  const wanted = boxAround(centre, s.radius * (s.shape === 'rectangle' ? Math.max(1, s.height / s.width) : 1))
+  const covered = !street?.box || (street.box.south <= wanted.south && street.box.north >= wanted.north && street.box.west <= wanted.west && street.box.east >= wanted.east)
+
+  const job = useMemo((): StreetMapJob | null => {
+    if (!street) return null
+    if (s.shape === 'outline' && !held.outline) return null
+    return {
+      data: keep(street.data),
+      options: {
+        centre,
+        radius: s.radius,
+        shape: s.shape,
+        width: s.width,
+        height: s.height,
+        outline: held.outline?.region ?? null,
+        widths: s.widths,
+        river: s.river,
+        rail: s.rail,
+        water: s.water,
+        parks: s.parks,
+        mode: s.mode,
+        border: s.border
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [street, held.outline, centre.lat, centre.lon, s.radius, s.shape, s.width, s.height, s.widths, s.river, s.rail, s.water, s.parks, s.mode, s.border])
+  const worked = useBackground('streetMap', job)
+  const map = job ? worked.value : null
+  const error = job ? worked.error : null
+  const drawing = useMemo(() => (map ? mapGroup(map, s.cutOut) : null), [map, s.cutOut])
+
+  const fetchStreets = async (): Promise<void> => {
+    setMessage(null)
+    setBusy('fetch')
+    try {
+      // a little beyond the map, so streets run to its edge
+      const box = boxAround(centre, s.radius * 1.15 * (s.shape === 'rectangle' ? Math.max(1, s.height / s.width) : 1))
+      const bytes = await platform.fetchMap({ kind: 'streets', ...box })
+      const data = parseOverpass(new TextDecoder().decode(bytes))
+      held.set({ street: { data, box, from: `OpenStreetMap round ${name}` } })
+      setMessage({ tone: 'good', text: `${countOf(data)} streets and areas from OpenStreetMap.` })
+    } catch (e) {
+      setMessage({ tone: 'bad', text: errorText(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const openData = async (): Promise<void> => {
+    setMessage(null)
+    try {
+      const file = await platform.openFile({ title: 'Open map data', filters: MAP_FILTER })
+      if (!file) return
+      const data = parseOverpass(new TextDecoder().decode(file.bytes))
+      held.set({ street: { data, box: null, from: file.name } })
+    } catch (e) {
+      setMessage({ tone: 'bad', text: errorText(e) })
+    }
+  }
+  const openOutline = async (): Promise<void> => {
+    setMessage(null)
+    try {
+      const file = await platform.openFile({ title: 'Open the outline', filters: SVG_FILTER })
+      if (!file) return
+      const placed = placeArtwork(flattenSvg(parseSvg(new TextDecoder().decode(file.bytes).replace(/^\uFEFF/, ''))), null)
+      const region = placed ? regionOfArtwork(placed.group) : []
+      if (regionArea(region) <= 0) throw new Error('That file has no closed shape to fill with the map.')
+      held.set({ outline: { name: file.name, region } })
+    } catch (e) {
+      setMessage({ tone: 'bad', text: errorText(e) })
+    }
+  }
+
+  const fileText = (): string => {
+    if (!map || !drawing) throw new Error('Nothing to save.')
+    const b = map.bounds
+    return serializeSvg(drawing, {
+      widthMm: b.width + 2 * PAGE,
+      heightMm: b.height + 2 * PAGE,
+      toCanvas: [1, 0, 0, 1, PAGE - b.x, PAGE - b.y],
+      dpi: LASER_DPI,
+      title: `Street map of ${name} ${OSM_CREDIT}`,
+      comment: `Streets of ${name} (${describeLatLon(centre.lat, centre.lon)}), ${Math.round(s.radius * 2)} m across at 1:${Math.round(map.scale * 1000)}. ${OSM_LICENCE}. ${OSM_CREDIT}.`
+    })
+  }
+  const save = async (): Promise<void> => {
+    setMessage(null)
+    try {
+      const fileName = `street map ${name.replace(/[°,\\/:*?"<>|]/g, '')}.svg`
+      const saved = await platform.saveFile({ title: 'Save the street map', defaultName: fileName, filters: SVG_FILTER, data: fileText() })
+      if (saved) setMessage({ tone: 'good', text: `Saved ${saved}` })
+    } catch (e) {
+      setMessage({ tone: 'bad', text: errorText(e) })
+    }
+  }
+  const use = async (): Promise<void> => {
+    setMessage(null)
+    setBusy('use')
+    try {
+      const artwork = useArtwork.getState()
+      await artwork.load(`street map ${name}.svg`, new TextEncoder().encode(fileText()))
+      const failed = useArtwork.getState().error
+      if (failed) throw new Error(failed)
+      useTumbler.getState().patch({ variant: 'logo' })
+      useApp.getState().setTool('tapered-tumbler')
+    } catch (e) {
+      setMessage({ tone: 'bad', text: errorText(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const num = { factor: u.factor, unit: u.unit, decimals: u.decimals, step: u.step }
+  const fine = { factor: u.factor, unit: u.unit, decimals: u.unit === 'in' ? 3 : 2, step: u.unit === 'in' ? 0.005 : 0.05 }
+  const dd = u.unit === 'in' ? 2 : 1
+  const placeOptions = [{ value: 'typed', label: 'Latitude and longitude' }, ...PLACES.map((p) => ({ value: p.id, label: `${p.name}, ${p.country}` }))]
+
+  return (
+    <div className="flex h-full min-h-0">
+      <ToolPanel side="left" label="Street map">
+        <PanelSection id="street-map.place" title="1. The place">
+          <Field label="Place">
+            <Select
+              ariaLabel="Place"
+              width={190}
+              value={s.placeId === 'typed' || PLACES.some((p) => p.id === s.placeId) ? s.placeId : 'typed'}
+              onChange={(placeId) => {
+                const p = PLACES.find((x) => x.id === placeId)
+                s.patch(p ? { placeId, lat: p.lat, lon: p.lon } : { placeId })
+              }}
+              options={placeOptions}
+            />
+          </Field>
+          {s.placeId === 'typed' && (
+            <>
+              <Field label="Paste" hint="Latitude and longitude as a map site gives them, such as -33.8568, 151.2153.">
+                <TextInput
+                  ariaLabel="Paste latitude and longitude"
+                  value={pasted}
+                  onChange={(text) => {
+                    setPasted(text)
+                    const at = parseLatLon(text)
+                    if (at) s.patch(at)
+                  }}
+                  placeholder="-33.8568, 151.2153"
+                />
+              </Field>
+              <Field label="Latitude" hint="North is positive, south negative.">
+                <NumberInput ariaLabel="Latitude" value={s.lat} onChange={(lat) => Math.abs(lat) <= 90 && s.patch({ lat })} min={-90} max={90} step={0.001} decimals={5} unit="°" />
+              </Field>
+              <Field label="Longitude" hint="East is positive, west negative.">
+                <NumberInput ariaLabel="Longitude" value={s.lon} onChange={(lon) => Math.abs(lon) <= 180 && s.patch({ lon })} min={-180} max={180} step={0.001} decimals={5} unit="°" />
+              </Field>
+            </>
+          )}
+          <Field label="Area" hint="From the middle of the map to its left and right edges, on the ground.">
+            <NumberInput ariaLabel="Area" value={s.radius} onChange={(radius) => s.patch({ radius })} min={100} max={8000} step={100} decimals={0} unit="m" />
+          </Field>
+          <Button full variant="primary" disabled={busy !== null} onClick={() => void fetchStreets()}>
+            <CloudDownload size={14} /> {busy === 'fetch' ? 'Fetching the streets…' : 'Fetch the streets'}
+          </Button>
+          <p className="m-0 text-[12px] leading-snug text-faint">
+            This asks OpenStreetMap's Overpass server over the internet, once a place: the answer is kept on this computer.{' '}
+            <button type="button" data-sample className="text-accent underline" onClick={() => held.set({ street: { data: parseOverpass(sampleTown(centre)), box: null, from: 'a made-up sample town' } })}>
+              Try a sample town
+            </button>{' '}
+            or{' '}
+            <button type="button" className="text-accent underline" onClick={() => void openData()}>
+              open map data saved from Overpass
+            </button>
+            .
+          </p>
+          {street && <p className="m-0 text-[12px] text-muted">Streets from {street.from}.</p>}
+          {street && !covered && <Note tone="warn">The map now reaches beyond the streets fetched: fetch them again.</Note>}
+        </PanelSection>
+
+        <PanelSection id="street-map.shape" title="2. Shape and size">
+          <Segmented ariaLabel="Shape" value={s.shape} onChange={(shape: MapShape) => s.patch({ shape })} options={SHAPES} />
+          <Field label="Width">
+            <NumberInput ariaLabel="Map width" value={s.width} onChange={(width) => s.patch({ width })} min={20} max={1000} {...num} />
+          </Field>
+          {s.shape === 'rectangle' && (
+            <Field label="Height">
+              <NumberInput ariaLabel="Map height" value={s.height} onChange={(height) => s.patch({ height })} min={20} max={1000} {...num} />
+            </Field>
+          )}
+          {s.shape === 'outline' && (
+            <>
+              <Button full onClick={() => void openOutline()}>
+                <FolderOpen size={14} /> {held.outline ? 'Open another outline…' : 'Open an outline…'}
+              </Button>
+              {held.outline && <p className="m-0 text-[12px] text-muted">{held.outline.name}, fitted to the width.</p>}
+            </>
+          )}
+          <Field label="Border" hint="A ring engraved round the inside of the edge; 0 for none.">
+            <NumberInput ariaLabel="Border" value={s.border} onChange={(border) => s.patch({ border })} min={0} max={20} {...fine} />
+          </Field>
+          <Toggle checked={s.cutOut} onChange={(cutOut) => s.patch({ cutOut })} label="Cut the shape out" />
+        </PanelSection>
+
+        <PanelSection id="street-map.streets" title="3. Streets">
+          <Segmented
+            ariaLabel="Engrave"
+            value={s.mode}
+            onChange={(mode: MapMode) => s.patch({ mode })}
+            options={[
+              { value: 'streets', label: 'The streets', title: 'The streets are engraved' },
+              { value: 'ground', label: 'Round them', title: 'The streets stand, the ground round them is engraved' }
+            ]}
+          />
+          {ROAD_CLASSES.map((cls) => (
+            <Field key={cls} label={ROADS[cls]} hint={cls === 'path' ? '0 leaves them out.' : undefined}>
+              <NumberInput ariaLabel={ROADS[cls]} value={s.widths[cls]} onChange={(w) => s.patch({ widths: { ...s.widths, [cls]: w } })} min={0} max={10} {...fine} />
+            </Field>
+          ))}
+          <Field label="Rivers">
+            <NumberInput ariaLabel="Rivers" value={s.river} onChange={(river) => s.patch({ river })} min={0} max={10} {...fine} />
+          </Field>
+          <Field label="Railways">
+            <NumberInput ariaLabel="Railways" value={s.rail} onChange={(rail) => s.patch({ rail })} min={0} max={10} {...fine} />
+          </Field>
+          <Toggle checked={s.water} onChange={(water) => s.patch({ water })} label="Lakes and wide rivers filled" />
+          <Toggle checked={s.parks} onChange={(parks) => s.patch({ parks })} label="Parks and woods filled" />
+        </PanelSection>
+      </ToolPanel>
+
+      <main className="flex min-w-0 flex-1 flex-col bg-bg">
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-2 py-1.5">
+          <PanelToggle side="left" />
+          <span className="text-[12.5px] text-muted">{map ? `${name}, 1:${Math.round(map.scale * 1000).toLocaleString('en')}` : ''}</span>
+          {worked.busy && <span className="text-[12px] text-faint">Drawing…</span>}
+          <div className="ml-auto">
+            <PanelToggle side="right" />
+          </div>
+        </div>
+        <div className="min-h-0 flex-1">
+          {map && drawing && (
+            <FlatPreview
+              group={drawing}
+              bounds={map.bounds}
+              ariaLabel="The street map"
+              caption={`${u.num(map.bounds.width, dd)} × ${u.fmt(map.bounds.height, dd)} · ${OSM_CREDIT}`}
+              legend={
+                <>
+                  <LegendItem color="#000000">engrave</LegendItem>
+                  {s.cutOut && <LegendItem color={CUT_COLOR}>cut</LegendItem>}
+                </>
+              }
+            />
+          )}
+          {!street && <div className="flex h-full items-center justify-center px-8 text-center text-muted">Choose a place and fetch its streets.</div>}
+          {street && s.shape === 'outline' && !held.outline && <div className="flex h-full items-center justify-center px-8 text-center text-muted">Open an SVG file with the outline to fill.</div>}
+          {error && !map && <div className="flex h-full items-center justify-center px-8 text-center text-muted">{error}</div>}
+        </div>
+      </main>
+
+      <ToolPanel side="right" label="Check and save">
+        <PanelSection id="street-map.save" title="4. Check and save" problem={!!error}>
+          {error && <Note tone="bad">{error}</Note>}
+          {map && (
+            <div data-street-map className="flex flex-col gap-1">
+              <Readout label="Map" value={`${u.num(map.bounds.width, dd)} × ${u.fmt(map.bounds.height, dd)}`} />
+              <Readout label="Scale" value={`1:${Math.round(map.scale * 1000).toLocaleString('en')}`} title={`${mm(map.scale)} m on the ground to 1 mm`} />
+              <Readout label="Streets" value={`${street ? street.data.roads.length : 0}`} />
+            </div>
+          )}
+          {map?.warnings.map((w) => (
+            <Note key={w} tone="warn">
+              {w}
+            </Note>
+          ))}
+          <Button full variant="primary" disabled={!map} onClick={() => void save()}>
+            <Download size={14} /> Save the map
+          </Button>
+          <Button full disabled={!map || busy !== null} onClick={() => void use()}>
+            <ArrowRight size={14} /> {busy === 'use' ? 'Handing over…' : 'Use on the tumbler'}
+          </Button>
+          <p className="m-0 text-[12px] leading-snug text-faint">
+            Map data {OSM_CREDIT}, under the Open Database Licence. Every file says so; if you sell maps, say it where you show them too. Water and parks are fills of their own greys, so they can be
+            engraved lighter.
+          </p>
+          {message && (
+            <p role="status" className={`m-0 text-[12px] ${message.tone === 'good' ? 'text-good' : 'text-bad'}`}>
+              {message.text}
+            </p>
+          )}
+        </PanelSection>
+      </ToolPanel>
+    </div>
+  )
+}

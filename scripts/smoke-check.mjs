@@ -224,7 +224,7 @@ try {
   check(
     'desktop bridge present',
     bridge ===
-      'cancelUpdate,checkForUpdates,chooseFolder,clearRecentProjects,downloadUpdate,installUpdate,loadData,loadPresets,makePdf,onCloseRequest,onUpdateStatus,openDownloadPage,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,updateStatus,writeToFolder',
+      'cancelUpdate,checkForUpdates,chooseFolder,clearRecentProjects,downloadUpdate,fetchMap,installUpdate,loadData,loadPresets,makePdf,onCloseRequest,onUpdateStatus,openDownloadPage,openFile,openFiles,openProject,openRecentProject,recentProjects,saveData,saveFile,savePresets,saveProject,setUnsaved,updateStatus,writeToFolder',
     bridge
   )
   // A copy started from the source code has nothing to update. A packed one must have found its updater:
@@ -1308,6 +1308,42 @@ try {
     namePuzzle
   )
   await shot('tool-name-puzzle')
+
+  // The street map: fetching goes through the app (offline here, so it must say so plainly), then the sample town drawn, as a heart, and saved with the OpenStreetMap credit.
+  const streetMap = await evaluate(`(async () => {
+    ${TOOL('Streets')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('street map has no ' + what); b.click() }
+    const status = async (tries) => {
+      let text = ''
+      for (let i = 0; i < tries && !text; i++) {
+        ${WAIT(250)}
+        text = document.querySelector('[role="status"]')?.textContent ?? ''
+      }
+      return text
+    }
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Fetch the streets'), 'Fetch the streets')
+    const fetched = await status(160)
+    tap(document.querySelector('button[data-sample]'), 'sample')
+    ${UNTIL(`!!document.querySelector('[data-street-map]')`)}
+    tap(${RADIO('Shape', 'Heart')}, 'Heart')
+    ${WAIT(300)}
+    ${UNTIL(`!!document.querySelector('[data-street-map]')`)}
+    const facts = document.querySelector('[data-street-map]')?.textContent ?? ''
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Save the map'), 'Save the map')
+    ${WAIT(100)}
+    const saved = await status(40)
+    tap(${RADIO('Shape', 'Circle')}, 'Circle')
+    ${WAIT(500)}
+    return [fetched.length > 0, facts.includes('Scale1:20,000'), saved].join('|') + ' / ' + fetched
+  })()`)
+  const streetFile = existsSync(join(exportDir, 'street map Sydney.svg')) ? readFileSync(join(exportDir, 'street map Sydney.svg'), 'utf8') : ''
+  check(
+    'street map fetches through the app, draws the sample town as a heart and saves it with the OpenStreetMap credit',
+    /^true\|true\|Saved /.test(streetMap) && streetFile.includes('OpenStreetMap contributors') && streetFile.includes('id="engrave"') && streetFile.includes('id="cut"'),
+    streetMap
+  )
+  await shot('tool-street-map')
 
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {

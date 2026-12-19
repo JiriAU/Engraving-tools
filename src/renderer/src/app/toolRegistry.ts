@@ -1,4 +1,4 @@
-import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -81,6 +81,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'The night sky over a place at a date and time, as a round chart with constellation lines and lines of text, to engrave.',
     icon: Sparkles,
     component: toolPart(() => import('../tools/star-map/StarMapTool'), 'StarMapTool')
+  },
+  {
+    id: 'street-map',
+    group: 'artwork',
+    name: 'Street map',
+    short: 'Streets',
+    description: 'The streets of a place from OpenStreetMap, main roads wider, in a circle, heart or an outline of your own, for coasters, frames and tumblers.',
+    icon: MapIcon,
+    component: toolPart(() => import('../tools/street-map/StreetMapTool'), 'StreetMapTool')
   },
   {
     id: 'cut-outline',

@@ -1,4 +1,5 @@
-import { BrowserWindow, Menu, app, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, Menu, app, dialog, ipcMain, net, shell } from 'electron'
+import { createHash } from 'node:crypto'
 import { randomUUID } from 'node:crypto'
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -6,6 +7,7 @@ import icon from '../../resources/icon.png?asset'
 import {
   type ChosenFolder,
   type DataFile,
+  type MapRequest,
   type FileFilter,
   IPC,
   type OpenFileOptions,
@@ -18,6 +20,7 @@ import {
   type SaveProjectOptions,
   type SavedProject
 } from '../shared/api'
+import { mapFetch } from '../shared/map'
 import { quittingForUpdate, startUpdates } from './updates'
 
 const MAX_OPEN_BYTES = 200 * 1024 * 1024
@@ -200,6 +203,45 @@ function batchFileName(name: unknown): string {
   return name
 }
 
+/** Map data kept on disk: elevations for good, streets for a month. */
+const MAP_KEEP_DAYS = { streets: 30, elevation: 3650 }
+let streetsQueue: Promise<unknown> = Promise.resolve()
+
+async function fetchMap(request: unknown): Promise<Uint8Array> {
+  const f = mapFetch(request as MapRequest)
+  const kind = (request as MapRequest).kind
+  const file = join(app.getPath('userData'), 'map-cache', `${createHash('sha256').update(f.key).digest('hex').slice(0, 32)}.bin`)
+  try {
+    const st = await stat(file)
+    if (Date.now() - st.mtimeMs < MAP_KEEP_DAYS[kind] * 86_400_000) return new Uint8Array(await readFile(file))
+  } catch {
+    // not kept yet
+  }
+  const ask = async (): Promise<Uint8Array> => {
+    let answer: Response
+    try {
+      answer = await net.fetch(f.url, {
+        method: f.method,
+        body: f.body,
+        headers: { 'User-Agent': `LaserTools/${app.getVersion()} (desktop app)`, ...(f.body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }
+      })
+    } catch {
+      throw new Error('The map server could not be reached. Is the computer online?')
+    }
+    if (answer.status === 429 || answer.status === 504) throw new Error('The map server is busy just now. Try again in a minute.')
+    if (!answer.ok) throw new Error(`The map server answered ${answer.status}.`)
+    const bytes = new Uint8Array(await answer.arrayBuffer())
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, bytes)
+    return bytes
+  }
+  if (kind !== 'streets') return ask()
+  // the street server asks for one question at a time
+  const turn = streetsQueue.then(ask, ask)
+  streetsQueue = turn.catch(() => undefined)
+  return turn
+}
+
 function dataPath(file: unknown): string {
   if (typeof file !== 'string' || !Object.hasOwn(DATA_FILES, file)) throw new Error('Unknown data file.')
   return join(app.getPath('userData'), DATA_FILES[file as DataFile])
@@ -374,6 +416,8 @@ function registerIpc(): void {
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, json, 'utf8')
   })
+
+  ipcMain.handle(IPC.fetchMap, (_event, request: unknown): Promise<Uint8Array> => fetchMap(request))
 
   ipcMain.handle(IPC.makePdf, async (_event, html: unknown): Promise<Uint8Array> => {
     if (typeof html !== 'string' || html.length === 0 || html.length > 500_000) throw new Error('That page cannot be made into a PDF.')

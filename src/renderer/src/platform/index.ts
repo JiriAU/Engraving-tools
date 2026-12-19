@@ -7,6 +7,7 @@
 import {
   type ChosenFolder,
   type DataFile,
+  type MapRequest,
   type DesktopApi,
   type OpenFileOptions,
   type OpenedFile,
@@ -16,6 +17,7 @@ import {
   type SaveProjectOptions,
   type SavedProject
 } from '../../../shared/api'
+import { mapFetch } from '../../../shared/map'
 import { RELEASES_PAGE, type UpdateStatus } from '../../../shared/updates'
 
 const PRESETS_KEY = 'engraving-tools:tumbler-presets'
@@ -127,6 +129,12 @@ const web: DesktopApi = {
   // a web page cannot print into a file by itself
   async makePdf(): Promise<Uint8Array | null> {
     return null
+  },
+  async fetchMap(request: MapRequest): Promise<Uint8Array> {
+    const f = mapFetch(request)
+    const answer = await fetch(f.url, { method: f.method, body: f.body, headers: f.body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : undefined })
+    if (!answer.ok) throw new Error(`The map server answered ${answer.status}. Try again in a minute.`)
+    return new Uint8Array(await answer.arrayBuffer())
   },
   // A page in a browser is always the newest there is: it has nothing to update.
   async updateStatus(): Promise<UpdateStatus> {

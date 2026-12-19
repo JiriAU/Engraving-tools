@@ -8,6 +8,8 @@
  * To add a job: write it here, as a plain function of core/ code, and call it from a tool with
  * useBackground (client.ts).
  */
+import type { MapData } from '../core/streetmap/osm'
+import { type StreetMap, type StreetMapOptions, makeStreetMap } from '../core/streetmap/streetmap'
 import { type BoxOptions, type MadeBox, boxPieces, makeBox } from '../core/box/box'
 import { type CrateSheets, crateSheets, type SheetOptions, sheetsPreview } from '../core/crate/sheets'
 import { computeLayout, surfaceScale } from '../core/geometry'
@@ -103,6 +105,11 @@ export interface BoxMade {
   sheets: { made: CrateSheets; preview: { group: FlatGroup; bounds: Rect } } | { error: string }
 }
 
+export interface StreetMapJob {
+  data: Kept<MapData>
+  options: StreetMapOptions
+}
+
 export interface SliceFormJob {
   builtIn: BuiltIn | null
   /** the model read from a file, when it is not one made in the tool */
@@ -122,6 +129,10 @@ export interface SliceFormMade {
 }
 
 export const JOBS = {
+  streetMap(job: Unkept<StreetMapJob>): StreetMap {
+    return makeStreetMap(job.data, job.options)
+  },
+
   sliceForm(job: Unkept<SliceFormJob>): SliceFormMade {
     const shape = job.mesh ? { mesh: job.mesh, yUp: job.yUp } : { builtIn: job.builtIn ?? 'sphere' }
     const form = makeSliceForm({ shape, size: job.size, across: job.across, along: job.along, material: job.material, fit: job.fit })
@@ -195,7 +206,9 @@ export const JOBS = {
 
 export type JobName = keyof typeof JOBS
 /** What a tool sends for a job: its input, with Kept in place of the large parts. */
-export type JobInput<N extends JobName> = N extends 'sliceForm'
+export type JobInput<N extends JobName> = N extends 'streetMap'
+  ? StreetMapJob
+  : N extends 'sliceForm'
   ? SliceFormJob
   : N extends 'box'
   ? BoxJob

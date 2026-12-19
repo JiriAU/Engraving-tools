@@ -27,6 +27,7 @@ const api: DesktopApi = {
   chooseFolder: (title) => ipcRenderer.invoke('folder:choose', title),
   writeToFolder: (folderId, fileName, data) => ipcRenderer.invoke('folder:write', folderId, fileName, data),
   makePdf: (html) => ipcRenderer.invoke('pdf:make', html),
+  fetchMap: (request) => ipcRenderer.invoke('map:fetch', request),
   updateStatus: () => ipcRenderer.invoke('updates:status'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   downloadUpdate: () => ipcRenderer.invoke('updates:download'),

@@ -1,0 +1,53 @@
+/**
+ * Where map data comes from, shared by the app's main process (which fetches
+ * it) and a browser build (which fetches it itself).
+ *
+ * Streets: the public Overpass server of OpenStreetMap data. Its guidance asks
+ * for fewer than 10,000 requests and under 1 GB a day, one at a time; the app
+ * asks once per place and keeps the answer.
+ * Elevations: Terrain Tiles on AWS (Mapzen/Tilezen), open data on Amazon S3.
+ */
+
+import type { MapRequest } from './api'
+
+export const OVERPASS_URL = 'https://overpass-api.de/api/interpreter'
+export const TERRAIN_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium'
+/** The largest box of streets asked for at once, in degrees each way. */
+export const MOST_DEGREES = 0.2
+
+/** The Overpass question for everything a street map draws within the box. */
+export function overpassQuery(box: { south: number; west: number; north: number; east: number }): string {
+  const b = [box.south, box.west, box.north, box.east].map((v) => v.toFixed(6)).join(',')
+  return [
+    '[out:json][timeout:90][maxsize:268435456];',
+    '(',
+    `  way["highway"](${b});`,
+    `  way["natural"="water"](${b});`,
+    `  relation["natural"="water"](${b});`,
+    `  way["waterway"~"^(river|canal|stream|riverbank)$"](${b});`,
+    `  way["leisure"~"^(park|garden)$"](${b});`,
+    `  way["landuse"~"^(forest|grass|recreation_ground)$"](${b});`,
+    `  way["railway"="rail"](${b});`,
+    ');',
+    'out geom;'
+  ].join('\n')
+}
+
+/** The request to make, after checking it is one the app makes. Throws on anything else. */
+export function mapFetch(request: MapRequest): { url: string; method: 'GET' | 'POST'; body?: string; key: string } {
+  if (request && request.kind === 'streets') {
+    const { south, west, north, east } = request
+    const ok = [south, west, north, east].every((v) => typeof v === 'number' && Number.isFinite(v))
+    if (!ok || south < -90 || north > 90 || west < -180 || east > 180 || north <= south || east <= west) throw new Error('That is not a place on the earth.')
+    if (north - south > MOST_DEGREES || east - west > MOST_DEGREES) throw new Error('That area is too large to fetch at once: make it smaller.')
+    const body = `data=${encodeURIComponent(overpassQuery(request))}`
+    return { url: OVERPASS_URL, method: 'POST', body, key: `streets ${[south, west, north, east].map((v) => v.toFixed(5)).join(' ')}` }
+  }
+  if (request && request.kind === 'elevation') {
+    const { z, x, y } = request
+    const n = 2 ** z
+    if (![z, x, y].every((v) => Number.isInteger(v)) || z < 0 || z > 15 || x < 0 || y < 0 || x >= n || y >= n) throw new Error('That is not an elevation tile.')
+    return { url: `${TERRAIN_URL}/${z}/${x}/${y}.png`, method: 'GET', key: `elevation ${z} ${x} ${y}` }
+  }
+  throw new Error('That is not map data the app fetches.')
+}
