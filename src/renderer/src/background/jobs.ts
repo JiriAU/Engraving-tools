@@ -9,6 +9,8 @@
  * useBackground (client.ts).
  */
 import type { MapData } from '../core/streetmap/osm'
+import type { ElevationGrid } from '../core/topo/terrain'
+import { type TopoMap, type TopoOptions, makeTopoMap } from '../core/topo/topo'
 import { type StreetMap, type StreetMapOptions, makeStreetMap } from '../core/streetmap/streetmap'
 import { type BoxOptions, type MadeBox, boxPieces, makeBox } from '../core/box/box'
 import { type CrateSheets, crateSheets, type SheetOptions, sheetsPreview } from '../core/crate/sheets'
@@ -105,6 +107,11 @@ export interface BoxMade {
   sheets: { made: CrateSheets; preview: { group: FlatGroup; bounds: Rect } } | { error: string }
 }
 
+export interface TopoJob {
+  grid: Kept<ElevationGrid>
+  options: TopoOptions
+}
+
 export interface StreetMapJob {
   data: Kept<MapData>
   options: StreetMapOptions
@@ -129,6 +136,10 @@ export interface SliceFormMade {
 }
 
 export const JOBS = {
+  topo(job: Unkept<TopoJob>): TopoMap {
+    return makeTopoMap(job.grid, job.options)
+  },
+
   streetMap(job: Unkept<StreetMapJob>): StreetMap {
     return makeStreetMap(job.data, job.options)
   },
@@ -206,7 +217,9 @@ export const JOBS = {
 
 export type JobName = keyof typeof JOBS
 /** What a tool sends for a job: its input, with Kept in place of the large parts. */
-export type JobInput<N extends JobName> = N extends 'streetMap'
+export type JobInput<N extends JobName> = N extends 'topo'
+  ? TopoJob
+  : N extends 'streetMap'
   ? StreetMapJob
   : N extends 'sliceForm'
   ? SliceFormJob

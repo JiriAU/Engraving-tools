@@ -41,7 +41,15 @@ function clear(group: THREE.Group): void {
 }
 
 /** The stack of sheets in 3D, each in its colour with darker cut edges, lit from the top left so that every sheet throws a shadow on the one behind. */
-export function Stack3D(props: { made: Layered; thickness: number }): ReactNode {
+/** What the 3D view stacks: sheets of a colour each, in order from the bottom, with spacers between if any. */
+export interface Stackable {
+  sheet: Layered['sheet']
+  layers: { region: Region; color: string }[]
+  spacer: Region | null
+  spacersBetween: number
+}
+
+export function Stack3D(props: { made: Stackable; thickness: number }): ReactNode {
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const framed = useRef(0)

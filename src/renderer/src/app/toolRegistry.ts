@@ -1,4 +1,4 @@
-import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Baby, Boxes, Calculator, Cog, Contrast, CupSoda, Flower, Globe, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, Map as MapIcon, Mountain, NotebookPen, Package, PackageOpen, Presentation, Proportions, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -234,6 +234,15 @@ export const TOOLS: ToolDefinition[] = [
     description: "A child's name as letter pieces that drop into a board, with a base underneath and finger notches or knobs.",
     icon: Baby,
     component: toolPart(() => import('../tools/name-puzzle/NamePuzzleTool'), 'NamePuzzleTool')
+  },
+  {
+    id: 'topo-map',
+    group: 'cut',
+    name: 'Topographic map',
+    short: 'Topo map',
+    description: 'The landscape of a place as contour layers to cut and stack, from open elevation data, with the stack in 3D before cutting.',
+    icon: Mountain,
+    component: toolPart(() => import('../tools/topo-map/TopoMapTool'), 'TopoMapTool')
   },
   {
     id: 'puzzle-maker',

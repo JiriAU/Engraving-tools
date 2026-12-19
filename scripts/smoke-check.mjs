@@ -1345,6 +1345,62 @@ try {
   )
   await shot('tool-street-map')
 
+  // The topographic map: heights fetched through the app where the network allows, the sample hills in layers, the stack in 3D, and one file a layer.
+  const topo = await evaluate(`(async () => {
+    ${TOOL('Topo map')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('topographic map has no ' + what); b.click() }
+    const status = async (tries) => {
+      let text = ''
+      for (let i = 0; i < tries && !text; i++) {
+        ${WAIT(250)}
+        text = document.querySelector('[role="status"]')?.textContent ?? ''
+      }
+      return text
+    }
+    tap(Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Fetch the heights'), 'Fetch the heights')
+    const fetched = await status(240)
+    let live = ''
+    if (fetched.startsWith('Heights fetched')) {
+      ${UNTIL(`!!document.querySelector('[data-topo]')`)}
+      live = document.querySelector('[data-topo]')?.textContent ?? ''
+    }
+    tap(document.querySelector('button[data-sample]'), 'sample')
+    ${WAIT(300)}
+    ${UNTIL(`!!document.querySelector('[data-topo]') && !document.body.textContent.includes('Drawing the layers')`)}
+    const layers = document.querySelector('[data-topo]')?.dataset.topo
+    tap(${RADIO('Show', '3D')}, '3D')
+    ${WAIT(800)}
+    const sheets = document.querySelector('[data-sheets]')?.getAttribute('data-sheets')
+    tap(Array.from(document.querySelectorAll('button')).find((b) => /^Save \\d+ files…$/.test(b.textContent.trim())), 'Save')
+    ${WAIT(100)}
+    let saved = ''
+    for (let i = 0; i < 40 && !saved.startsWith('Saved'); i++) {
+      ${WAIT(250)}
+      saved = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    return [layers, sheets, saved].join('|') + ' / ' + fetched + ' / ' + live
+  })()`)
+  const topoFile = existsSync(join(exportDir, 'topo layer 01 of 10.svg')) ? readFileSync(join(exportDir, 'topo layer 01 of 10.svg'), 'utf8') : ''
+  check(
+    'topographic map makes layers from heights, shows the stack in 3D and saves one file a layer with the credit',
+    /^10\|10\|Saved 10 files/.test(topo) && topoFile.includes('id="score"') && topoFile.includes('id="cut"') && topoFile.includes('Terrain Tiles on AWS'),
+    topo
+  )
+  await shot('tool-topo-map')
+  // with the network, the real heights (kept from the fetch above) in 3D
+  const topoLive = await evaluate(`(async () => {
+    if (!document.querySelector('[role="status"]')) return 'no'
+    Array.from(document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Fetch the heights')?.click()
+    for (let i = 0; i < 80; i++) {
+      ${WAIT(250)}
+      if ((document.querySelector('[role="status"]')?.textContent ?? '').startsWith('Heights fetched')) break
+    }
+    ${WAIT(1500)}
+    return (document.querySelector('[role="status"]')?.textContent ?? '').startsWith('Heights fetched') ? 'yes' : 'no'
+  })()`)
+  if (topoLive === 'yes') await shot('tool-topo-live')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

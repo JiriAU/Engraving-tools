@@ -432,6 +432,16 @@ A child's name as chunky letter pieces that drop into a board, with a base glued
 - **Checks**: the tool warns about letters thinner than 4 mm in places, letters cut in two by their neighbour, and a board that does not fit the bed.
 - **Files**: "Emma board.svg" (the pocket cut first, the outline last), "Emma letters.svg" and "Emma base.svg" (with the letters engraved to match them to, if wanted). Glue the board on the base with the middles of letters such as O and A in their places.
 
+## Topographic map
+
+The landscape of a place as contour layers to cut and stack: each layer is the land above a height, the lowest a full base.
+
+- **The place**: pick a town or give a latitude and longitude, and how much land the map shows across. "Fetch the heights" fetches elevation tiles over the internet from Terrain Tiles on AWS, open data gathered from SRTM, GMTED2010 and national surveys; the tiles are kept on the computer. "Try sample hills" works offline.
+- **Size and layers**: a rectangle or a circle, its size, and the number of layers (the base included). The layers are spread evenly between the area's lowest and highest ground, or between heights you give. Smoothing calms small bumps, and islands and lakes smaller than a set area are left out.
+- **What it says**: the heights, the metres each layer stands for, the scale, and how many times steeper the stack is than the land at that scale (each layer's height is the material thickness, so thick sheets and many layers make steep hills).
+- **Files**: one SVG a layer, "topo layer 01 of 10.svg" up, with the outline of the layer above scored on it to glue by, and the layer's number scored where the next layer hides it. The 3D view shows the stack before cutting.
+- **Credit**: the elevation sources ask for credit (such as "data courtesy of the U.S. Geological Survey"); every file carries it.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
