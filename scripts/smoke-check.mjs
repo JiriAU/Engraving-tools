@@ -1100,6 +1100,41 @@ try {
   )
   await shot('tool-hinge')
 
+  // The picture frame maker: a frame sized to the photo, an oval one, the layers in 3D, and the front and layers saved.
+  const frame = await evaluate(`(async () => {
+    ${TOOL('Frame')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('frame maker has no ' + what); b.click() }
+    const facts = document.querySelector('[data-frame]')?.textContent ?? ''
+    const sized = facts.includes('Outside144.0 × 194.0 mm') && facts.includes('Window94.0 × 144.0 mm')
+    tap(${RADIO('Frame shape', 'Oval')}, 'Frame shape Oval')
+    ${WAIT(300)}
+    const front = document.querySelectorAll('svg[aria-label="The front of the frame"] path').length > 0
+    tap(${RADIO('Show', '3D')}, 'Show 3D')
+    ${UNTIL(`document.querySelector('[aria-label="The frame in 3D"]')?.dataset.panels === '4'`)}
+    const panels = document.querySelector('[aria-label="The frame in 3D"]')?.dataset.panels
+    tap(${RADIO('Frame shape', 'Square corners')}, 'Frame shape Square corners')
+    tap(${RADIO('Show', 'Layers')}, 'Show Layers')
+    ${WAIT(300)}
+    tap(${BUTTON('Save 2 files…')}, 'Save 2 files')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Show', 'Front')}, 'Show Front')
+    ${WAIT(200)}
+    return [sized, front, panels, status.startsWith('Saved 2 files')].join('|')
+  })()`)
+  const frameFront = existsSync(join(exportDir, 'frame front.svg')) ? readFileSync(join(exportDir, 'frame front.svg'), 'utf8') : ''
+  const frameLayers = existsSync(join(exportDir, 'frame layers.svg')) ? readFileSync(join(exportDir, 'frame layers.svg'), 'utf8') : ''
+  check(
+    'frame maker sizes a frame to the photo, makes an oval one, shows it in 3D and saves the front and the layers',
+    frame === 'true|true|4|true' && frameFront.includes('id="cut"') && frameLayers.includes('id="cut"'),
+    frame
+  )
+  await shot('tool-frame')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

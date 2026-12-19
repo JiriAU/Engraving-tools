@@ -1,4 +1,4 @@
-import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
+import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Grid3x3, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Package, Presentation, Puzzle, Ruler, Scissors, Sparkles, Spline, SprayCan, SquaresSubtract, SquareUser, Stamp, Tags } from 'lucide-react'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
 import { type ToolDefinition, type ToolGroup, toolPart } from './tool'
 
@@ -171,6 +171,15 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Cuts that let plywood or MDF bend, worked out for a radius and an angle, with test strips and the hinges that bent well kept.',
     icon: Spline,
     component: toolPart(() => import('../tools/hinge-maker/HingeMakerTool'), 'HingeMakerTool')
+  },
+  {
+    id: 'frame-maker',
+    group: 'cut',
+    name: 'Picture frame maker',
+    short: 'Frame',
+    description: 'A frame of stacked layers with a rebate for the glass, the photo and the back, sized to the photo, with a keyhole to hang it.',
+    icon: SquareUser,
+    component: toolPart(() => import('../tools/frame-maker/FrameMakerTool'), 'FrameMakerTool')
   },
   {
     id: 'puzzle-maker',

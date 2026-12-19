@@ -370,6 +370,17 @@ Rows of cuts that let plywood or MDF bend, worked out for the radius and the ang
 - **Test strips**: five strips with the rows closer and wider apart than the ones chosen, told apart by one to five small holes at one end, to find what bends in your material.
 - **Keep what bent well**: keep the cuts that worked with the material and the tightest radius they bent round. Kept hinges for the thickness in use are listed under the cuts, and one click puts them back. They are kept in a file of their own (hinges.json), as the measured materials are.
 
+## Picture frame maker
+
+A frame built from stacked sheets, sized to the photo: a front with a window, layers behind it with a rebate for the glass, the photo and the back, and turn buttons that hold the back in.
+
+- **The photo**: pick a print size (4 × 6, 5 × 7 and 8 × 10 inches, A5, A4, square, Instax mini) or type one in, standing up or on its side.
+- **The frame**: square corners, rounded corners, or oval (round for a square photo), as wide round the window as you ask. The window is smaller than the photo by the overlap on each side, to hide its edge; the rebate is larger by the play, to take the glass and the back.
+- **Depth**: give the thickness of the glass or acrylic (0 for none) and of the photo, and the tool makes as many rebate layers as it takes to hold them and the back, which is cut from the same material.
+- **Hanging**: a keyhole slot in the back for a nail or a screw, or nothing. For a frame that stands, "Make a stand for it" opens the stand maker with the frame's size and thickness filled in.
+- **The front**: one or two lines scored round the window, and text engraved in the bottom of the frame in a font of your choice.
+- **Files**: the front is a file of its own, with its engraving; the rebate layers, the back and the turn buttons are laid out on sheets the size of the laser bed. The 3D view shows the frame put together or its layers pulled apart.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.
