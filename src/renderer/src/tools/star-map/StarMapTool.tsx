@@ -1,15 +1,16 @@
 import { Download } from 'lucide-react'
-import { type ReactNode, useDeferredValue, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { useChosenFont } from '../../app/fonts'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
 import { useAppUnits } from '../../app/units'
-import { type Lettering, type StarMap, type StarMapOptions, starMap } from '../../core/starmap/chart'
+import { keep, useBackground } from '../../background/client'
+import type { StarMapJob } from '../../background/jobs'
+import type { StarMap, StarMapOptions } from '../../core/starmap/chart'
 import { PLACES, describeLatLon } from '../../core/starmap/places'
 import { type ClockTime, clockToUtc, knownZone } from '../../core/starmap/time'
 import { CUT_COLOR, ENGRAVE_COLOR } from '../../core/svg/laser'
 import { serializeSvg } from '../../core/svg/serialize'
 import { translate } from '../../core/svg/transform'
-import { setLine } from '../../core/text/line'
 import { platform } from '../../platform'
 import { Button, Field, Note, NumberInput, Segmented, Select, SliderNumber, Stat, TextInput, Toggle } from '../../ui/controls'
 import { FlatPreview, LegendItem } from '../../ui/FlatPreview'
@@ -92,20 +93,14 @@ export function StarMapTool(): ReactNode {
     // textLines is a new list on every render; its words stand for it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [utcMs, where.lat, where.lon, s.diameter, s.projection, s.faintest, s.smallest, s.largest, s.ring, s.lines, s.lineWidth, s.lineGap, s.constellationNames, s.nameHeight, s.starNames, s.starNameHeight, s.cardinal, s.cardinalHeight, textLines.join('\n'), s.textHeight, s.engrave, s.cut, s.cutMargin])
-  // drawing a chart takes a moment: typing goes on while it is made
-  const wanted = useDeferredValue(options)
+  // drawing a chart takes a moment: it is made in the background, and typing goes on meanwhile
+  const job = useMemo((): StarMapJob | null => (options ? { options, font: font ? keep(font.source) : null } : null), [options, font])
   // said of the chart on show, so it changes with the chart and not before
-  const about = useDeferredValue(clock ? `${where.name ?? describeLatLon(where.lat, where.lon)} on ${describeClock(clock)}` : '')
-  const deferredFont = useDeferredValue(font)
-  const built = useMemo((): StarMap | { error: string } | null => {
-    if (!wanted) return null
-    const letter: Lettering | null = deferredFont ? (text, h) => setLine(deferredFont, text, h) : null
-    try {
-      return starMap(wanted, letter)
-    } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
-    }
-  }, [wanted, deferredFont])
+  const abouts = useRef(new WeakMap<StarMapJob, string>())
+  if (job) abouts.current.set(job, clock ? `${where.name ?? describeLatLon(where.lat, where.lon)} on ${describeClock(clock)}` : '')
+  const sky = useBackground('starMap', job)
+  const about = (sky.input && abouts.current.get(sky.input)) ?? ''
+  const built: StarMap | { error: string } | null = sky.error ? { error: sky.error } : sky.value
   const map = built && !('error' in built) ? built : null
 
   const save = async (): Promise<void> => {

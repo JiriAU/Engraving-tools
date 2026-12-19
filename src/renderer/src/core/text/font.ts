@@ -36,6 +36,14 @@ export interface TextFont {
   glyphs(text: string): TextGlyph[]
   /** the characters of a text that the font has no shape for */
   missing(text: string): string[]
+  /** the file it was opened from, so that a background worker can open the same font */
+  source: FontSource
+}
+
+/** What a font is opened from: the bytes of its file, and which font of the file. */
+export interface FontSource {
+  bytes: Uint8Array
+  pick: FontPick
 }
 
 function isCollection(f: Font | FontCollection): f is FontCollection {
@@ -97,6 +105,7 @@ export function openFont(bytes: Uint8Array, pick: FontPick = {}): TextFont {
   const family = face.familyName ?? face.fullName ?? 'Unnamed font'
 
   return {
+    source: { bytes, pick },
     family,
     style: variation ?? face.subfamilyName ?? 'Regular',
     fullName: face.fullName ?? family,

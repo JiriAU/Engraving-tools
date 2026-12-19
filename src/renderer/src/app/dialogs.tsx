@@ -1,5 +1,5 @@
 import { X, Zap } from 'lucide-react'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, Suspense, useEffect } from 'react'
 import { Button } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 import { answerQuestion, dismissNotice, useProject } from './project'
@@ -29,7 +29,9 @@ export function SettingsDialog(props: { onClose: () => void }): ReactNode {
         return (
           <div key={tool.id} data-settings={tool.id} className="flex flex-col gap-2.5">
             {tools.length > 1 && <h3 className="m-0 mt-1 text-[13px] font-semibold">{tool.name}</h3>}
-            <Body />
+            <Suspense fallback={<p className="m-0 text-[12.5px] text-muted">Loading…</p>}>
+              <Body />
+            </Suspense>
           </div>
         )
       })}

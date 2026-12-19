@@ -1,9 +1,11 @@
+import { keep, useBackground } from '../../background/client'
+import type { LayeredJob } from '../../background/jobs'
 import { Download } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useMaterials } from '../../app/materials'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
 import { useAppUnits } from '../../app/units'
-import { type Alignment, LAYER_THIN_COLOR, type LayerFiles, type Layered, MAX_LAYERS, frontView, layerFiles, layered, spacerCount } from '../../core/layered/layered'
+import { type Alignment, LAYER_THIN_COLOR, type LayerFiles, type Layered, MAX_LAYERS, spacerCount } from '../../core/layered/layered'
 import { placeArtwork } from '../../core/shape/cutOutline'
 import { visibleColours } from '../../core/shape/inlay'
 import { flattenSvg } from '../../core/svg/flatten'
@@ -56,6 +58,7 @@ function layerList(numbers: number[]): string {
 interface Built {
   made: Layered
   files: LayerFiles
+  front: FlatGroup
 }
 
 export function LayeredArtTool(): ReactNode {
@@ -83,25 +86,28 @@ export function LayeredArtTool(): ReactNode {
   const thickness = material?.thickness ?? s.thickness
   const under = s.align === 'frame' ? s.under : 'solid'
 
-  const built = useMemo((): Built | { error: string } | null => {
-    if (!read) return null
-    if (read.colours.length === 0) return { error: 'Nothing in this file is a filled or outlined shape. Text has to be converted to outlines first.' }
-    if (tooMany) return { error: `This design has ${read.colours.length} colours. Bring them down to ${MAX_LAYERS} or so in your drawing program: every colour is a sheet.` }
+  const problem = !read
+    ? null
+    : read.colours.length === 0
+      ? 'Nothing in this file is a filled or outlined shape. Text has to be converted to outlines first.'
+      : tooMany
+        ? `This design has ${read.colours.length} colours. Bring them down to ${MAX_LAYERS} or so in your drawing program: every colour is a sheet.`
+        : null
+  // the sheets are worked out in the background: a detailed design takes a while
+  const job = useMemo((): LayeredJob | null => {
+    if (!read || problem) return null
     const align: Alignment =
       s.align === 'frame'
         ? { kind: 'frame', shape: s.frameShape, width: s.frameWidth, solidBack: s.solidBack, spacers: s.spacers }
         : s.align === 'holes'
           ? { kind: 'holes', count: s.holeCount, diameter: s.holeDiameter }
           : { kind: 'none' }
-    try {
-      const made = layered(read.colours, { layerOf, under, align, numbers: s.numbers, minWidth: s.minWidth })
-      return { made, files: layerFiles(made) }
-    } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
-    }
+    return { colours: keep(read.colours), options: { layerOf, under, align, numbers: s.numbers, minWidth: s.minWidth } }
     // layerKey stands for the list of layers, which is a new list on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [read, tooMany, layerKey, under, s.align, s.frameShape, s.frameWidth, s.solidBack, s.spacers, s.holeCount, s.holeDiameter, s.numbers, s.minWidth])
+  }, [read, problem, layerKey, under, s.align, s.frameShape, s.frameWidth, s.solidBack, s.spacers, s.holeCount, s.holeDiameter, s.numbers, s.minWidth])
+  const worked = useBackground('layered', job)
+  const built: Built | { error: string } | null = problem ? { error: problem } : worked.error ? { error: worked.error } : worked.value
   const ok = built && !('error' in built) ? built : null
   const made = ok?.made ?? null
 
@@ -128,7 +134,7 @@ export function LayeredArtTool(): ReactNode {
   const loosePieces = loose.reduce((n, l) => n + l.pieces - 1, 0)
   const thinLayers = made ? made.layers.filter((l) => l.thin.length > 0).map((l) => l.number) : []
   const unnumbered = made && s.numbers !== 'none' ? made.layers.filter((l) => !l.label).map((l) => l.number) : []
-  const front = useMemo(() => (made ? frontView(made, made.layers.some((l) => l.thin.length > 0)) : null), [made])
+  const front = ok?.front ?? null
   const showing = made && view.startsWith('layer:') && Number(view.slice(6)) <= layerCount ? Number(view.slice(6)) : 0
 
   const save = async (): Promise<void> => {

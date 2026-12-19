@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import type { ComponentType } from 'react'
+import { type ComponentType, type ReactNode, createElement, lazy } from 'react'
 
 /** How a tool takes part in saving and opening project files. */
 export interface ToolProject {
@@ -30,9 +30,51 @@ export interface ToolDefinition {
   short: string
   description: string
   icon: LucideIcon
-  component: ComponentType
-  /** Present when the tool's work can be saved as a project. */
+  /** The tool itself, loaded the first time it is shown (see toolPart). */
+  component: ToolPart
+  /**
+   * Present when the tool's work can be saved as a project. This one is loaded with the app,
+   * because opening and saving a project must not wait for the tool's code.
+   */
   project?: ToolProject
   /** The tool's part of the Settings window: what stays the same for every project. */
-  settings?: ComponentType
+  settings?: ToolPart
+}
+
+/** A part of a tool whose code is read only when it is first needed. Show it inside a Suspense. */
+export type ToolPart = ComponentType & {
+  /** Read the code now, without showing anything, so the part is ready when it is wanted. */
+  preload(): Promise<unknown>
+  /** Whether the code has been read, so that showing the part takes no wait. */
+  isLoaded(): boolean
+}
+
+/**
+ * A part of a tool, loaded from its own file the first time it is shown. The app's start then
+ * reads only the code of the tool it opens on, and every tool added does not slow it down.
+ */
+export function toolPart<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ToolPart {
+  let loaded: ComponentType | null = null
+  let loading: Promise<{ default: ComponentType }> | null = null
+  const preload = (): Promise<{ default: ComponentType }> => {
+    // a load that failed (a file missing from a broken install) may be tried again
+    loading ??= load().then(
+      (m) => {
+        loaded = m[name]
+        return { default: m[name] }
+      },
+      (e: unknown) => {
+        loading = null
+        throw e
+      }
+    )
+    return loading
+  }
+  const Lazy = lazy(preload)
+  // Once read, the part is shown straight away. (React.lazy would still wait a turn and show the
+  // Suspense fallback, which React then keeps on screen for at least 300 ms.)
+  function Part(): ReactNode {
+    return createElement(loaded ?? Lazy)
+  }
+  return Object.assign(Part, { preload, isLoaded: () => loaded !== null })
 }

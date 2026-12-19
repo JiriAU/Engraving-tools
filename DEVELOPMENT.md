@@ -44,6 +44,12 @@ Things to know:
 - The app was called Engraving Tools until 0.6.0. Only the names people see changed: the program file (`Engraving Tools.exe`, set by `build.win.executableName`), the package name, the app id, the data folder, the storage keys and the project format keep the old name. That way an installed copy updates in place: the installer renames its shortcuts but leaves them pointing at the same program file, so they, taskbar pins and the saved settings all carry on.
 - The updater writes what it does to `update.log` in the app's data folder (`%APPDATA%\engraving-tools`).
 
+## Speed
+
+`node scripts/speed-check.mjs` (after `npx electron-vite build`; on Linux without a screen, `xvfb-run -a`) starts the built app in a profile of its own and reports how long the start takes, how long each tool takes to open, and how long the window cannot answer while settings are changed in each tool. `--profile` lists the functions that take the time of the start, and `--profile=Stars` (a name in the tool rail) those of opening that tool.
+
+Work that can take more than a frame (about 16 ms) on a large design or photo belongs in the background worker: add a job to `background/jobs.ts` and get its answer in the tool with `useBackground` from `background/client.ts`, which keeps the last answer on show while the next is made and only works on the newest request. Pass large parts that do not change between requests (a photo, a font's file, the colours of a design) through `keep()`, so they are sent to the worker once.
+
 ## Code layout
 
 ```
@@ -100,10 +106,11 @@ src/renderer/src/tools     one folder per tool
   kerf-gauge/              the kerf test and fit gauge
   settings-log/            the settings log
   quote-calculator/        quotes: what a job costs and what to ask for it
+src/renderer/src/background the background worker: drawings that take a while (star map, pattern, inlay, layered art, a straightened photo) are worked out there, off the window's thread
 src/renderer/src/ui        shared controls, the menu, the dialog, the side panel and the flat preview
 src/renderer/src/app       menu bar, projects, settings window, updates window, panel layout, the tool list, and what tools share (units, materials, the settings log, fonts)
 tests/                     unit tests for everything under core, for project files and for updates
-scripts/                   the smoke check, the release command, the update trial, and scripts that make the app icon, the test font, the star map's star list and the third-party notices
+scripts/                   the smoke check, the speed check, the release command, the update trial, and scripts that make the app icon, the test font, the star map's star list and the third-party notices
 ```
 
-To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.
+To add a tool, create a folder under `src/renderer/src/tools/` and add an entry to `src/renderer/src/app/toolRegistry.ts`, with its component as `toolPart(() => import('../tools/…'), 'NameOfTool')`: a tool's code is then read only when the tool is first opened (or in the background, once the window is quiet after the start), so that each tool added does not slow down the start. Do not import a tool's component, or code only it uses, from `app/` directly, or that code is read at the start again. Lay its settings out with `ToolPanel` and `PanelSection` from `app/Panels.tsx`. Give the entry a `project` (see `ToolProject` in `app/tool.ts`) to let the File menu save and open its work, and a `settings` component for its part of the Settings window. The app holds one open project: so far only the tumbler tool keeps projects, and a second tool that does would need `app/project.ts` to keep a file name and a saved state for each.

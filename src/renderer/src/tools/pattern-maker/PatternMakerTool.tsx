@@ -1,10 +1,12 @@
+import { runJob, useBackground } from '../../background/client'
+import type { PatternJob } from '../../background/jobs'
 import { ArrowRight, Dices, Download, RotateCcw } from 'lucide-react'
-import { type ReactNode, useDeferredValue, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useApp } from '../../app/appStore'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
 import { useAppUnits } from '../../app/units'
 import { computeLayout, surfaceScale } from '../../core/geometry'
-import { SHEET_PATTERN_USES, type SheetPattern, type SheetPatternInput, type SheetPatternKind, makeSheetPattern } from '../../core/patterns'
+import { SHEET_PATTERN_USES, type SheetPattern, type SheetPatternKind } from '../../core/patterns'
 import { ENGRAVE_COLOR, GUIDE_COLOR, SCORE_COLOR, guideStyle } from '../../core/svg/laser'
 import { serializeSvg } from '../../core/svg/serialize'
 import { IDENTITY } from '../../core/svg/transform'
@@ -165,20 +167,22 @@ export function PatternMakerTool(): ReactNode {
   const height = forTumbler ? wrap.height : s.height
   const even = forTumbler && s.even
 
-  const input = useMemo(
-    (): SheetPatternInput => ({ ...style, kind: s.kind, width, height, output: s.output, even, scaleAt: forTumbler ? wrap.scaleAt : undefined }),
-    [style, s.kind, width, height, s.output, even, forTumbler, wrap.scaleAt]
+  // the tumbler the sheet wraps, for the job to work out how much its surface stretches the pattern
+  const wrapsTumbler = useMemo(
+    () => (forTumbler ? toLayoutInput(tumbler) : null),
+    // only what shapes the wrap is listed, as above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [forTumbler, tumbler.profile, tumbler.continuous, tumbler.machine]
   )
-  // sliders send a value for every step: the pattern follows as fast as it can be made
-  const wanted = useDeferredValue(input)
-  const showJoin = useDeferredValue(s.showJoin)
-  const built = useMemo((): { made: SheetPattern | null; error: string | null } => {
-    try {
-      return { made: makeSheetPattern({ ...wanted, shift: showJoin ? wanted.width / 2 : 0 }), error: null }
-    } catch (e) {
-      return { made: null, error: message(e) }
-    }
-  }, [wanted, showJoin])
+  // the pattern is made in the background: sliders send a value for every step, and the pattern
+  // follows as fast as it can be made while the window keeps answering
+  const job = useMemo(
+    (): PatternJob => ({ input: { ...style, kind: s.kind, width, height, output: s.output, even, shift: s.showJoin ? width / 2 : 0 }, tumbler: wrapsTumbler }),
+    [style, s.kind, width, height, s.output, even, s.showJoin, wrapsTumbler]
+  )
+  const worked = useBackground('pattern', job)
+  const built = { made: worked.value, error: worked.error }
+  const showJoin = worked.input ? (worked.input.input.shift ?? 0) > 0 : s.showJoin
   const made = built.made
 
   const preview = useMemo((): FlatGroup | null => {
@@ -209,13 +213,14 @@ export function PatternMakerTool(): ReactNode {
   const tooThin = s.output === 'fill' && s.kind !== 'dots' && onTumbler < minLine - 1e-9
 
   /** The pattern as it is saved and handed over: with the join at the edges, wherever the preview shows it. */
-  const finished = (): SheetPattern => (s.showJoin || !made || wanted !== input ? makeSheetPattern(input) : made)
+  const finished = async (): Promise<SheetPattern> =>
+    s.showJoin || !made || worked.input !== job ? runJob('pattern', { ...job, input: { ...job.input, shift: 0 } }) : made
 
   const save = async (): Promise<void> => {
     setStatus(null)
     setBusy('save')
     try {
-      const pattern = finished()
+      const pattern = await finished()
       const name = await platform.saveFile({
         title: 'Save the pattern',
         defaultName: `${words.label.toLowerCase()}-${mm(width)}x${mm(height)}mm.svg`,
@@ -234,7 +239,7 @@ export function PatternMakerTool(): ReactNode {
     setStatus(null)
     setBusy('use')
     try {
-      const pattern = finished()
+      const pattern = await finished()
       const artwork = useArtwork.getState()
       await artwork.load(`${words.label} pattern.svg`, new TextEncoder().encode(patternFile(pattern, s.kind, s.output)))
       const failed = useArtwork.getState().error

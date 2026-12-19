@@ -1,3 +1,4 @@
+import { keep, runJob } from '../../background/client'
 import { Download, ImagePlus, X } from 'lucide-react'
 import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
@@ -65,7 +66,7 @@ const VIEW_PIXELS = 3_000_000
 const PROOF_PIXELS = 8_000_000
 /** What lies around the photo on the screen, and where the photo shows nothing. */
 const PAPER = '#1a1d21'
-const PAPER_RGB = [26, 29, 33]
+const PAPER_RGB: [number, number, number] = [26, 29, 33]
 /** How the engraving is shown on the item. */
 const SHADES = { dark: '#2e2118', light: '#ece8df' }
 const SHADE_OPACITY = 0.85
@@ -234,20 +235,11 @@ export function PhotoPlacementTool(): ReactNode {
       void (async () => {
         try {
           const perMm = Math.min(sharp, Math.sqrt(VIEW_PIXELS / (area.width * area.height)))
-          const picture = straighten(photo.picture, top, area, perMm)
+          // straightened in the background: a large photo takes a while
+          const picture = await runJob('flatPhoto', { photo: keep(photo.picture), top, area, perMm, paper: PAPER_RGB })
           // the picture has whole pixels, so it covers a hair more or less than was asked for
           const covered = { x: area.x, y: area.y, width: picture.width / perMm, height: picture.height / perMm }
-          // what the photo does not show is given the colour around it, so that a JPEG has no black in it
-          const d = picture.data
-          for (let p = 0; p < d.length; p += 4) {
-            if (d[p + 3] === 255) continue
-            const a = d[p + 3] / 255
-            d[p] = d[p] * a + PAPER_RGB[0] * (1 - a)
-            d[p + 1] = d[p + 1] * a + PAPER_RGB[1] * (1 - a)
-            d[p + 2] = d[p + 2] * a + PAPER_RGB[2] * (1 - a)
-            d[p + 3] = 255
-          }
-          const href = URL.createObjectURL(await blobOf(canvasOf(picture), 'image/jpeg', 0.9))
+          const href = URL.createObjectURL(picture.jpeg)
           if (stale) {
             URL.revokeObjectURL(href)
             return

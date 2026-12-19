@@ -1,11 +1,12 @@
+import { keep, useBackground } from '../../background/client'
+import type { InlayJob } from '../../background/jobs'
 import { Download } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useMaterials } from '../../app/materials'
 import { PanelSection, PanelToggle, ToolPanel } from '../../app/Panels'
 import { useAppUnits } from '../../app/units'
 import { placeArtwork } from '../../core/shape/cutOutline'
-import { INLAY_THIN_COLOR, type Inlay, type InlayFiles, MAX_COLOURS, backgroundColour, inlay, inlayFiles, inlayPreview, visibleColours } from '../../core/shape/inlay'
-import { regionBounds } from '../../core/shape/region'
+import { INLAY_THIN_COLOR, type Inlay, type InlayFiles, MAX_COLOURS, backgroundColour, visibleColours } from '../../core/shape/inlay'
 import { flattenSvg } from '../../core/svg/flatten'
 import { CUT_COLOR, ENGRAVE_COLOR, GUIDE_COLOR, SCORE_COLOR } from '../../core/svg/laser'
 import { parseSvg } from '../../core/svg/parse'
@@ -73,20 +74,30 @@ export function InlayMakerTool(): ReactNode {
   })
   const kerfKey = kerfs.join(',')
 
-  const built = useMemo((): Built | { error: string } | null => {
-    if (!read) return null
-    if (tooMany) return { error: `This design has ${read.colours.length} colours. An inlay takes up to ${MAX_COLOURS}: bring the colours down in your drawing program first.` }
-    if (read.colours.length === 0) return { error: 'Nothing in this file is a filled or outlined shape. Text has to be converted to outlines first.' }
-    try {
-      const made = inlay(read.colours, { baseKerf, kerfs, radius: s.radius, fit: s.fit, minWidth: s.minWidth })
-      const files = inlayFiles(made, { mirror: s.mirror, numbers: s.numbers, pocket: s.pocket })
-      return { made, files, whole: inlayPreview(made, s.numbers !== 'none'), bounds: regionBounds(made.pocket) ?? made.page }
-    } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
-    }
+  const problem = !read
+    ? null
+    : tooMany
+      ? `This design has ${read.colours.length} colours. An inlay takes up to ${MAX_COLOURS}: bring the colours down in your drawing program first.`
+      : read.colours.length === 0
+        ? 'Nothing in this file is a filled or outlined shape. Text has to be converted to outlines first.'
+        : null
+  // the pieces are worked out in the background: a detailed design takes a while
+  const job = useMemo(
+    (): InlayJob | null =>
+      read && !problem
+        ? {
+            colours: keep(read.colours),
+            options: { baseKerf, kerfs, radius: s.radius, fit: s.fit, minWidth: s.minWidth },
+            files: { mirror: s.mirror, numbers: s.numbers, pocket: s.pocket },
+            numbers: s.numbers !== 'none'
+          }
+        : null,
     // kerfKey stands for the list of kerfs, which is a new list on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [read, tooMany, baseKerf, kerfKey, s.radius, s.fit, s.minWidth, s.mirror, s.numbers, s.pocket])
+    [read, problem, baseKerf, kerfKey, s.radius, s.fit, s.minWidth, s.mirror, s.numbers, s.pocket]
+  )
+  const worked = useBackground('inlay', job)
+  const built: Built | { error: string } | null = problem ? { error: problem } : worked.error ? { error: worked.error } : worked.value
   const ok = built && !('error' in built) ? built : null
 
   const load = (name: string, text: string): void => {

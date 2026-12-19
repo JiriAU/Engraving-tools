@@ -1,9 +1,9 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from 'react'
 import { AppMenu } from './AppMenu'
 import { useApp } from './appStore'
 import { AboutDialog, NoticeToast, SaveFirstDialog, SettingsDialog } from './dialogs'
 import { newProject, openProject, saveProject, startProjects, useProject } from './project'
-import { TOOLS } from './toolRegistry'
+import { type ToolDefinition, TOOLS } from './toolRegistry'
 import { UpdateDialog } from './UpdateDialog'
 import { checkIfAtRest, startUpdates } from './updateStore'
 
@@ -67,6 +67,66 @@ function useRail(toolId: string): { rail: RefObject<HTMLElement | null>; fade: s
   return { rail, fade }
 }
 
+/**
+ * Once the window has had a quiet moment after the start, the other tools are read one at a time
+ * in the background, so that opening one later is as quick as before they were split off.
+ */
+function usePreloadTools(): void {
+  useEffect(() => {
+    let stopped = false
+    const idle = (): Promise<void> =>
+      new Promise((done) => (window.requestIdleCallback ? window.requestIdleCallback(() => done(), { timeout: 2000 }) : setTimeout(done, 200)))
+    const start = setTimeout(async () => {
+      await preloadSettings()
+      for (const tool of TOOLS) {
+        if (stopped) return
+        await idle()
+        // a tool that cannot be read says so when it is opened
+        await tool.component.preload().catch(() => undefined)
+      }
+    }, 1500)
+    return () => {
+      stopped = true
+      clearTimeout(start)
+    }
+  }, [])
+}
+
+/**
+ * The tool to show. A tool whose code is not read yet is read first while the one before it stays
+ * on screen, so the window does not go blank in between. (The first tool has nothing before it.)
+ */
+function useShownTool(active: ToolDefinition): ToolDefinition {
+  const [shown, setShown] = useState(active)
+  useEffect(() => {
+    if (active.component.isLoaded()) {
+      setShown(active)
+      return
+    }
+    let live = true
+    // a tool that cannot be read is shown anyway, and its Suspense says so
+    const show = (): void => {
+      if (live) setShown(active)
+    }
+    active.component.preload().then(show, show)
+    return () => {
+      live = false
+    }
+  }, [active])
+  return shown
+}
+
+/** Read the code of every tool's part of the Settings window. */
+function preloadSettings(): Promise<unknown> {
+  // a part that cannot be read says so in the window
+  return Promise.all(TOOLS.map((t) => t.settings?.preload().catch(() => undefined)))
+}
+
+/** Shown while the code of a tool is read, which takes a moment only the first time. */
+function ToolLoading(): ReactNode {
+  return <div data-tool-loading className="flex h-full items-center justify-center text-[12.5px] text-muted" />
+}
+
 /** The window's title says which project is open and whether it has changes. */
 function useWindowTitle(): void {
   const name = useProject((s) => s.name)
@@ -80,15 +140,18 @@ export function Shell(): ReactNode {
   const toolId = useApp((s) => s.toolId)
   const setTool = useApp((s) => s.setTool)
   const active = TOOLS.find((t) => t.id === toolId) ?? TOOLS[0]
-  const Active = active.component
+  const shown = useShownTool(active)
+  const Active = shown.component
   const [dialog, setDialog] = useState<'settings' | 'about' | 'update' | null>(null)
-  const [openSettings] = useState(() => () => setDialog('settings'))
+  // the tools' parts of the Settings window are read first, so that it opens whole
+  const [openSettings] = useState(() => () => void preloadSettings().then(() => setDialog('settings')))
   const { rail, fade } = useRail(active.id)
 
   useEffect(() => startProjects(), [])
   useEffect(() => startUpdates(), [])
   useShortcuts(openSettings)
   useWindowTitle()
+  usePreloadTools()
 
   return (
     <div className="flex h-full flex-col">
@@ -128,8 +191,10 @@ export function Shell(): ReactNode {
             )
           })}
         </nav>
-        <div className="min-w-0 flex-1">
-          <Active />
+        <div className="min-w-0 flex-1" data-tool={shown.id}>
+          <Suspense fallback={<ToolLoading />}>
+            <Active />
+          </Suspense>
         </div>
       </div>
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}

@@ -1,28 +1,6 @@
 import { AudioLines, Boxes, Calculator, Contrast, CupSoda, Flower, Hexagon, Layers, LayoutGrid, LocateFixed, NotebookPen, Presentation, Puzzle, Ruler, Scissors, Sparkles, SprayCan, SquaresSubtract, Stamp, Tags } from 'lucide-react'
-import { CrateMakerTool } from '../tools/crate-maker/CrateMakerTool'
-import { CutOutlineTool } from '../tools/cut-outline/CutOutlineTool'
-import { GeneratedArtTool } from '../tools/generated-art/GeneratedArtTool'
-import { InlayMakerTool } from '../tools/inlay-maker/InlayMakerTool'
-import { JigLayoutTool } from '../tools/jig-layout/JigLayoutTool'
-import { KerfGaugeTool } from '../tools/kerf-gauge/KerfGaugeTool'
-import { LayeredArtTool } from '../tools/layered-art/LayeredArtTool'
-import { MonogramMakerTool } from '../tools/monogram-maker/MonogramMakerTool'
-import { PatternMakerTool } from '../tools/pattern-maker/PatternMakerTool'
-import { PhotoPlacementTool } from '../tools/photo-placement/PhotoPlacementTool'
-import { PhotoPrepTool } from '../tools/photo-prep/PhotoPrepTool'
-import { PuzzleMakerTool } from '../tools/puzzle-maker/PuzzleMakerTool'
-import { QuoteAppSettings } from '../tools/quote-calculator/AppSettings'
-import { QuoteCalculatorTool } from '../tools/quote-calculator/QuoteCalculatorTool'
-import { SettingsLogTool } from '../tools/settings-log/SettingsLogTool'
-import { SoundWaveTool } from '../tools/sound-wave/SoundWaveTool'
-import { StandMakerTool } from '../tools/stand-maker/StandMakerTool'
-import { StarMapTool } from '../tools/star-map/StarMapTool'
-import { StencilMakerTool } from '../tools/stencil-maker/StencilMakerTool'
-import { TagMakerTool } from '../tools/tag-maker/TagMakerTool'
-import { TumblerAppSettings } from '../tools/tapered-tumbler/AppSettings'
 import { tumblerProject } from '../tools/tapered-tumbler/project'
-import { TaperedTumblerTool } from '../tools/tapered-tumbler/TaperedTumblerTool'
-import type { ToolDefinition } from './tool'
+import { type ToolDefinition, toolPart } from './tool'
 
 export type { ToolDefinition } from './tool'
 
@@ -37,9 +15,9 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Tumbler',
     description: 'Correct artwork for engraving on tapered tumblers with a rotary.',
     icon: CupSoda,
-    component: TaperedTumblerTool,
+    component: toolPart(() => import('../tools/tapered-tumbler/TaperedTumblerTool'), 'TaperedTumblerTool'),
     project: tumblerProject,
-    settings: TumblerAppSettings
+    settings: toolPart(() => import('../tools/tapered-tumbler/AppSettings'), 'TumblerAppSettings')
   },
   {
     id: 'photo-prep',
@@ -47,7 +25,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Photo',
     description: 'Crop a photo, set its tone and turn it into dots, or into line art of dots, lines or a spiral, for the tumbler or for flat work.',
     icon: Contrast,
-    component: PhotoPrepTool
+    component: toolPart(() => import('../tools/photo-prep/PhotoPrepTool'), 'PhotoPrepTool')
   },
   {
     id: 'pattern-maker',
@@ -55,7 +33,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Pattern',
     description: 'Honeycomb, scales, waves and other patterns that go right round a tumbler without a visible seam.',
     icon: Hexagon,
-    component: PatternMakerTool
+    component: toolPart(() => import('../tools/pattern-maker/PatternMakerTool'), 'PatternMakerTool')
   },
   {
     id: 'generated-art',
@@ -63,7 +41,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Art',
     description: 'Mandalas, spirograph curves, mazes and Celtic knots from a few settings, as single pieces to engrave, score or cut.',
     icon: Flower,
-    component: GeneratedArtTool
+    component: toolPart(() => import('../tools/generated-art/GeneratedArtTool'), 'GeneratedArtTool')
   },
   {
     id: 'cut-outline',
@@ -71,7 +49,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Outline',
     description: 'A cut line a set distance around any artwork, with a hole or tab to hang it from.',
     icon: Scissors,
-    component: CutOutlineTool
+    component: toolPart(() => import('../tools/cut-outline/CutOutlineTool'), 'CutOutlineTool')
   },
   {
     id: 'inlay-maker',
@@ -79,7 +57,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Inlay',
     description: 'A pocket in the base and a plug for every colour of a design, each drawn for its kerf so they press together.',
     icon: SquaresSubtract,
-    component: InlayMakerTool
+    component: toolPart(() => import('../tools/inlay-maker/InlayMakerTool'), 'InlayMakerTool')
   },
   {
     id: 'layered-art',
@@ -87,7 +65,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Layers',
     description: 'A design split into sheets, one a colour, that are cut and stacked, with a shared frame or alignment holes and a 3D view of the stack.',
     icon: Layers,
-    component: LayeredArtTool
+    component: toolPart(() => import('../tools/layered-art/LayeredArtTool'), 'LayeredArtTool')
   },
   {
     id: 'stencil-maker',
@@ -95,7 +73,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Stencil',
     description: 'A stencil of lettering or artwork, with bridges that keep the middles of letters from falling out.',
     icon: SprayCan,
-    component: StencilMakerTool
+    component: toolPart(() => import('../tools/stencil-maker/StencilMakerTool'), 'StencilMakerTool')
   },
   {
     id: 'monogram-maker',
@@ -103,7 +81,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Monogram',
     description: 'Initials shaped into a circle, interlocking letters, or a large letter split by a name, with a ring or wreath around.',
     icon: Stamp,
-    component: MonogramMakerTool
+    component: toolPart(() => import('../tools/monogram-maker/MonogramMakerTool'), 'MonogramMakerTool')
   },
   {
     id: 'tag-maker',
@@ -111,7 +89,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Tags',
     description: 'Shapes with text, a border and holes, made one at a time or in bulk from a list, laid out on a sheet.',
     icon: Tags,
-    component: TagMakerTool
+    component: toolPart(() => import('../tools/tag-maker/TagMakerTool'), 'TagMakerTool')
   },
   {
     id: 'stand-maker',
@@ -119,7 +97,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Stand',
     description: 'A slotted base, feet or an easel for a sign, with slots drawn for the thickness and kerf of the material.',
     icon: Presentation,
-    component: StandMakerTool
+    component: toolPart(() => import('../tools/stand-maker/StandMakerTool'), 'StandMakerTool')
   },
   {
     id: 'crate-maker',
@@ -127,7 +105,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Crate',
     description: 'A stackable crate with finger joints, hand holes and slats if you like, its parts laid out on sheets to cut.',
     icon: Boxes,
-    component: CrateMakerTool
+    component: toolPart(() => import('../tools/crate-maker/CrateMakerTool'), 'CrateMakerTool')
   },
   {
     id: 'puzzle-maker',
@@ -135,7 +113,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Puzzle',
     description: 'Jigsaw cut lines over a picture, for a size and a number of pieces, with a frame or tray as a second file.',
     icon: Puzzle,
-    component: PuzzleMakerTool
+    component: toolPart(() => import('../tools/puzzle-maker/PuzzleMakerTool'), 'PuzzleMakerTool')
   },
   {
     id: 'sound-wave',
@@ -143,7 +121,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Wave',
     description: 'A recording as a waveform to engrave or cut: bars, an outline or a ring, with a line of text and a QR code that plays it.',
     icon: AudioLines,
-    component: SoundWaveTool
+    component: toolPart(() => import('../tools/sound-wave/SoundWaveTool'), 'SoundWaveTool')
   },
   {
     id: 'star-map',
@@ -151,7 +129,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Stars',
     description: 'The night sky over a place at a date and time, as a round chart with constellation lines and lines of text, to engrave.',
     icon: Sparkles,
-    component: StarMapTool
+    component: toolPart(() => import('../tools/star-map/StarMapTool'), 'StarMapTool')
   },
   {
     id: 'photo-placement',
@@ -159,7 +137,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Place',
     description: 'Place artwork on an item of any shape from a phone photo of it, straightened and set to true size by a marker.',
     icon: LocateFixed,
-    component: PhotoPlacementTool
+    component: toolPart(() => import('../tools/photo-placement/PhotoPlacementTool'), 'PhotoPlacementTool')
   },
   {
     id: 'jig-layout',
@@ -167,7 +145,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Jig',
     description: 'A jig with a pocket for each flat item, and a template that marks where the artwork goes.',
     icon: LayoutGrid,
-    component: JigLayoutTool
+    component: toolPart(() => import('../tools/jig-layout/JigLayoutTool'), 'JigLayoutTool')
   },
   {
     id: 'kerf-gauge',
@@ -175,7 +153,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Kerf',
     description: 'Measure how much the laser burns away in a material, and save it for tools that cut joints.',
     icon: Ruler,
-    component: KerfGaugeTool
+    component: toolPart(() => import('../tools/kerf-gauge/KerfGaugeTool'), 'KerfGaugeTool')
   },
   {
     id: 'settings-log',
@@ -183,7 +161,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Log',
     description: 'A notebook of laser settings you have tried, on what, and how they came out.',
     icon: NotebookPen,
-    component: SettingsLogTool
+    component: toolPart(() => import('../tools/settings-log/SettingsLogTool'), 'SettingsLogTool')
   },
   {
     id: 'quote-calculator',
@@ -191,7 +169,7 @@ export const TOOLS: ToolDefinition[] = [
     short: 'Quote',
     description: 'What to ask for a job: material, machine time, your own time, markup and tax, for one item and for the batch.',
     icon: Calculator,
-    component: QuoteCalculatorTool,
-    settings: QuoteAppSettings
+    component: toolPart(() => import('../tools/quote-calculator/QuoteCalculatorTool'), 'QuoteCalculatorTool'),
+    settings: toolPart(() => import('../tools/quote-calculator/AppSettings'), 'QuoteAppSettings')
   }
 ]
