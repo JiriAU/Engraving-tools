@@ -66,6 +66,7 @@ src/renderer/src/core      calculations, no interface code
   tags/                    signs, tags and patches: shapes, the list, one tag, sheets, saved designs
   stands/                  bases, feet and easels for flat signs, with slots for the kerf
   box/                     boxes, drawers and lanterns: finger-jointed panels (joints.ts), lids, drawers, lantern walls, parts on sheets
+  dividers/                slotted divider grids for a room inside a crate, box or drawer, tabs and wall slots
   crate/                   stackable crates: finger joints, stacking tabs and pockets, hand holes, slats, a lid; parts packed onto sheets
   puzzle/                  jigsaw cut lines, and a frame or tray for the puzzle
   soundwave/               a recording as loudness per slice, waveforms as bars, an outline or a ring, and the file with text and a QR code
@@ -99,6 +100,7 @@ src/renderer/src/tools     one folder per tool
   tag-maker/               signs, tags and patches from a list
   stand-maker/             slotted bases, feet and easels for signs
   box-maker/               boxes with lids, drawers and lanterns, in 3D (uses the crate maker's 3D view)
+  divider-maker/           divider grids, the room typed in or read from the crate and box makers' settings
   crate-maker/             stackable crates, and the crates in 3D
   puzzle-maker/            jigsaw puzzles over a picture
   sound-wave/              sound wave art: reading and playing a recording, picking the part to use

@@ -1024,6 +1024,46 @@ try {
   )
   await shot('tool-box')
 
+  // The divider maker: a grid sized to a typed-in room, the same grid taken from the crate maker, tabs through the
+  // walls with a file of wall slots, and the dividers saved.
+  const dividers = await evaluate(`(async () => {
+    ${TOOL('Dividers')}
+    ${WAIT(500)}
+    const tap = (b, what) => { if (!b) throw new Error('divider maker has no ' + what); b.click() }
+    const grid = () => document.querySelector('[aria-label="The dividers from above"]')?.dataset.compartments
+    const plan = grid()
+    tap(${RADIO('Room from', 'Crate')}, 'Room from Crate')
+    ${WAIT(300)}
+    const crate = document.body.textContent.includes('Inside the crate in the crate maker')
+    tap(${RADIO('Room from', 'Typed in')}, 'Room from Typed in')
+    tap(${RADIO('Ends', 'In wall slots')}, 'Ends In wall slots')
+    ${WAIT(300)}
+    tap(${RADIO('Show', '3D')}, 'Show 3D')
+    ${UNTIL(`document.querySelector('[aria-label="The dividers in 3D"]')?.dataset.panels === '4'`)}
+    const panels = document.querySelector('[aria-label="The dividers in 3D"]')?.dataset.panels
+    tap(${RADIO('Show', 'Sheets')}, 'Show Sheets')
+    ${WAIT(300)}
+    const lines = document.querySelectorAll('svg[aria-label="The parts on sheets"] path').length
+    tap(${BUTTON('Save 2 files…')}, 'Save 2 files')
+    let status = ''
+    for (let i = 0; i < 40 && !status; i++) {
+      ${WAIT(250)}
+      status = document.querySelector('[role="status"]')?.textContent ?? ''
+    }
+    tap(${RADIO('Ends', 'Loose')}, 'Ends Loose')
+    tap(${RADIO('Show', 'From above')}, 'Show From above')
+    ${WAIT(300)}
+    return [plan, crate, panels, lines > 2, status.startsWith('Saved 2 files')].join('|')
+  })()`)
+  const slotFile = existsSync(join(exportDir, 'wall slots.svg')) ? readFileSync(join(exportDir, 'wall slots.svg'), 'utf8') : ''
+  const dividerFile = existsSync(join(exportDir, 'dividers parts.svg')) ? readFileSync(join(exportDir, 'dividers parts.svg'), 'utf8') : ''
+  check(
+    'divider maker makes a slotted grid for a room or a crate, with tabs and wall slots, and saves it',
+    dividers === '4x2|true|4|true|true' && dividerFile.includes('id="cut"') && slotFile.includes('id="guide"') && slotFile.includes('id="cut"'),
+    dividers
+  )
+  await shot('tool-dividers')
+
   // The puzzle maker: lines for the pieces asked for, a picture under them, and the tray as a second file.
   const puzzle = await evaluate(`(async () => {
     ${TOOL('Puzzle')}

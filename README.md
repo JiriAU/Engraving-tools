@@ -349,6 +349,17 @@ Boxes, sets of drawers and lanterns cut from sheet material, joined by finger jo
 - **Sheets**: the parts of as many as you need are laid out on sheets the size of the laser bed (an xTool S1, or a size you type). Each sheet is saved as a file of its own, with red lines to cut.
 - **3D**: the box put together, or its parts pulled apart to show how they go together; drawers slide out to the front. Drag to turn it.
 
+## Divider maker
+
+A grid of dividers that slot into each other crosswise, an egg-crate grid, to sort a crate, a box or a drawer into compartments.
+
+- **The room**: type in the inside of something already made, or take it from the crate set up in the crate maker, or from the box or the drawers set up in the box maker. Taken from there, it follows any change made in that tool.
+- **Compartments**: how many along the length and how many across, all equal, or a width for each compartment, the last taking what is left. The view from above shows every compartment with its width.
+- **Height**: the dividers stay lower than the room by as much as you ask (3 mm to start with), so that a lid still closes.
+- **Slots**: long dividers have their slots open at the top and cross dividers at the bottom, each a little past the middle, so the two meet and both stand on the floor. Every slot is drawn for the kerf, so it comes out as wide as the material; Fit makes them looser or tighter.
+- **Ends**: loose, standing inside the walls with a little play, or with a tab on each end that goes through a slot in the wall. The wall slots are saved in a file of their own: each wall's inside in green, to line up with the wall, and the slots in red.
+- **Sheets**: the dividers of as many sets as you need are laid out on sheets the size of the laser bed. The 3D view shows the grid put together, or the cross dividers lifted to show how it goes together.
+
 ## Puzzle maker
 
 Jigsaw cut lines for a puzzle of any size and number of pieces, over a picture or on their own, with a frame or tray as a second file.

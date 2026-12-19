@@ -13,7 +13,7 @@ import { platform } from '../../platform'
 import { Button, Field, Note, NumberInput, Readout, Segmented, Select, Stat, Toggle } from '../../ui/controls'
 import { FlatPreview, LegendItem } from '../../ui/FlatPreview'
 import { Crate3D } from './Crate3D'
-import { useCrate } from './store'
+import { crateMaterial, crateOptionsOf, useCrate } from './store'
 
 /** xTool Studio reads SVG user units as 96 per inch. */
 const LASER_DPI = 96
@@ -52,30 +52,14 @@ export function CrateMakerTool(): ReactNode {
     void loadMaterials()
   }, [loadMaterials])
 
-  const material = materials.find((m) => m.id === s.materialId) ?? null
-  const thickness = material ? material.thickness : s.thickness
-  const kerf = material ? (material.kerfX + material.kerfY) / 2 : s.kerf
+  const { material, thickness, kerf } = crateMaterial(s, materials)
   const sheet = s.bed === 'custom' ? { width: s.sheetWidth, height: s.sheetHeight } : BED_PRESETS[s.bed].bed
   const crates = Math.max(1, Math.min(MOST_CRATES, Math.round(s.crates)))
 
   const options: CrateOptions = useMemo(
-    () => ({
-      length: s.length,
-      width: s.width,
-      height: s.height,
-      measure: s.measure,
-      material: { thickness, kerf },
-      fit: s.fit,
-      finger: s.finger,
-      stacking: s.stacking,
-      lid: s.lid,
-      handles: s.handles,
-      handle: { width: s.handleWidth, height: s.handleHeight, fromTop: s.handleFromTop },
-      slats: s.slats,
-      slatCount: s.slatCount,
-      slatGap: s.slatGap
-    }),
-    [s.length, s.width, s.height, s.measure, thickness, kerf, s.fit, s.finger, s.stacking, s.lid, s.handles, s.handleWidth, s.handleHeight, s.handleFromTop, s.slats, s.slatCount, s.slatGap]
+    () => crateOptionsOf(s, materials),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.length, s.width, s.height, s.measure, s.materialId, s.thickness, s.kerf, materials, s.fit, s.finger, s.stacking, s.lid, s.handles, s.handleWidth, s.handleHeight, s.handleFromTop, s.slats, s.slatCount, s.slatGap]
   )
 
   const built = useMemo((): { crate: Crate } | { error: string } => {

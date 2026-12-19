@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { BoxKind, LanternPattern, LidKind } from '../../core/box/box'
+import type { BoxKind, BoxOptions, LanternPattern, LidKind } from '../../core/box/box'
 import type { BedPreset } from '../../core/jig/layout'
+import type { Material } from '../../core/materials'
 
 export interface BoxSettings {
   kind: BoxKind
@@ -100,3 +101,29 @@ export const useBoxMaker = create<BoxSettings & { patch(p: Partial<BoxSettings>)
     { name: 'engraving-tools:box-maker', version: 1 }
   )
 )
+
+/** The material a box is cut from: a saved one, or as typed in. */
+export function boxMaterial(s: BoxSettings, materials: Material[]): { thickness: number; kerf: number; material: Material | null } {
+  const material = materials.find((m) => m.id === s.materialId) ?? null
+  return material ? { thickness: material.thickness, kerf: (material.kerfX + material.kerfY) / 2, material } : { thickness: s.thickness, kerf: s.kerf, material: null }
+}
+
+/** The box the settings ask for. The dividers tool reads it too, to fit dividers inside. */
+export function boxOptionsOf(s: BoxSettings, materials: Material[]): BoxOptions {
+  const { thickness, kerf } = boxMaterial(s, materials)
+  return {
+    kind: s.kind,
+    length: s.length,
+    width: s.width,
+    height: s.height,
+    measure: s.measure,
+    material: { thickness, kerf },
+    fit: s.fit,
+    finger: s.finger,
+    lid: s.lid,
+    play: s.kind === 'drawers' ? s.drawerPlay : s.lidPlay,
+    drawers: s.drawers,
+    pull: { width: s.pullWidth, height: s.pullHeight },
+    lantern: { pattern: s.pattern, size: s.patternSize, bar: s.bar, border: s.border, top: s.lanternTop, light: s.light }
+  }
+}

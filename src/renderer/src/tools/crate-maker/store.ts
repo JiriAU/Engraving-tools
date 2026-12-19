@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { HandlePlace, SlatPlace } from '../../core/crate/crate'
+import type { CrateOptions, HandlePlace, SlatPlace } from '../../core/crate/crate'
 import type { BedPreset } from '../../core/jig/layout'
+import type { Material } from '../../core/materials'
 
 export interface CrateSettings {
   measure: 'inside' | 'outside'
@@ -70,3 +71,30 @@ export const useCrate = create<CrateSettings & { patch(p: Partial<CrateSettings>
     { name: 'engraving-tools:crate-maker', version: 1 }
   )
 )
+
+/** The material a crate is cut from: a saved one, or as typed in. */
+export function crateMaterial(s: CrateSettings, materials: Material[]): { thickness: number; kerf: number; material: Material | null } {
+  const material = materials.find((m) => m.id === s.materialId) ?? null
+  return material ? { thickness: material.thickness, kerf: (material.kerfX + material.kerfY) / 2, material } : { thickness: s.thickness, kerf: s.kerf, material: null }
+}
+
+/** The crate the settings ask for. The dividers tool reads it too, to fit dividers inside. */
+export function crateOptionsOf(s: CrateSettings, materials: Material[]): CrateOptions {
+  const { thickness, kerf } = crateMaterial(s, materials)
+  return {
+    length: s.length,
+    width: s.width,
+    height: s.height,
+    measure: s.measure,
+    material: { thickness, kerf },
+    fit: s.fit,
+    finger: s.finger,
+    stacking: s.stacking,
+    lid: s.lid,
+    handles: s.handles,
+    handle: { width: s.handleWidth, height: s.handleHeight, fromTop: s.handleFromTop },
+    slats: s.slats,
+    slatCount: s.slatCount,
+    slatGap: s.slatGap
+  }
+}

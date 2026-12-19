@@ -14,7 +14,7 @@ import { platform } from '../../platform'
 import { Button, Field, Note, NumberInput, Readout, Segmented, Select, Stat } from '../../ui/controls'
 import { FlatPreview, LegendItem } from '../../ui/FlatPreview'
 import { Crate3D } from '../crate-maker/Crate3D'
-import { switchKind, useBoxMaker } from './store'
+import { boxMaterial, boxOptionsOf, switchKind, useBoxMaker } from './store'
 
 /** xTool Studio reads SVG user units as 96 per inch. */
 const LASER_DPI = 96
@@ -56,30 +56,15 @@ export function BoxMakerTool(): ReactNode {
     void loadMaterials()
   }, [loadMaterials])
 
-  const material = materials.find((m) => m.id === s.materialId) ?? null
-  const thickness = material ? material.thickness : s.thickness
-  const kerf = material ? (material.kerfX + material.kerfY) / 2 : s.kerf
+  const { material, thickness, kerf } = boxMaterial(s, materials)
   const sheet = s.bed === 'custom' ? { width: s.sheetWidth, height: s.sheetHeight } : BED_PRESETS[s.bed].bed
   const count = Math.max(1, Math.min(MOST, Math.round(s.count)))
   const words = KINDS[s.kind]
 
   const options: BoxOptions = useMemo(
-    () => ({
-      kind: s.kind,
-      length: s.length,
-      width: s.width,
-      height: s.height,
-      measure: s.measure,
-      material: { thickness, kerf },
-      fit: s.fit,
-      finger: s.finger,
-      lid: s.lid,
-      play: s.kind === 'drawers' ? s.drawerPlay : s.lidPlay,
-      drawers: s.drawers,
-      pull: { width: s.pullWidth, height: s.pullHeight },
-      lantern: { pattern: s.pattern, size: s.patternSize, bar: s.bar, border: s.border, top: s.lanternTop, light: s.light }
-    }),
-    [s.kind, s.length, s.width, s.height, s.measure, thickness, kerf, s.fit, s.finger, s.lid, s.drawerPlay, s.lidPlay, s.drawers, s.pullWidth, s.pullHeight, s.pattern, s.patternSize, s.bar, s.border, s.lanternTop, s.light]
+    () => boxOptionsOf(s, materials),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.kind, s.length, s.width, s.height, s.measure, s.materialId, s.thickness, s.kerf, materials, s.fit, s.finger, s.lid, s.drawerPlay, s.lidPlay, s.drawers, s.pullWidth, s.pullHeight, s.pattern, s.patternSize, s.bar, s.border, s.lanternTop, s.light]
   )
   // a lantern's pattern takes a moment: it is worked out in the background
   const job = useMemo((): BoxJob => ({ options, count, sheet: { width: sheet.width, height: sheet.height, margin: MARGIN, gap: GAP } }), [options, count, sheet.width, sheet.height])
